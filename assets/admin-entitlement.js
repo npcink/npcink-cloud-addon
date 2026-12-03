@@ -13,6 +13,7 @@
 	const spinner = container.querySelector( '.npcink-cloud-entitlement__spinner' );
 	const metricRows = document.querySelectorAll( '[data-npcink-entitlement-metric]' );
 	const usageFreshness = document.querySelector( '[data-npcink-usage-freshness]' );
+	const connectionSummary = document.querySelector( '[data-npcink-connection-summary]' );
 	const usagePendingLabel = usageFreshness ? usageFreshness.textContent : '';
 	const initialState = container.dataset.npcinkEntitlementState || '';
 	let retainedLabel = summary ? summary.textContent : '';
@@ -131,7 +132,11 @@
 			}
 			try {
 				if ( typeof window.npcinkCloudApplyStatusFragments === 'function' ) {
-					window.npcinkCloudApplyStatusFragments( payload.data.status_fragments || {} );
+					const fragments = payload.data.status_fragments || {};
+					window.npcinkCloudApplyStatusFragments( fragments );
+					if ( connectionSummary && typeof fragments.connection === 'string' ) {
+						connectionSummary.hidden = false;
+					}
 				}
 			} catch ( fragmentError ) {
 				// Connection/service status stays as rendered server-side on initial load.
@@ -149,6 +154,10 @@
 			container.classList.add( 'npcink-cloud-entitlement--attention' );
 			container.classList.remove( 'screen-reader-text' );
 			retry.hidden = false;
+			// A read failure has a narrower recovery than re-verifying the site.
+			if ( connectionSummary ) {
+				connectionSummary.hidden = true;
+			}
 			markRetainedUsage();
 		} finally {
 			setLoading( false );

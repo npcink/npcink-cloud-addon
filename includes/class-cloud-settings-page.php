@@ -301,9 +301,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<p class="description npcink-cloud-subtitle"><?php echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) ); ?></p>
 				<?php self::render_admin_notice(); ?>
 
-				<?php if ( $is_verified && 'permissions' === $active_tab && ! $is_source_selection ) : ?>
-				<div data-npcink-connection-summary><?php self::render_connection_summary( $settings, $state, $entitlement, $site_knowledge ); ?></div>
-				<?php endif; ?>
 				<?php if ( $is_verified ) : // Before verification the status card is the whole page; no single-tab bar. ?>
 					<?php self::render_tab_navigation( $active_tab, $is_verified, $state ); ?>
 				<?php elseif ( 'connection' === $active_tab ) : ?>
@@ -564,7 +561,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$is_verified = ! empty( $state['verified'] );
 			$is_configured = ! empty( $state['configured'] );
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
-			$service_needs_attention = $is_verified && 'warning' === (string) $service_health['severity'];
+			// On Overview, an unavailable entitlement read has its own retry next to usage.
+			$service_needs_attention = $is_verified && ! empty( $entitlement['stale'] );
 			if ( $is_verified && ! $service_needs_attention ) {
 				return;
 			}
@@ -572,7 +570,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				? (string) $settings['base_url']
 				: Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings );
 			$summary_label = $service_needs_attention ? (string) $service_health['label'] : (string) $state['label'];
-			$summary_message = $service_needs_attention ? (string) $service_health['message'] : (string) $state['message'];
+			$summary_message = $service_needs_attention ? __( 'The cached Cloud read is out of date. Showing the last available figures.', 'npcink-cloud-addon' ) : (string) $state['message'];
 			?>
 			<section id="npcink-cloud-connection-summary" class="npcink-cloud-summary">
 				<div class="npcink-cloud-summary__header">
@@ -695,30 +693,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Renders the single Portal exit: text button when healthy, icon when an alert CTA is present.
+		 * Renders the secondary Portal exit alongside the connection check.
 		 *
 		 * @param array<string,mixed> $settings Stored settings.
-		 * @param string              $variant  "button" (labeled) or "icon" (dashicons-external).
 		 * @return void
 		 */
-		private static function render_portal_link( array $settings, string $variant = 'button' ): void {
-			$url   = self::portal_url( $settings );
-			$label = __( 'Open Npcink Cloud', 'npcink-cloud-addon' );
-			if ( 'icon' === $variant ) {
-				?>
-				<a
-					class="button button-secondary npcink-cloud-icon-button"
-					href="<?php echo esc_url( $url ); ?>"
-					target="_blank"
-					rel="noopener noreferrer"
-					aria-label="<?php echo esc_attr( $label ); ?>"
-					title="<?php echo esc_attr( $label ); ?>"
-				><span class="dashicons dashicons-external" aria-hidden="true"></span></a>
-				<?php
-				return;
-			}
+		private static function render_portal_link( array $settings ): void {
 			?>
-			<a class="button button-secondary" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $label ); ?></a>
+			<a href="<?php echo esc_url( self::portal_url( $settings ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open Npcink Cloud', 'npcink-cloud-addon' ); ?></a>
 			<?php
 		}
 
@@ -743,7 +725,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<?php if ( $service_needs_attention ) : ?>
 						<?php self::render_reverify_form( $settings ); ?>
 					<?php endif; ?>
-					<?php self::render_portal_link( $settings, 'icon' ); ?>
+					<?php self::render_portal_link( $settings ); ?>
 				<?php elseif ( '' !== (string) ( $settings['last_verification_error'] ?? '' ) ) : ?>
 					<?php self::render_reverify_form( $settings, __( 'Check again', 'npcink-cloud-addon' ), 'button button-primary' ); ?>
 				<?php else : ?>
@@ -1087,6 +1069,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			?>
 			<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-overview">
 				<h2 class="screen-reader-text"><?php esc_html_e( 'Overview', 'npcink-cloud-addon' ); ?></h2>
+				<div data-npcink-connection-summary><?php self::render_connection_summary( $settings, $state, $entitlement, $site_knowledge ); ?></div>
 				<?php $first_connection = (bool) get_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ); ?>
 				<?php if ( $first_connection ) { delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ); } ?>
 				<div data-npcink-credit-attention aria-live="polite"><?php self::render_credit_attention( $entitlement ); ?></div>
@@ -1105,10 +1088,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<span class="npcink-cloud-current-plan-label"><?php esc_html_e( 'Current plan', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?></span>
 							<span data-npcink-entitlement-summary aria-live="polite"><?php echo esc_html( self::format_overview_entitlement( $entitlement, $is_verified ) ); ?></span>
 							<span class="spinner npcink-cloud-entitlement__spinner" aria-hidden="true"></span>
-							<button type="button" class="button-link npcink-cloud-icon-button npcink-cloud-entitlement__retry" data-npcink-entitlement-retry aria-label="<?php echo esc_attr__( 'Retry', 'npcink-cloud-addon' ); ?>" title="<?php echo esc_attr__( 'Retry', 'npcink-cloud-addon' ); ?>"<?php echo $show_entitlement_retry ? '' : ' hidden'; ?>><span class="dashicons dashicons-update" aria-hidden="true"></span></button>
-							<?php if ( $entitlement_attention ) : ?>
-								<a class="npcink-cloud-entitlement__fix-link" href="#npcink-cloud-connection-summary"><?php esc_html_e( 'Check connection', 'npcink-cloud-addon' ); ?></a>
-							<?php endif; ?>
+							<button type="button" class="button button-secondary npcink-cloud-entitlement__retry" data-npcink-entitlement-retry<?php echo $show_entitlement_retry ? '' : ' hidden'; ?>><?php esc_html_e( 'Retry loading credits', 'npcink-cloud-addon' ); ?></button>
 						</div>
 					</div>
 					<div class="npcink-cloud-overview-panel">
@@ -1117,7 +1097,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<span class="npcink-cloud-stat__label"><?php esc_html_e( 'Account credits used this period', 'npcink-cloud-addon' ); ?></span>
 					</div>
 					<div data-npcink-account-usage><?php self::render_status_account_usage( $entitlement ); ?></div>
-					<p class="description npcink-cloud-usage-freshness" data-npcink-usage-freshness role="status"<?php echo ! empty( $entitlement['stale'] ) ? '' : ' hidden'; ?>><?php esc_html_e( 'Showing the last available figures while usage refreshes.', 'npcink-cloud-addon' ); ?></p>
+					<p class="description npcink-cloud-usage-freshness" data-npcink-usage-freshness role="status" hidden><?php esc_html_e( 'Showing the last available figures while usage refreshes.', 'npcink-cloud-addon' ); ?></p>
 					<details class="npcink-cloud-entitlement-more npcink-cloud-fold">
 						<summary><?php esc_html_e( 'Credit and capacity details', 'npcink-cloud-addon' ); ?></summary>
 					<div class="npcink-cloud-overview-panel__metrics">
@@ -1159,7 +1139,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<p class="npcink-cloud-overview-notice npcink-cloud-overview-notice--warning"><strong><?php esc_html_e( 'Monitoring needs attention', 'npcink-cloud-addon' ); ?></strong> <?php echo esc_html( self::format_monitoring_overview( $monitoring ) ); ?> <a href="<?php echo esc_url( self::tab_url( 'checks' ) . '#npcink-cloud-monitoring-state' ); ?>"><?php esc_html_e( 'View upload detail', 'npcink-cloud-addon' ); ?></a></p>
 						<?php endif; ?>
 						<?php if ( $site_knowledge_needs_attention ) : ?>
-							<p class="npcink-cloud-overview-notice npcink-cloud-overview-notice--warning"><strong><?php esc_html_e( 'Site Knowledge needs attention', 'npcink-cloud-addon' ); ?></strong> <?php echo esc_html( self::format_site_knowledge_overview( $site_knowledge ) ); ?> <a href="#npcink-cloud-site-knowledge"><?php esc_html_e( 'View Site Knowledge status', 'npcink-cloud-addon' ); ?></a></p>
+							<p class="npcink-cloud-overview-notice npcink-cloud-overview-notice--warning"><strong><?php esc_html_e( 'Site Knowledge needs attention', 'npcink-cloud-addon' ); ?></strong> <?php echo esc_html( self::format_site_knowledge_overview( $site_knowledge ) ); ?><br><a href="#npcink-cloud-site-knowledge"><?php esc_html_e( 'View Site Knowledge status', 'npcink-cloud-addon' ); ?></a></p>
 						<?php endif; ?>
 					</div>
 					<?php endif; ?>
@@ -2580,15 +2560,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$error_code = sanitize_key( (string) ( $site_knowledge['last_error_code'] ?? '' ) );
 			$last_delivery_error = sanitize_text_field( (string) ( $site_knowledge['last_delivery_error'] ?? '' ) );
 			if ( '' !== $error_code || '' !== $last_delivery_error ) {
-				if ( '' !== $error_code ) {
-					return sprintf(
-						/* translators: %s: machine-readable delivery error code. */
-						__( 'Delivery error: %s', 'npcink-cloud-addon' ),
-						$error_code
-					);
-				}
-
-				return $last_delivery_error;
+				return __( 'New content may be missing from AI references.', 'npcink-cloud-addon' );
 			}
 
 			$status = sanitize_key( (string) ( $site_knowledge['status'] ?? '' ) );

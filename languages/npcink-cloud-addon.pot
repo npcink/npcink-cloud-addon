@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-27T09:09:39+00:00\n"
+"POT-Creation-Date: 2026-12-03T04:02:31+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -99,7 +99,7 @@ msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr ""
 
 #: includes/bootstrap.php:989
-#: includes/class-cloud-settings-page.php:315
+#: includes/class-cloud-settings-page.php:312
 msgid "Connect this site"
 msgstr ""
 
@@ -112,13 +112,13 @@ msgid "Settings"
 msgstr ""
 
 #: includes/class-cloud-addon-settings.php:260
-#: includes/class-cloud-settings-page.php:1351
+#: includes/class-cloud-settings-page.php:1331
 msgid "Not connected"
 msgstr ""
 
 #: includes/class-cloud-addon-settings.php:261
-#: includes/class-cloud-settings-page.php:1274
-#: includes/class-cloud-settings-page.php:1692
+#: includes/class-cloud-settings-page.php:1254
+#: includes/class-cloud-settings-page.php:1672
 msgid "This site is not connected yet."
 msgstr ""
 
@@ -132,7 +132,7 @@ msgstr ""
 
 #: includes/class-cloud-addon-settings.php:286
 #: includes/class-cloud-runtime-diagnostics.php:86
-#: includes/class-cloud-settings-page.php:1278
+#: includes/class-cloud-settings-page.php:1258
 msgid "This site needs to be turned on in Npcink Cloud"
 msgstr ""
 
@@ -389,7 +389,7 @@ msgstr ""
 #: includes/class-cloud-entitlement-summary.php:227
 #: includes/class-cloud-settings-actions.php:80
 #: includes/class-cloud-settings-page.php:129
-#: includes/class-cloud-settings-page.php:2407
+#: includes/class-cloud-settings-page.php:2387
 msgid "Plan and entitlement are temporarily unavailable."
 msgstr ""
 
@@ -751,7 +751,7 @@ msgstr ""
 
 #: includes/class-cloud-observability-collector.php:853
 #: includes/class-cloud-settings-page.php:245
-#: includes/class-cloud-settings-page.php:1546
+#: includes/class-cloud-settings-page.php:1526
 msgid "Cloud Addon"
 msgstr ""
 
@@ -1433,7 +1433,7 @@ msgid "Connected, but this site still needs to be turned on in Npcink Cloud. Tur
 msgstr ""
 
 #: includes/class-cloud-settings-actions.php:265
-#: includes/class-cloud-settings-page.php:1094
+#: includes/class-cloud-settings-page.php:1077
 msgid "Connected to Npcink Cloud."
 msgstr ""
 
@@ -1450,7 +1450,7 @@ msgid "Disconnected. Your data stays in Npcink Cloud."
 msgstr ""
 
 #: includes/class-cloud-settings-actions.php:379
-#: includes/class-cloud-settings-page.php:895
+#: includes/class-cloud-settings-page.php:877
 msgid "Please confirm before changing the account."
 msgstr ""
 
@@ -1614,7 +1614,7 @@ msgid "Saving…"
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:189
-#: includes/class-cloud-settings-page.php:1438
+#: includes/class-cloud-settings-page.php:1418
 msgid "Generate"
 msgstr ""
 
@@ -1660,17 +1660,17 @@ msgid "This page expired. Refresh and try again."
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:201
-#: includes/class-cloud-settings-page.php:1402
+#: includes/class-cloud-settings-page.php:1382
 msgid "Test text"
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:202
-#: includes/class-cloud-settings-page.php:1402
+#: includes/class-cloud-settings-page.php:1382
 msgid "Test image"
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:203
-#: includes/class-cloud-settings-page.php:1402
+#: includes/class-cloud-settings-page.php:1382
 msgid "Test vision"
 msgstr ""
 
@@ -1759,7 +1759,7 @@ msgid "A simple watercolor illustration of a notebook and a fountain pen on a wo
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:225
-#: includes/class-cloud-settings-page.php:1438
+#: includes/class-cloud-settings-page.php:1418
 msgid "Select from media library"
 msgstr ""
 
@@ -1779,1318 +1779,1322 @@ msgstr ""
 msgid "View AI service status, usage, and Site Knowledge settings."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:310
+#: includes/class-cloud-settings-page.php:307
 msgid "Back"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:322
-#: includes/class-cloud-settings-page.php:450
-#: includes/class-cloud-settings-page.php:548
+#: includes/class-cloud-settings-page.php:319
+#: includes/class-cloud-settings-page.php:447
+#: includes/class-cloud-settings-page.php:545
 msgid "Checks"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:327
-#: includes/class-cloud-settings-page.php:451
-#: includes/class-cloud-settings-page.php:549
-#: includes/class-cloud-settings-page.php:1351
+#: includes/class-cloud-settings-page.php:324
+#: includes/class-cloud-settings-page.php:448
+#: includes/class-cloud-settings-page.php:546
+#: includes/class-cloud-settings-page.php:1331
 msgid "Connection"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:449
-#: includes/class-cloud-settings-page.php:1089
+#: includes/class-cloud-settings-page.php:446
+#: includes/class-cloud-settings-page.php:1071
 msgid "Overview"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:456
+#: includes/class-cloud-settings-page.php:453
 msgid "Connect"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:461
-#: includes/class-cloud-settings-page.php:1717
+#: includes/class-cloud-settings-page.php:458
+#: includes/class-cloud-settings-page.php:1697
 msgid "Advanced settings"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:490
+#: includes/class-cloud-settings-page.php:487
 msgid "Cloud addon sections"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:547
+#: includes/class-cloud-settings-page.php:544
 msgid "Service details"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:591
-#: includes/class-cloud-settings-page.php:1700
+#: includes/class-cloud-settings-page.php:573
+msgid "The cached Cloud read is out of date. Showing the last available figures."
+msgstr ""
+
+#: includes/class-cloud-settings-page.php:589
+#: includes/class-cloud-settings-page.php:1680
 msgid "More information"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:592
-#: includes/class-cloud-settings-page.php:997
-#: includes/class-cloud-settings-page.php:1352
-#: includes/class-cloud-settings-page.php:1705
-#: includes/class-cloud-settings-page.php:1727
+#: includes/class-cloud-settings-page.php:590
+#: includes/class-cloud-settings-page.php:979
+#: includes/class-cloud-settings-page.php:1332
+#: includes/class-cloud-settings-page.php:1685
+#: includes/class-cloud-settings-page.php:1707
 msgid "Service address"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:592
-#: includes/class-cloud-settings-page.php:593
-#: includes/class-cloud-settings-page.php:856
-#: includes/class-cloud-settings-page.php:1105
-#: includes/class-cloud-settings-page.php:1702
-#: includes/class-cloud-settings-page.php:1704
-#: includes/class-cloud-settings-page.php:1705
-#: includes/class-cloud-settings-page.php:1710
+#: includes/class-cloud-settings-page.php:590
+#: includes/class-cloud-settings-page.php:591
+#: includes/class-cloud-settings-page.php:838
+#: includes/class-cloud-settings-page.php:1088
+#: includes/class-cloud-settings-page.php:1682
+#: includes/class-cloud-settings-page.php:1684
+#: includes/class-cloud-settings-page.php:1685
+#: includes/class-cloud-settings-page.php:1690
 msgid ": "
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:592
-#: includes/class-cloud-settings-page.php:1261
+#: includes/class-cloud-settings-page.php:590
+#: includes/class-cloud-settings-page.php:1241
 msgid "Not set"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:593
-#: includes/class-cloud-settings-page.php:1354
-#: includes/class-cloud-settings-page.php:1702
+#: includes/class-cloud-settings-page.php:591
+#: includes/class-cloud-settings-page.php:1334
+#: includes/class-cloud-settings-page.php:1682
 msgid "Last checked"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:593
-#: includes/class-cloud-settings-page.php:851
-#: includes/class-cloud-settings-page.php:1306
-#: includes/class-cloud-settings-page.php:1354
-#: includes/class-cloud-settings-page.php:1358
-#: includes/class-cloud-settings-page.php:1702
+#: includes/class-cloud-settings-page.php:591
+#: includes/class-cloud-settings-page.php:833
+#: includes/class-cloud-settings-page.php:1286
+#: includes/class-cloud-settings-page.php:1334
+#: includes/class-cloud-settings-page.php:1338
+#: includes/class-cloud-settings-page.php:1682
 msgid "Never"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:594
-#: includes/class-cloud-settings-page.php:748
-#: includes/class-cloud-settings-page.php:1712
+#: includes/class-cloud-settings-page.php:592
+#: includes/class-cloud-settings-page.php:730
+#: includes/class-cloud-settings-page.php:1692
 msgid "Check again"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:617
+#: includes/class-cloud-settings-page.php:615
 msgid "Privacy settings"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:617
+#: includes/class-cloud-settings-page.php:615
 msgid "Anonymous diagnostics on"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:617
+#: includes/class-cloud-settings-page.php:615
 msgid "Anonymous diagnostics off"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:619
+#: includes/class-cloud-settings-page.php:617
 msgid "Only feature outcomes, timing, and error codes are sent. Your content is never included. Turning this off does not affect AI features."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:661
+#: includes/class-cloud-settings-page.php:659
 msgid "Changes save automatically"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:667
-#: includes/class-cloud-settings-page.php:1047
+#: includes/class-cloud-settings-page.php:665
+#: includes/class-cloud-settings-page.php:1029
 msgid "Save"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:706
-#: includes/class-cloud-settings-page.php:741
-#: includes/class-cloud-settings-page.php:1316
-#: includes/class-cloud-settings-page.php:1560
-#: includes/class-cloud-settings-page.php:1885
+#: includes/class-cloud-settings-page.php:703
+#: includes/class-cloud-settings-page.php:723
+#: includes/class-cloud-settings-page.php:1296
+#: includes/class-cloud-settings-page.php:1540
+#: includes/class-cloud-settings-page.php:1865
 msgid "Open Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:750
-#: includes/class-cloud-settings-page.php:1324
-#: includes/class-cloud-settings-page.php:1648
+#: includes/class-cloud-settings-page.php:732
+#: includes/class-cloud-settings-page.php:1304
+#: includes/class-cloud-settings-page.php:1628
 msgid "Reconnect"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:766
-#: includes/class-cloud-settings-page.php:2329
-#: includes/class-cloud-settings-page.php:2398
+#: includes/class-cloud-settings-page.php:748
+#: includes/class-cloud-settings-page.php:2309
+#: includes/class-cloud-settings-page.php:2378
 msgid "Not checked"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:777
-#: includes/class-cloud-settings-page.php:788
+#: includes/class-cloud-settings-page.php:759
+#: includes/class-cloud-settings-page.php:770
 msgid "Not recently checked"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:778
+#: includes/class-cloud-settings-page.php:760
 msgid "The cached Cloud read is out of date. Re-check the connection to confirm current service status."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:782
+#: includes/class-cloud-settings-page.php:764
 msgid "Recently reachable"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:782
+#: includes/class-cloud-settings-page.php:764
 msgid "A cached signed Cloud read is available."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:785
+#: includes/class-cloud-settings-page.php:767
 msgid "Temporarily unavailable"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:785
+#: includes/class-cloud-settings-page.php:767
 msgid "The latest signed Cloud read did not complete. Re-check the connection or try again later."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:788
+#: includes/class-cloud-settings-page.php:770
 msgid "Run a connection check when you need current service confirmation."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:817
-#: includes/class-cloud-settings-page.php:943
-#: includes/class-cloud-settings-page.php:1110
-#: includes/class-cloud-settings-page.php:1322
-#: includes/class-cloud-settings-page.php:1329
+#: includes/class-cloud-settings-page.php:799
+#: includes/class-cloud-settings-page.php:925
+#: includes/class-cloud-settings-page.php:1302
+#: includes/class-cloud-settings-page.php:1309
 msgid "Check connection"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:821
+#: includes/class-cloud-settings-page.php:803
 msgid "Connection management"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:824
+#: includes/class-cloud-settings-page.php:806
 msgid "Switching accounts disconnects this site first."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:828
+#: includes/class-cloud-settings-page.php:810
 msgid "AI features will stop on this site. Your data stays in Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:854
+#: includes/class-cloud-settings-page.php:836
 msgid "Connected Cloud identity"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:856
+#: includes/class-cloud-settings-page.php:838
 msgid "Last connection verification"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:857
+#: includes/class-cloud-settings-page.php:839
 msgid "View connected account"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:890
+#: includes/class-cloud-settings-page.php:872
 msgid "Change account? This site will be disconnected first, then Npcink Cloud opens so you can pick an account. Cancel keeps everything as it is."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:892
+#: includes/class-cloud-settings-page.php:874
 msgid "Change account"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:898
+#: includes/class-cloud-settings-page.php:880
 msgid "I understand this site will be disconnected first."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:914
+#: includes/class-cloud-settings-page.php:896
 msgid "Advanced connection"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:916
+#: includes/class-cloud-settings-page.php:898
 msgid "Only use this if support asks you to, or if connecting through Npcink Cloud does not work."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:917
+#: includes/class-cloud-settings-page.php:899
 msgid "Free credits belong to the account you chose when connecting, not to this site."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:962
+#: includes/class-cloud-settings-page.php:944
 msgid "Disconnect this site? AI features will stop here. Your data stays in Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:964
+#: includes/class-cloud-settings-page.php:946
 msgid "Disconnect this site"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:967
+#: includes/class-cloud-settings-page.php:949
 msgid "Confirm local disconnect before submitting."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:970
+#: includes/class-cloud-settings-page.php:952
 msgid "I understand that this clears only the WordPress-side connection and addon buffers."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1013
+#: includes/class-cloud-settings-page.php:995
 msgid "Recovery code"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1023
+#: includes/class-cloud-settings-page.php:1005
 msgid "Paste the recovery code from Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1025
+#: includes/class-cloud-settings-page.php:1007
 msgid "Leave blank to keep it unchanged."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1030
+#: includes/class-cloud-settings-page.php:1012
 msgid "Wait time"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1042
+#: includes/class-cloud-settings-page.php:1024
 msgid "seconds"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1094
+#: includes/class-cloud-settings-page.php:1077
 msgid "Connected. You can now use AI in the post editor."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1096
+#: includes/class-cloud-settings-page.php:1079
 msgid "Use AI in the post editor"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1102
+#: includes/class-cloud-settings-page.php:1085
 msgid "Usage this period"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1105
+#: includes/class-cloud-settings-page.php:1088
 msgid "Current plan"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1108
-#: includes/class-cloud-settings-page.php:1554
-#: includes/class-cloud-settings-page.php:1646
-msgid "Retry"
+#: includes/class-cloud-settings-page.php:1091
+msgid "Retry loading credits"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1117
+#: includes/class-cloud-settings-page.php:1097
 msgid "Account credits used this period"
 msgstr ""
 
+#: includes/class-cloud-settings-page.php:1100
 #: includes/class-cloud-settings-page.php:1120
-#: includes/class-cloud-settings-page.php:1140
 msgid "Showing the last available figures while usage refreshes."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1122
+#: includes/class-cloud-settings-page.php:1102
 msgid "Credit and capacity details"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1125
+#: includes/class-cloud-settings-page.php:1105
 msgid "Available AI credits"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1131
+#: includes/class-cloud-settings-page.php:1111
 msgid "Remaining knowledge documents"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1139
+#: includes/class-cloud-settings-page.php:1119
 #: includes/class-cloud-site-knowledge-admin-projection.php:102
 msgid "Loading Site Knowledge usage…"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1146
+#: includes/class-cloud-settings-page.php:1126
 msgid "Remaining image capacity"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1150
+#: includes/class-cloud-settings-page.php:1130
 msgid "Runtime allowance"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1159
-#: includes/class-cloud-settings-page.php:2208
+#: includes/class-cloud-settings-page.php:1139
+#: includes/class-cloud-settings-page.php:2188
 msgid "Monitoring needs attention"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1159
+#: includes/class-cloud-settings-page.php:1139
 msgid "View upload detail"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1162
+#: includes/class-cloud-settings-page.php:1142
 msgid "Site Knowledge needs attention"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1162
+#: includes/class-cloud-settings-page.php:1142
 msgid "View Site Knowledge status"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1170
+#: includes/class-cloud-settings-page.php:1150
 msgid "Site Knowledge"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1176
+#: includes/class-cloud-settings-page.php:1156
 msgid "How Site Knowledge works"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1177
+#: includes/class-cloud-settings-page.php:1157
 msgid "Let AI reference your public posts and pages when generating content."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1178
+#: includes/class-cloud-settings-page.php:1158
 msgid "Content changes are sent to Cloud automatically. Excluded content is not sent."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1201
+#: includes/class-cloud-settings-page.php:1181
 msgid "Help us improve?"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1202
+#: includes/class-cloud-settings-page.php:1182
 msgid "Share anonymous error reports so we can fix problems faster."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1203
+#: includes/class-cloud-settings-page.php:1183
 msgid "What is sent"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1203
+#: includes/class-cloud-settings-page.php:1183
 msgid "We only send which feature ran, whether it worked, how long it took, and an error code. We never send your content, users, links, or passwords."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1210
+#: includes/class-cloud-settings-page.php:1190
 msgid "Yes, share"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1215
+#: includes/class-cloud-settings-page.php:1195
 msgid "Not now"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1275
+#: includes/class-cloud-settings-page.php:1255
 msgid "Connect it to Npcink Cloud to use AI features."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1279
-#: includes/class-cloud-settings-page.php:1283
+#: includes/class-cloud-settings-page.php:1259
+#: includes/class-cloud-settings-page.php:1263
 msgid "Click the button below and confirm in Npcink Cloud to restore it."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1282
+#: includes/class-cloud-settings-page.php:1262
 msgid "The connection needs to be confirmed again."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1286
+#: includes/class-cloud-settings-page.php:1266
 msgid "The service has a problem we cannot fix automatically."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1287
+#: includes/class-cloud-settings-page.php:1267
 msgid "Copy troubleshooting information below, then open Cloud Support and include it in your ticket."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1290
+#: includes/class-cloud-settings-page.php:1270
 msgid "Cloud status needs to be checked again."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1291
+#: includes/class-cloud-settings-page.php:1271
 msgid "Run checks to confirm current service availability."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1294
+#: includes/class-cloud-settings-page.php:1274
 msgid "Site Knowledge needs attention."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1295
-#: includes/class-cloud-settings-page.php:2569
+#: includes/class-cloud-settings-page.php:1275
+#: includes/class-cloud-settings-page.php:2549
 msgid "Image removal needs Cloud support. Open the prefilled ticket under Site Knowledge."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1295
+#: includes/class-cloud-settings-page.php:1275
 msgid "New site content may be missing from AI references. Check the delivery information below."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1298
+#: includes/class-cloud-settings-page.php:1278
 msgid "Some AI features are unavailable."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1302
+#: includes/class-cloud-settings-page.php:1282
 msgid "The last connection verification passed."
 msgstr ""
 
 #. translators: %s: last check time.
-#: includes/class-cloud-settings-page.php:1305
+#: includes/class-cloud-settings-page.php:1285
 #, php-format
 msgid "Connection verified: %s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1313
+#: includes/class-cloud-settings-page.php:1293
 msgid "Connection checks do not generate AI content or resolve failed editor requests."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1318
-#: includes/class-cloud-settings-page.php:1871
-#: includes/class-cloud-settings-page.php:1877
+#: includes/class-cloud-settings-page.php:1298
+#: includes/class-cloud-settings-page.php:1851
+#: includes/class-cloud-settings-page.php:1857
 msgid "View delivery detail"
 msgstr ""
 
 #. translators: %s: unavailable AI feature names.
-#: includes/class-cloud-settings-page.php:1320
-#: includes/class-cloud-settings-page.php:1346
-#: includes/class-cloud-settings-page.php:2364
+#: includes/class-cloud-settings-page.php:1300
+#: includes/class-cloud-settings-page.php:1326
+#: includes/class-cloud-settings-page.php:2344
 msgid "View details in Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1326
+#: includes/class-cloud-settings-page.php:1306
 msgid "Contact support"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1327
-#: includes/class-cloud-settings-page.php:1370
+#: includes/class-cloud-settings-page.php:1307
+#: includes/class-cloud-settings-page.php:1350
 msgid "Copy troubleshooting information"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1335
+#: includes/class-cloud-settings-page.php:1315
 msgid "Troubleshooting details"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1348
+#: includes/class-cloud-settings-page.php:1328
 msgid "Technical details"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1351
+#: includes/class-cloud-settings-page.php:1331
 msgid "Normal"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1358
+#: includes/class-cloud-settings-page.php:1338
 msgid "Last AI error code"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1360
+#: includes/class-cloud-settings-page.php:1340
 msgid "Reading credits"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1363
+#: includes/class-cloud-settings-page.php:1343
 msgid "Last detailed check"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1367
+#: includes/class-cloud-settings-page.php:1347
 msgid "Anonymous diagnostics delivery"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1370
-#: includes/class-cloud-settings-page.php:2632
+#: includes/class-cloud-settings-page.php:1350
+#: includes/class-cloud-settings-page.php:2604
 msgid "Copied"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1391
+#: includes/class-cloud-settings-page.php:1371
 msgid "Install the official WordPress AI plugin to use generation tests."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1392
+#: includes/class-cloud-settings-page.php:1372
 msgid "Activate the WordPress AI plugin"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1392
+#: includes/class-cloud-settings-page.php:1372
 msgid "Install the WordPress AI plugin"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1410
+#: includes/class-cloud-settings-page.php:1390
 msgid "Request log"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1413
+#: includes/class-cloud-settings-page.php:1393
 msgid "AI settings"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1418
+#: includes/class-cloud-settings-page.php:1398
 msgid "Try AI features"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1420
+#: includes/class-cloud-settings-page.php:1400
 msgid "May use credits. Cloud picks the model."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1436
+#: includes/class-cloud-settings-page.php:1416
 msgid "Close"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1438
+#: includes/class-cloud-settings-page.php:1418
 msgid "Advanced: Open Ability Explorer"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1456
-#: includes/class-cloud-settings-page.php:2355
+#: includes/class-cloud-settings-page.php:1436
+#: includes/class-cloud-settings-page.php:2335
 msgid "Write text"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1457
-#: includes/class-cloud-settings-page.php:2355
+#: includes/class-cloud-settings-page.php:1437
+#: includes/class-cloud-settings-page.php:2335
 msgid "Create images"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1458
-#: includes/class-cloud-settings-page.php:2355
+#: includes/class-cloud-settings-page.php:1438
+#: includes/class-cloud-settings-page.php:2335
 msgid "Understand images"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1461
+#: includes/class-cloud-settings-page.php:1441
 msgid "Configured"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1462
+#: includes/class-cloud-settings-page.php:1442
 msgid "Not available right now"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1467
+#: includes/class-cloud-settings-page.php:1447
 msgid "Feature configuration is complete. Generation has not been tested here."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1475
+#: includes/class-cloud-settings-page.php:1455
 msgid "Check again to refresh"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1507
+#: includes/class-cloud-settings-page.php:1487
 msgid "Check connection and account access"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1520
-#: includes/class-cloud-settings-page.php:1544
+#: includes/class-cloud-settings-page.php:1500
+#: includes/class-cloud-settings-page.php:1524
 msgid "not run"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1536
+#: includes/class-cloud-settings-page.php:1516
 msgid "Ready"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1538
+#: includes/class-cloud-settings-page.php:1518
 msgid "Failed"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1540
+#: includes/class-cloud-settings-page.php:1520
 msgid "Not configured"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1542
+#: includes/class-cloud-settings-page.php:1522
 msgid "Partial"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1548
+#: includes/class-cloud-settings-page.php:1528
 msgid "Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1550
+#: includes/class-cloud-settings-page.php:1530
 msgid "Operator"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1552
+#: includes/class-cloud-settings-page.php:1532
 msgid "continue"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1556
-#: includes/class-cloud-settings-page.php:1652
+#: includes/class-cloud-settings-page.php:1534
+#: includes/class-cloud-settings-page.php:1626
+msgid "Retry"
+msgstr ""
+
+#: includes/class-cloud-settings-page.php:1536
+#: includes/class-cloud-settings-page.php:1632
 msgid "Check Cloud status"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1558
+#: includes/class-cloud-settings-page.php:1538
 msgid "Open settings"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1563
-#: includes/class-cloud-settings-page.php:2157
-#: includes/class-cloud-settings-page.php:2158
-#: includes/class-cloud-settings-page.php:2349
-#: includes/class-cloud-settings-page.php:2685
-#: includes/class-cloud-settings-page.php:2696
-#: includes/class-cloud-settings-page.php:2759
-#: includes/class-cloud-settings-page.php:2791
+#: includes/class-cloud-settings-page.php:1543
+#: includes/class-cloud-settings-page.php:2137
+#: includes/class-cloud-settings-page.php:2138
+#: includes/class-cloud-settings-page.php:2329
+#: includes/class-cloud-settings-page.php:2657
+#: includes/class-cloud-settings-page.php:2668
+#: includes/class-cloud-settings-page.php:2731
+#: includes/class-cloud-settings-page.php:2763
 msgid "unavailable"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1575
-#: includes/class-cloud-settings-page.php:1631
+#: includes/class-cloud-settings-page.php:1555
+#: includes/class-cloud-settings-page.php:1611
 msgid "Use Run readiness test to execute the liveness and signed-read checks."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1586
-#: includes/class-cloud-settings-page.php:1641
+#: includes/class-cloud-settings-page.php:1566
+#: includes/class-cloud-settings-page.php:1621
 msgid "All checks passed. No action is needed."
 msgstr ""
 
 #. translators: 1: next action label or link, 2: owner label, 3: blocked reason.
-#: includes/class-cloud-settings-page.php:1592
-#: includes/class-cloud-settings-page.php:1660
+#: includes/class-cloud-settings-page.php:1572
+#: includes/class-cloud-settings-page.php:1640
 #, php-format
 msgid "The readiness check did not pass. Next step: %1$s (handled by %2$s). Reason: %3$s"
 msgstr ""
 
 #. translators: 1: next action label or link, 2: owner label.
-#: includes/class-cloud-settings-page.php:1601
-#: includes/class-cloud-settings-page.php:1669
+#: includes/class-cloud-settings-page.php:1581
+#: includes/class-cloud-settings-page.php:1649
 #, php-format
 msgid "Next step: %1$s (handled by %2$s)."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1650
+#: includes/class-cloud-settings-page.php:1630
 msgid "Open Connection"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1694
+#: includes/class-cloud-settings-page.php:1674
 msgid "Add this site in Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1696
+#: includes/class-cloud-settings-page.php:1676
 msgid "You will go to Npcink Cloud to confirm, then come back here automatically."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1699
+#: includes/class-cloud-settings-page.php:1679
 msgid "Connection context"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1704
+#: includes/class-cloud-settings-page.php:1684
 msgid "This site"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1706
+#: includes/class-cloud-settings-page.php:1686
 msgid "Once connected, AI features turn on automatically. You can change them in Overview at any time."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1707
+#: includes/class-cloud-settings-page.php:1687
 msgid "Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1708
+#: includes/class-cloud-settings-page.php:1688
 msgid "Review Cloud privacy and data retention information"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1710
+#: includes/class-cloud-settings-page.php:1690
 msgid "Details for support"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1712
+#: includes/class-cloud-settings-page.php:1692
 msgid "Check activation again"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1718
+#: includes/class-cloud-settings-page.php:1698
 msgid "Usually not needed"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1722
+#: includes/class-cloud-settings-page.php:1702
 msgid "Change account, disconnect, or connect manually"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1738
+#: includes/class-cloud-settings-page.php:1718
 msgid "Authorize with this endpoint"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1741
+#: includes/class-cloud-settings-page.php:1721
 msgid "For compatible Npcink Cloud deployments only. Cloud still owns site activation and key issuance."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1742
+#: includes/class-cloud-settings-page.php:1722
 msgid "This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1776
+#: includes/class-cloud-settings-page.php:1756
 msgid "Site Knowledge delivery starts after the connector verifies successfully."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1810
+#: includes/class-cloud-settings-page.php:1790
 msgid "Needs attention"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1814
+#: includes/class-cloud-settings-page.php:1794
 msgid "Sending public content to Cloud. No action is needed."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1815
+#: includes/class-cloud-settings-page.php:1795
 msgid "Content changes are waiting to be sent automatically."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1818
+#: includes/class-cloud-settings-page.php:1798
 msgid "Automatic content updates are enabled."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1830
+#: includes/class-cloud-settings-page.php:1810
 msgid "Ready to index"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1834
+#: includes/class-cloud-settings-page.php:1814
 msgid "AI can reference your public posts and pages. WordPress content and search engine settings are not changed."
 msgstr ""
 
 #. translators: %s: abbreviated site-local content-send time, not indexing completion; expand for the full time.
-#: includes/class-cloud-settings-page.php:1851
+#: includes/class-cloud-settings-page.php:1831
 #, php-format
 msgid "Last sent to Cloud: %s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1861
+#: includes/class-cloud-settings-page.php:1841
 msgid "Image removal could not be confirmed. WordPress has no self-service recovery for this issue; Cloud support needs to investigate."
 msgstr ""
 
 #. translators: %d: number of dropped content updates.
-#: includes/class-cloud-settings-page.php:1866
+#: includes/class-cloud-settings-page.php:1846
 #, php-format
 msgid "%d content updates could not be delivered and were dropped. Click Update knowledge base to resend them."
 msgstr ""
 
 #. translators: %d: number of dropped content updates while delivery is off.
-#: includes/class-cloud-settings-page.php:1868
+#: includes/class-cloud-settings-page.php:1848
 #, php-format
 msgid "%d content updates could not be delivered and were dropped. Turn on Site Knowledge, then click Update knowledge base to resend them."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1873
+#: includes/class-cloud-settings-page.php:1853
 msgid "Automatic updates are delayed, so new content may be missing from AI references. Open Checks for help."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1874
-#: includes/class-cloud-settings-page.php:1933
+#: includes/class-cloud-settings-page.php:1854
+#: includes/class-cloud-settings-page.php:1913
 msgid "View checks"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1876
+#: includes/class-cloud-settings-page.php:1856
 msgid "Click Update knowledge base to resend public content. If delivery fails again, open delivery details and send the troubleshooting information to your site administrator."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1876
-#: includes/class-cloud-settings-page.php:1931
+#: includes/class-cloud-settings-page.php:1856
+#: includes/class-cloud-settings-page.php:1911
 msgid "Site Knowledge is off."
 msgstr ""
 
 #. translators: %d: content count skipped by Cloud quota.
-#: includes/class-cloud-settings-page.php:1882
+#: includes/class-cloud-settings-page.php:1862
 #, php-format
 msgid "%d public items were not included. Review the plan details in Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1884
+#: includes/class-cloud-settings-page.php:1864
 msgid "Knowledge base capacity is full. New content may not be included."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1884
+#: includes/class-cloud-settings-page.php:1864
 msgid "Knowledge base capacity is almost full. Review capacity in Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1888
+#: includes/class-cloud-settings-page.php:1868
 msgid "Public content is being re-sent to Cloud. The warning will clear when delivery finishes."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1896
+#: includes/class-cloud-settings-page.php:1876
 msgid "Start indexing"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1898
+#: includes/class-cloud-settings-page.php:1878
 msgid "Send a public post and page manifest so existing content enters the knowledge base."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1909
+#: includes/class-cloud-settings-page.php:1889
 msgid "Update knowledge base"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1919
+#: includes/class-cloud-settings-page.php:1899
 msgid "View knowledge base in Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1922
-#: includes/class-cloud-settings-page.php:1984
+#: includes/class-cloud-settings-page.php:1902
+#: includes/class-cloud-settings-page.php:1964
 msgid "Manage excluded content"
 msgstr ""
 
 #. translators: %d: confirmed excluded content count.
-#: includes/class-cloud-settings-page.php:1922
+#: includes/class-cloud-settings-page.php:1902
 #, php-format
 msgid " · %d excluded"
 msgstr ""
 
 #. translators: %d: content exclusions or restores awaiting confirmation.
-#: includes/class-cloud-settings-page.php:1922
-#: includes/class-cloud-settings-page.php:1988
+#: includes/class-cloud-settings-page.php:1902
+#: includes/class-cloud-settings-page.php:1968
 #, php-format
 msgid " · %d pending"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1926
+#: includes/class-cloud-settings-page.php:1906
 msgid "Retry reading usage"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1927
+#: includes/class-cloud-settings-page.php:1907
 msgid "Usage read details"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1959
+#: includes/class-cloud-settings-page.php:1939
 msgid "Category"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1959
+#: includes/class-cloud-settings-page.php:1939
 msgid "Tag"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1960
+#: includes/class-cloud-settings-page.php:1940
 msgid "All categories"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1960
+#: includes/class-cloud-settings-page.php:1940
 msgid "All tags"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1983
+#: includes/class-cloud-settings-page.php:1963
 msgid "Back to Overview"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1985
+#: includes/class-cloud-settings-page.php:1965
 msgid "Excluded content is removed from the Cloud knowledge base and no longer sent automatically. Your WordPress content stays unchanged."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1986
+#: includes/class-cloud-settings-page.php:1966
 msgid "Knowledge content views"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1987
+#: includes/class-cloud-settings-page.php:1967
 msgid "Search content"
 msgstr ""
 
 #. translators: %d: number of confirmed excluded content items.
-#: includes/class-cloud-settings-page.php:1988
+#: includes/class-cloud-settings-page.php:1968
 #, php-format
 msgid "Excluded (%d)"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1993
+#: includes/class-cloud-settings-page.php:1973
 msgid "Search public content"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1994
+#: includes/class-cloud-settings-page.php:1974
 msgid "Enter a content name or #ID"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1994
+#: includes/class-cloud-settings-page.php:1974
 msgid "Search"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1996
+#: includes/class-cloud-settings-page.php:1976
 msgid "Filters active"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1996
+#: includes/class-cloud-settings-page.php:1976
 msgid "Filters"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1997
+#: includes/class-cloud-settings-page.php:1977
 msgid "Category and tag filters apply to posts only."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1999
+#: includes/class-cloud-settings-page.php:1979
 msgid "Clear filters"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2003
+#: includes/class-cloud-settings-page.php:1983
 msgid "Enable Site Knowledge on Overview before restoring content."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2004
+#: includes/class-cloud-settings-page.php:1984
 msgid "Includes content being excluded or restored. Automatic delivery stays paused until the result is confirmed."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2007
+#: includes/class-cloud-settings-page.php:1987
 msgid "No excluded content."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2007
+#: includes/class-cloud-settings-page.php:1987
 msgid "Search for content you want to exclude."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2007
+#: includes/class-cloud-settings-page.php:1987
 msgid "No eligible content on this page. Try another keyword."
 msgstr ""
 
 #. translators: %d: number of selected content items.
-#: includes/class-cloud-settings-page.php:2009
+#: includes/class-cloud-settings-page.php:1989
 #, php-format
 msgid "Exclude %d selected items? You can restore them from Excluded."
 msgstr ""
 
 #. translators: %d: number of selected content items.
-#: includes/class-cloud-settings-page.php:2009
+#: includes/class-cloud-settings-page.php:1989
 msgid "Select content first."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2016
+#: includes/class-cloud-settings-page.php:1996
 msgid "Select content"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2019
+#: includes/class-cloud-settings-page.php:1999
 msgid "(no title)"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2019
+#: includes/class-cloud-settings-page.php:1999
 msgid "Post"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2019
+#: includes/class-cloud-settings-page.php:1999
 msgid "Page"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2019
+#: includes/class-cloud-settings-page.php:1999
 msgid "Image"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2020
+#: includes/class-cloud-settings-page.php:2000
 msgid "Content is no longer public; restore is unavailable."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2026
+#: includes/class-cloud-settings-page.php:2006
 msgid "Restore resumes automatic delivery. Cloud confirms when the content is available again."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2026
+#: includes/class-cloud-settings-page.php:2006
 msgid "Exclude removes selected content from Cloud knowledge and stops future automatic delivery."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2029
+#: includes/class-cloud-settings-page.php:2009
 msgid "I confirm excluding the selected content. It can be restored from Excluded."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2032
+#: includes/class-cloud-settings-page.php:2012
 msgid "Restore selected sources"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2032
+#: includes/class-cloud-settings-page.php:2012
 msgid "Exclude selected sources"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2038
+#: includes/class-cloud-settings-page.php:2018
 msgid "Content pages"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2039
+#: includes/class-cloud-settings-page.php:2019
 msgid "Previous page"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2040
+#: includes/class-cloud-settings-page.php:2020
 msgid "Next page"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2044
+#: includes/class-cloud-settings-page.php:2024
 msgid "Waiting for complete Cloud evidence. Automatic delivery remains suppressed for these sources."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2075
+#: includes/class-cloud-settings-page.php:2055
 msgid "Knowledge base delivery"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2077
+#: includes/class-cloud-settings-page.php:2057
 msgid "Return to Overview and click Update knowledge base to resend public content. If it fails again, copy the troubleshooting information below and send it to your site administrator."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2078
+#: includes/class-cloud-settings-page.php:2058
 msgid "Automatic updates are delayed. Ask your site administrator to check scheduled tasks."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2082
+#: includes/class-cloud-settings-page.php:2062
 msgid "Last success"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2087
+#: includes/class-cloud-settings-page.php:2067
 msgid "Dropped updates"
 msgstr ""
 
 #. translators: 1: dropped update count, 2: drop time.
-#: includes/class-cloud-settings-page.php:2090
+#: includes/class-cloud-settings-page.php:2070
 #, php-format
 msgid "%1$d (last at %2$s)"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2098
+#: includes/class-cloud-settings-page.php:2078
 msgid "Last error code"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2102
+#: includes/class-cloud-settings-page.php:2082
 msgid "Last error time"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2107
+#: includes/class-cloud-settings-page.php:2087
 msgid "Image removal error"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2111
+#: includes/class-cloud-settings-page.php:2091
 msgid "WP-Cron disabled"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2112
+#: includes/class-cloud-settings-page.php:2092
 msgid "yes"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2115
+#: includes/class-cloud-settings-page.php:2095
 msgid "Manual flush command"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2123
+#: includes/class-cloud-settings-page.php:2103
 msgid "Sync"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2126
+#: includes/class-cloud-settings-page.php:2106
 msgid "Open Knowledge base on Overview"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2146
+#: includes/class-cloud-settings-page.php:2126
 msgid "Credits reset on"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2153
+#: includes/class-cloud-settings-page.php:2133
 msgid "Current credit cycle"
 msgstr ""
 
 #. translators: 1: credit period start, 2: credit period end.
-#: includes/class-cloud-settings-page.php:2156
+#: includes/class-cloud-settings-page.php:2136
 #, php-format
 msgid "%1$s to %2$s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2167
+#: includes/class-cloud-settings-page.php:2147
 msgid "AI credits belong to your Npcink Cloud account, not this site."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2192
+#: includes/class-cloud-settings-page.php:2172
 msgid "View plan details in Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2224
+#: includes/class-cloud-settings-page.php:2204
 msgid "never"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2224
-#: includes/class-cloud-settings-page.php:2661
+#: includes/class-cloud-settings-page.php:2204
+#: includes/class-cloud-settings-page.php:2633
 msgid "ok"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2224
+#: includes/class-cloud-settings-page.php:2204
 msgid "failed"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2228
+#: includes/class-cloud-settings-page.php:2208
 msgid "Collection"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2228
+#: includes/class-cloud-settings-page.php:2208
 msgid "enabled"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2228
-#: includes/class-cloud-settings-page.php:2657
+#: includes/class-cloud-settings-page.php:2208
+#: includes/class-cloud-settings-page.php:2629
 msgid "disabled"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2229
+#: includes/class-cloud-settings-page.php:2209
 msgid "Buffered events"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2230
+#: includes/class-cloud-settings-page.php:2210
 msgid "Last upload status"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2231
+#: includes/class-cloud-settings-page.php:2211
 msgid "Last upload error"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2249
+#: includes/class-cloud-settings-page.php:2229
 msgid "Connection status"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2253
+#: includes/class-cloud-settings-page.php:2233
 msgid "Cloud error classification"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2257
+#: includes/class-cloud-settings-page.php:2237
 msgid "Last failure"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2275
+#: includes/class-cloud-settings-page.php:2255
 msgid "The Cloud connection is not configured yet."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2277
+#: includes/class-cloud-settings-page.php:2257
 msgid "The Cloud connection is healthy."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2279
+#: includes/class-cloud-settings-page.php:2259
 msgid "This site still needs to be activated in Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2281
+#: includes/class-cloud-settings-page.php:2261
 msgid "Cloud could not be reached or refused the connection."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2283
+#: includes/class-cloud-settings-page.php:2263
 msgid "The Cloud credentials have not been verified yet."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2286
+#: includes/class-cloud-settings-page.php:2266
 msgid "The last Cloud verification did not complete."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2333
+#: includes/class-cloud-settings-page.php:2313
 msgid "available"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2338
+#: includes/class-cloud-settings-page.php:2318
 msgid "not refreshed"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2342
-#: includes/class-cloud-settings-page.php:2655
+#: includes/class-cloud-settings-page.php:2322
+#: includes/class-cloud-settings-page.php:2627
 msgid "not configured"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2346
+#: includes/class-cloud-settings-page.php:2326
 msgid "read failed"
 msgstr ""
 
 #. translators: %s: unavailable AI feature names.
-#: includes/class-cloud-settings-page.php:2364
+#: includes/class-cloud-settings-page.php:2344
 #, php-format
 msgid "Some AI features are unavailable: %s."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2375
+#: includes/class-cloud-settings-page.php:2355
 msgid "AI credits are used up."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2375
+#: includes/class-cloud-settings-page.php:2355
 msgid "AI credits are running low."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2376
+#: includes/class-cloud-settings-page.php:2356
 msgid "Top up on Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2384
+#: includes/class-cloud-settings-page.php:2364
 msgid "Not available yet"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2385
+#: includes/class-cloud-settings-page.php:2365
 msgid "Unlimited"
 msgstr ""
 
 #. translators: 1: remaining image capacity, 2: image capacity limit.
 #. translators: 1: indexed chunks, 2: chunk limit.
-#: includes/class-cloud-settings-page.php:2386
+#: includes/class-cloud-settings-page.php:2366
 #: includes/class-cloud-site-knowledge-admin-projection.php:168
 #, php-format
 msgid "%1$s / %2$s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2403
+#: includes/class-cloud-settings-page.php:2383
 msgid "Loading plan and entitlement…"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2412
+#: includes/class-cloud-settings-page.php:2392
 msgid "Plan not provided"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2427
+#: includes/class-cloud-settings-page.php:2407
 msgid "Free plan"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2428
+#: includes/class-cloud-settings-page.php:2408
 msgid "Pro plan"
 msgstr ""
 
 #. translators: 1: remaining credits, 2: credit limit, 3: remaining percentage.
-#: includes/class-cloud-settings-page.php:2479
+#: includes/class-cloud-settings-page.php:2459
 #, php-format
 msgid "%1$s / %2$s · %3$d%% remaining"
 msgstr ""
 
 #. translators: %s: credits used this period.
-#: includes/class-cloud-settings-page.php:2489
+#: includes/class-cloud-settings-page.php:2469
 #, php-format
 msgid "This period: %s credits used."
 msgstr ""
 
 #. translators: 1: used credits, 2: remaining credits, 3: credit limit.
-#: includes/class-cloud-settings-page.php:2497
+#: includes/class-cloud-settings-page.php:2477
 #, php-format
 msgid "Used %1$s AI credits; remaining %2$s AI credits; limit %3$s AI credits."
 msgstr ""
 
 #. translators: %s: remaining credits.
-#: includes/class-cloud-settings-page.php:2505
+#: includes/class-cloud-settings-page.php:2485
 #, php-format
 msgid "%s remaining"
 msgstr ""
 
 #. translators: 1: remaining runtime runs, 2: runtime run limit.
-#: includes/class-cloud-settings-page.php:2528
+#: includes/class-cloud-settings-page.php:2508
 #, php-format
 msgid "%1$d of %2$d runs remaining"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2558
+#: includes/class-cloud-settings-page.php:2538
 msgid "Diagnostic reports could not upload. This upload failure does not block AI generation."
 msgstr ""
 
 #. translators: %d: dropped content update count.
-#: includes/class-cloud-settings-page.php:2575
+#: includes/class-cloud-settings-page.php:2555
 #, php-format
 msgid "%d content updates were dropped"
 msgstr ""
 
-#. translators: %s: machine-readable delivery error code.
-#: includes/class-cloud-settings-page.php:2586
-#, php-format
-msgid "Delivery error: %s"
+#: includes/class-cloud-settings-page.php:2563
+msgid "New content may be missing from AI references."
 msgstr ""
 
 #. translators: %d: buffered public change count.
-#: includes/class-cloud-settings-page.php:2603
+#: includes/class-cloud-settings-page.php:2575
 #, php-format
 msgid "%d public changes awaiting delivery"
 msgstr ""
 
 #. translators: 1: bridge status, 2: buffered public change count.
-#: includes/class-cloud-settings-page.php:2610
+#: includes/class-cloud-settings-page.php:2582
 #, php-format
 msgid "%1$s, %2$d public changes buffered"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2620
+#: includes/class-cloud-settings-page.php:2592
 msgid "Knowledge base image removal stuck"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2623
+#: includes/class-cloud-settings-page.php:2595
 msgid "Image removal could not be confirmed. Please investigate the affected Cloud knowledge base records."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2627
+#: includes/class-cloud-settings-page.php:2599
 msgid "Open the prefilled Cloud ticket and sign in if asked. Review or add details, then submit. Track the reply in Cloud Support. If the form is blank, copy the fault information below into the description."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2629
+#: includes/class-cloud-settings-page.php:2601
 msgid "Open Cloud support ticket"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2631
-#: includes/class-cloud-settings-page.php:2634
+#: includes/class-cloud-settings-page.php:2603
+#: includes/class-cloud-settings-page.php:2606
 msgid "Fault information"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2632
+#: includes/class-cloud-settings-page.php:2604
 msgid "Copy fault information"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2634
+#: includes/class-cloud-settings-page.php:2606
 msgid "Select and copy the fault information manually."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2654
+#: includes/class-cloud-settings-page.php:2626
 msgid "idle"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2656
+#: includes/class-cloud-settings-page.php:2628
 msgid "unverified"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2658
+#: includes/class-cloud-settings-page.php:2630
 msgid "error"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2659
+#: includes/class-cloud-settings-page.php:2631
 msgid "pending"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:2660
+#: includes/class-cloud-settings-page.php:2632
 msgid "queued"
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:2739
+#: includes/class-cloud-settings-page.php:2711
 #, php-format
 msgid "Today %s"
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:2742
+#: includes/class-cloud-settings-page.php:2714
 #, php-format
 msgid "Yesterday %s"
 msgstr ""

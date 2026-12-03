@@ -73,6 +73,8 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 
 ## History (dated closeouts, retrospectives, handoffs)
 
+- [Overview recovery audit follow-up](admin-overview-recovery-followup-2026-12-03.md) —
+  QA-01 through QA-06, local browser evidence, deferred items, and merge handoff.
 - [Admin visual audit follow-up](admin-visual-audit-followup-2026-11-27.md) —
   responsive setup, usage-read recovery and monitoring consent; local evidence and pending integration.
 - [Cloud Addon audit closeout](cloud-addon-audit-closeout-2026-11-26.md) —
