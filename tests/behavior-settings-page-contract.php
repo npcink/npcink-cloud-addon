@@ -1467,11 +1467,35 @@ $fresh_overview_html = (string) ob_get_clean();
 maca_assert(
 	'' === $fresh_summary_html
 	&& false !== strpos( $fresh_overview_html, 'Site Knowledge needs attention' )
+	&& str_contains( $fresh_overview_html, 'New content may be missing from AI references.' )
+	&& str_contains( $fresh_overview_html, '<br><a href="#npcink-cloud-site-knowledge">' )
+	&& ! str_contains( $fresh_overview_html, 'fixture_failed' )
 	&& false !== strpos( $fresh_overview_html, '>Update knowledge base<' )
 	&& false !== strpos( $fresh_overview_html, 'Click Update knowledge base to resend public content.' )
 	&& false === strpos( $fresh_overview_html, '#npcink-cloud-connection-summary' ),
 	'Behavior: a successful connection check hides the duplicate connection banner while preserving the Site Knowledge recovery action.'
 );
+
+foreach ( array( 'cached', 'not_refreshed', 'stale', 'unavailable' ) as $usage_state ) {
+	ob_start();
+	$render_overview->invoke( null, $settings, $state, array( 'state' => $usage_state, 'stale' => 'stale' === $usage_state, 'available' => in_array( $usage_state, array( 'cached', 'stale' ), true ) ), array(), array(), true );
+	$overview_document = new DOMDocument();
+	@$overview_document->loadHTML( (string) ob_get_clean() );
+	$overview_xpath = new DOMXPath( $overview_document );
+	$retry_button = $overview_xpath->query( '//button[@data-npcink-entitlement-retry]' )->item( 0 );
+	$stale_banner = $overview_xpath->query( '//section[contains(@class,"npcink-cloud-tab-panel")]//*[@data-npcink-connection-summary]/section' );
+	maca_assert(
+		$retry_button instanceof DOMElement && 'Retry loading credits' === trim( $retry_button->textContent )
+		&& ( 'unavailable' !== $usage_state ) === $retry_button->hasAttribute( 'hidden' )
+		&& ( 'stale' === $usage_state ? 1 : 0 ) === $stale_banner->length
+		&& ( 'stale' !== $usage_state || (
+			str_contains( $stale_banner->item( 0 )->textContent, 'Showing the last available figures.' )
+			&& 1 === $overview_xpath->query( '//*[@data-npcink-connection-summary]//button[normalize-space(.)="Check connection"]' )->length
+			&& 1 === $overview_xpath->query( '//*[@data-npcink-connection-summary]//a[not(contains(@class,"button")) and normalize-space(.)="Open Npcink Cloud"]' )->length
+		) ),
+		'Overview: one readable recovery action is visible for each usage state, with a text-only Portal exit during a stale check: ' . $usage_state
+	);
+}
 
 // Exhausted image removal is not repaired by resending articles. Keep the
 // effective support path even when an article failure is also recorded.

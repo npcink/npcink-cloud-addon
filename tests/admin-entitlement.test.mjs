@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync( new URL( '../assets/admin-entitlement.js', import.meta.url ), 'utf8' );
 const fragmentsSource = readFileSync( new URL( '../assets/admin-status-fragments.js', import.meta.url ), 'utf8' );
 
-async function refreshFixture( { failure = false, deliveryFailure = false, state = 'fresh', missingFragments = false, severity = null, renderFailure = false, missingUsage = false, initialState = 'stale' } = {} ) {
+async function refreshFixture( { failure = false, deliveryFailure = false, state = 'fresh', missingFragments = false, severity = null, renderFailure = false, missingUsage = false, initialState = 'stale', recover = false } = {} ) {
 	const node = ( dataset = {}, classes = [] ) => {
 		const classNames = new Set( classes );
 		const element = {
@@ -70,9 +70,9 @@ async function refreshFixture( { failure = false, deliveryFailure = false, state
 		},
 		window: {
 			npcinkCloudEntitlement: { ajaxUrl: '/ajax', action: 'refresh', nonce: 'fixture', updateFailedLabel: '更新失败' },
-			fetch: async () => {
+			fetch: async ( url, options ) => {
 				requests++;
-				if ( failure ) { throw new Error( 'Network error' ); }
+				if ( failure && ( ! recover || 'retry' !== new URLSearchParams( options.body ).get( 'mode' ) ) ) { throw new Error( 'Network error' ); }
 				let fragmentSeverity = 'warning';
 				let fragmentLabel = 'Not recently checked';
 				let fragmentConnection = 'Server warning';
@@ -97,7 +97,7 @@ async function refreshFixture( { failure = false, deliveryFailure = false, state
 	if ( renderFailure ) { context.window.npcinkCloudApplyStatusFragments = () => { throw new Error( 'render failed' ); }; }
 	runInNewContext( source, context );
 	await new Promise( resolve => setImmediate( resolve ) );
-	return { warning, badge, label, summary, retry, container, requests, ready, usageValue, usageRow, usageFreshness };
+	return { warning, badge, label, summary, retry, container, get requests() { return requests; }, ready, usageValue, usageRow, usageFreshness };
 }
 
 test( 'fresh signed read clears entitlement warning and updates localized service badges', async () => {
@@ -122,6 +122,7 @@ for ( const scenario of [ { failure: true }, { state: 'stale' }, { state: null }
 	test( `refresh preserves warnings for ${ JSON.stringify( scenario ) }`, async () => {
 		const f = await refreshFixture( scenario );
 		assert.equal( f.warning.innerHTML, scenario.failure ? 'Cached warning' : 'Server warning' );
+		assert.equal( f.warning.hidden, !!scenario.failure );
 		assert.equal( f.ready.hidden, true );
 		assert.equal( f.badge.classes.has( 'npcink-cloud-badge--warning' ), true );
 		let expectedLabel = 'Not recently checked';
@@ -140,6 +141,20 @@ for ( const scenario of [ { failure: true }, { state: 'stale' }, { state: null }
 		}
 	} );
 }
+
+test( 'failed stale read leaves one retry, and a successful manual retry clears the recovery state', async () => {
+	const f = await refreshFixture( { failure: true, recover: true } );
+	assert.equal( f.warning.hidden, true );
+	assert.equal( f.usageFreshness.hidden, false );
+	assert.equal( f.retry.hidden, false );
+	await f.retry.click();
+	assert.equal( f.requests, 2 );
+	assert.equal( f.retry.hidden, true );
+	assert.equal( f.warning.hidden, false );
+	assert.equal( f.warning.innerHTML, '' );
+	assert.equal( f.usageFreshness.hidden, true );
+	assert.equal( f.ready.hidden, false );
+} );
 
 test( 'missing status fragments preserve the previous warning and service label', async () => {
 	const f = await refreshFixture( { missingFragments: true } );

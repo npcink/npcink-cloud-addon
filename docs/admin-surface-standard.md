@@ -279,6 +279,19 @@ Keep a bounded diagnostic code out of the message, in a failure-only collapsed
 detail. Label retained usage as last available, and hide read recovery and
 diagnostics after success. Do not apply this exception to editor error routing.
 
+Apply the same separation to Overview account-credit recovery. For verified
+sites, put an expired-read reminder below the tabs. If the automatic read
+fails, show one labeled retry beside the affected usage section instead of
+competing with a connection check. Only label values as last available when
+there is a valid cached value (including zero); otherwise leave usage absent.
+Keep actual connection verification available in its own context.
+
+Site Knowledge delivery is independent of either usage read. On Overview,
+explain the effect on AI references and provide the contextual status link.
+Keep delivery diagnostics in `Checks > Delivery details`, separate from
+diagnostics for loading Site Knowledge usage. A successful usage refresh is
+not evidence of content delivery or Cloud indexing.
+
 ## Self-check Before Handoff
 
 Before asking the user to review an admin UI change:

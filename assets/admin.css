@@ -592,7 +592,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	color: #135e96;
 }
 
-.npcink-cloud-entitlement__retry.npcink-cloud-icon-button[hidden],
 .npcink-cloud-site-knowledge-usage__retry.npcink-cloud-icon-button[hidden] {
 	display: none;
 }
@@ -867,11 +866,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	color: #1d2327;
 	margin: 0 0 8px;
 	padding: 8px 10px;
-}
-
-.npcink-cloud-entitlement__fix-link {
-	font-weight: 600;
-	margin-left: 4px;
 }
 
 .npcink-cloud-sk-delivery-actions {
@@ -2115,7 +2109,6 @@ button.npcink-cloud-gen-test-dialog__chip:focus {
 .npcink-cloud-overview-entitlements .npcink-cloud-section-title { justify-content: flex-start; flex-wrap: wrap; gap: 8px 16px; }
 .npcink-cloud-section-title .npcink-cloud-entitlement { color: #646970; font-size: 12px; gap: 0 4px; }
 .npcink-cloud-section-title .npcink-cloud-entitlement--attention { flex-basis: 100%; margin: 0; }
-.npcink-cloud-entitlement:not(.npcink-cloud-entitlement--attention) .npcink-cloud-entitlement__fix-link { display: none; }
 
 .npcink-cloud-usage-freshness { color: #996800; }
 .npcink-cloud-usage-freshness[hidden],
