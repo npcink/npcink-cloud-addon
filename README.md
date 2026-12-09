@@ -388,6 +388,11 @@ WordPress code and access the salts.
 
 ## WordPress AI Connector Runtime
 
+The [standard text connector](docs/wordpress-ai-standard-connector-contract-v1.md)
+uses the existing WordPress Connectors card. In local development it is the
+default native text path and requires matching Cloud source.
+
+
 After Cloud settings pass Save and Verify, the addon registers one fixed
 `Npcink Cloud` connector on the WordPress Connectors surface. The connector uses
 a synthetic local marker setting so the WordPress AI plugin can recognize the
@@ -407,12 +412,9 @@ generic chat APIs, image provider proxies, or OpenAI-compatible provider
 proxies.
 
 The local `Reference site content during generation` permission is off by
-default. When an administrator enables it, the scene-gated text model adds one
-task-bound `site_knowledge_reference` hint to title and summary requests. Cloud may use existing Site Knowledge as
-hidden style context or existing taxonomy vocabulary, while the WordPress AI
-plugin continues to receive only the ordinary task result. The addon does not
-receive or display source text, taxonomy evidence, chunks, similarity scores,
-or vector details, and it does not own the result or any WordPress write.
+default. Enabling it still allows registered-task title and summary callers to
+request Site Knowledge reference; native `text_generation` never sends that
+hint. The addon does not own the result or any WordPress write.
 
 `npcink_cloud_addon_execute_toolbox_image_generation_runtime()` is the bounded
 transport seam for Toolbox AI image candidate generation. It accepts one
@@ -453,9 +455,9 @@ does not import media, set featured images, write attribution, or create Core
 proposals.
 
 When the PHP AI Client is available, the addon registers scene-gated text,
-vision, and image models. The text model only forwards calls that originate from known
-WordPress AI plugin Ability classes, such as title, excerpt, metadata, summary,
-classification, moderation, or rewrite. The vision model only forwards
+vision, and image models. The text model forwards bounded calls from validated
+WordPress AI `ai/` Ability context; pause checks and the Editorial Notes
+exception still apply. The vision model only forwards
 WordPress AI alt-text generation calls with an editable local image attachment.
 It captures the attachment id through WordPress's post-validation,
 post-permission `wp_before_execute_ability` hook, validates the attachment and
@@ -496,21 +498,17 @@ semantics live only in the nested `wordpress_operation.v1` contract. Text tasks
 use `execution_kind=text`; the bounded alt-text scene uses
 `execution_kind=vision`.
 
-`title_generation`, `content_summary`, and `content_rewrite` send the actual
-AI Client user message as `source_text`, with an optional
-`system_instruction`. They do not send legacy `prompt`, `post_title`, or
-`post_excerpt` fields. Embedded content tags remain opaque source text. A
+Native `text_generation` sends the actual AI Client user message as
+`source_text`, with optional `system_instruction` and native output schema.
+Embedded content tags remain opaque source text. A
 successful response must expose `cloud_connector_result.v1`,
 `suggestion_only=true`, `connector_id=npcink-cloud-addon`, and a matching
 `wordpress_operation.v1` task before text is read from
 `response.data.result.output.output_text`; the addon does not dual-read legacy
 result shapes.
 
-AI 1.5+ excerpt calls also preserve the complete user message as `source_text`,
-without copying article content into the system instruction. Content resizing
-forwards the local `shorten|expand|rephrase` intent as optional `rewrite_action`;
-this requires the matching Cloud length-instruction fix for correct semantics.
-See `docs/cloud-runtime-client-contract.md` for legacy excerpt compatibility.
+For retired native excerpt and resizing projections, see the
+[retirement record](docs/wordpress-ai-standard-connector-contract-v1.md#retirement-record).
 
 This helper rejects generic chat or provider-control shapes such as `messages`,
 `conversation_id`, `session_id`, `thread_id`, `tools`, `tool_calls`, `functions`,

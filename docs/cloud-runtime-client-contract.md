@@ -685,8 +685,10 @@ title and summary respectively. Excerpt, meta description, classification, and
 custom registered tasks continue through the ordinary Cloud runtime without
 Site Knowledge generation reference. The
 local `site_knowledge_generation_reference_enabled` permission is the only
-preference truth and defaults to off. When enabled, the WordPress AI scene
-wrapper adds the task-bound hint automatically; callers cannot provide source
+preference truth and defaults to off. When enabled, the registered Ability
+helper can add the hint for older title/summary tasks. The native standard text
+model no longer adds it; see the [retirement record](wordpress-ai-standard-connector-contract-v1.md#retirement-record).
+Callers cannot provide source
 texts, taxonomy terms, chunks, scores, URLs, or other reference payloads. Cloud
 may use hidden Site Knowledge style or existing taxonomy history, while the
 addon and WordPress AI plugin continue to receive only the ordinary task result.

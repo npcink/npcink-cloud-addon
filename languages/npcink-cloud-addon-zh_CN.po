@@ -645,337 +645,333 @@ msgstr "Cloud 返回了无效的媒体投递确认。"
 msgid "Cloud returned an invalid WordPress AI alt-text source artifact."
 msgstr "Cloud 返回了无效的 WordPress AI 替代文本源工件。"
 
-#: includes/class-cloud-runtime-request-guards.php:198
+#: includes/class-cloud-runtime-request-guards.php:200
 msgid "WordPress AI connector requests require the cloud_connector_runtime.v1 contract."
 msgstr "WordPress AI 连接器请求需要 cloud_connector_runtime.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:212
+#: includes/class-cloud-runtime-request-guards.php:214
 msgid "WordPress AI connector requests require one wordpress_operation.v1 operation contract."
 msgstr "WordPress AI 连接器请求需要一个 wordpress_operation.v1 操作合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:237
+#: includes/class-cloud-runtime-request-guards.php:242
 msgid "The AI task contract does not match the requested task."
 msgstr "AI 任务合同与请求的任务不匹配。"
 
-#: includes/class-cloud-runtime-request-guards.php:245
+#: includes/class-cloud-runtime-request-guards.php:250
 msgid "WordPress AI connector requests require a supported site-task surface."
 msgstr "WordPress AI 连接器请求需要受支持的站点任务场景。"
 
-#: includes/class-cloud-runtime-request-guards.php:254
+#: includes/class-cloud-runtime-request-guards.php:259
 msgid "WordPress AI connector requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "WordPress AI 连接器请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:266
+#: includes/class-cloud-runtime-request-guards.php:271
 msgid "WordPress AI connector request could not be encoded."
 msgstr "无法编码 WordPress AI 连接器请求。"
 
-#: includes/class-cloud-runtime-request-guards.php:273
+#: includes/class-cloud-runtime-request-guards.php:278
 msgid "WordPress AI connector request exceeds the scene runtime size limit."
 msgstr "WordPress AI 连接器请求超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:296
-msgid "WordPress AI title, summary, and rewrite requests require source_text without legacy prompt or post fields."
-msgstr "WordPress AI 标题、摘要和改写请求必须使用 source_text，且不能包含旧版 prompt 或文章字段。"
-
-#: includes/class-cloud-runtime-request-guards.php:304
+#: includes/class-cloud-runtime-request-guards.php:309
 msgid "WordPress AI title, summary, and rewrite requests require nonempty source_text."
 msgstr "WordPress AI 标题、摘要和改写请求需要非空的 source_text。"
 
-#: includes/class-cloud-runtime-request-guards.php:312
+#: includes/class-cloud-runtime-request-guards.php:317
 msgid "WordPress AI source_text exceeds the scene runtime size limit."
 msgstr "WordPress AI source_text 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:330
+#: includes/class-cloud-runtime-request-guards.php:335
 msgid "WordPress AI system_instruction must be a string."
 msgstr "WordPress AI system_instruction 必须是字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:338
+#: includes/class-cloud-runtime-request-guards.php:343
 msgid "WordPress AI system_instruction exceeds the scene runtime size limit."
 msgstr "WordPress AI system_instruction 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:349
+#: includes/class-cloud-runtime-request-guards.php:380
 msgid "WordPress AI connector prompt exceeds the scene runtime size limit."
 msgstr "WordPress AI 连接器 prompt 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:377
+#: includes/class-cloud-runtime-request-guards.php:408
 msgid "WordPress AI connector requests require a verified Cloud site_id."
 msgstr "WordPress AI 连接器请求需要已验证的 Cloud site_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:384
+#: includes/class-cloud-runtime-request-guards.php:415
 msgid "WordPress AI connector requests require the canonical WordPress site URL."
 msgstr "WordPress AI 连接器请求需要规范的 WordPress 站点 URL。"
 
-#: includes/class-cloud-runtime-request-guards.php:391
+#: includes/class-cloud-runtime-request-guards.php:422
 msgid "WordPress AI connector requests require the active addon version."
 msgstr "WordPress AI 连接器请求需要当前启用的插件版本。"
 
-#: includes/class-cloud-runtime-request-guards.php:479
+#: includes/class-cloud-runtime-request-guards.php:510
 msgid "WordPress AI alt-text requests accept only an Artifact id and bounded text context."
 msgstr "WordPress AI 替代文本请求仅接受工件 ID 和有限文本上下文。"
 
-#: includes/class-cloud-runtime-request-guards.php:488
+#: includes/class-cloud-runtime-request-guards.php:519
 msgid "WordPress AI alt-text requests require a valid source_artifact_id."
 msgstr "WordPress AI 替代文本请求需要有效的 source_artifact_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:497
+#: includes/class-cloud-runtime-request-guards.php:528
 msgid "WordPress AI alt-text prompt must be a nonempty string of at most 500 characters."
 msgstr "WordPress AI 替代文本提示必须是非空字符串，最多 500 个字符。"
 
-#: includes/class-cloud-runtime-request-guards.php:530
+#: includes/class-cloud-runtime-request-guards.php:561
 msgid "WordPress AI alt-text context fields must be bounded strings."
 msgstr "WordPress AI 替代文本上下文字段必须是长度受限的字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:541
+#: includes/class-cloud-runtime-request-guards.php:572
 msgid "WordPress AI alt-text max_tokens must be an integer from 1 through 96."
 msgstr "WordPress AI 替代文本 max_tokens 必须是 1 到 96 的整数。"
 
-#: includes/class-cloud-runtime-request-guards.php:607
+#: includes/class-cloud-runtime-request-guards.php:638
 msgid "WordPress AI Site Knowledge reference must be a bounded object."
 msgstr "WordPress AI 站点知识库参考必须是有界对象。"
 
-#: includes/class-cloud-runtime-request-guards.php:616
+#: includes/class-cloud-runtime-request-guards.php:647
 msgid "WordPress AI Site Knowledge reference accepts only enabled and mode."
 msgstr "WordPress AI 站点知识库参考仅接受 enabled 和 mode。"
 
-#: includes/class-cloud-runtime-request-guards.php:625
+#: includes/class-cloud-runtime-request-guards.php:656
 msgid "WordPress AI Site Knowledge reference enabled value must be boolean."
 msgstr "WordPress AI 站点知识库参考的 enabled 值必须为布尔值。"
 
-#: includes/class-cloud-runtime-request-guards.php:641
+#: includes/class-cloud-runtime-request-guards.php:672
 msgid "WordPress AI Site Knowledge reference is not supported for this task."
 msgstr "此任务不支持 WordPress AI 站点知识库参考。"
 
-#: includes/class-cloud-runtime-request-guards.php:648
+#: includes/class-cloud-runtime-request-guards.php:679
 msgid "WordPress AI Site Knowledge reference mode is not supported."
 msgstr "不支持此 WordPress AI 站点知识库参考模式。"
 
-#: includes/class-cloud-runtime-request-guards.php:669
+#: includes/class-cloud-runtime-request-guards.php:700
 msgid "WordPress AI image generation requests require the image_generation_request.v1 contract."
 msgstr "WordPress AI 图片生成请求需要 image_generation_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:678
+#: includes/class-cloud-runtime-request-guards.php:709
 msgid "WordPress AI image generation requests require the supported image_generation task surface."
 msgstr "WordPress AI 图片生成请求需要受支持的 image_generation 任务界面。"
 
-#: includes/class-cloud-runtime-request-guards.php:686
+#: includes/class-cloud-runtime-request-guards.php:717
 msgid "WordPress AI image generation requests may not select a provider response format."
 msgstr "WordPress AI 图像生成请求不得选择提供商响应格式。"
 
-#: includes/class-cloud-runtime-request-guards.php:695
+#: includes/class-cloud-runtime-request-guards.php:726
 msgid "WordPress AI image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "WordPress AI 图片生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:707
+#: includes/class-cloud-runtime-request-guards.php:738
 msgid "WordPress AI image generation request could not be encoded."
 msgstr "无法编码 WordPress AI 图片生成请求。"
 
-#: includes/class-cloud-runtime-request-guards.php:714
+#: includes/class-cloud-runtime-request-guards.php:745
 msgid "WordPress AI image generation request exceeds the scene runtime size limit."
 msgstr "WordPress AI 图片生成请求超过场景 runtime 大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:723
+#: includes/class-cloud-runtime-request-guards.php:754
 msgid "WordPress AI image generation requires text scene input."
 msgstr "WordPress AI 图片生成需要文本场景输入。"
 
-#: includes/class-cloud-runtime-request-guards.php:730
+#: includes/class-cloud-runtime-request-guards.php:761
 msgid "WordPress AI image generation prompt exceeds the scene runtime size limit."
 msgstr "WordPress AI 图片生成提示词超过场景 runtime 大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:784
+#: includes/class-cloud-runtime-request-guards.php:815
 msgid "Toolbox image generation requests require the image_generation_request.v1 contract."
 msgstr "Toolbox 图片生成请求需要 image_generation_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:793
+#: includes/class-cloud-runtime-request-guards.php:824
 msgid "Toolbox image generation requests require the supported image_generation task surface."
 msgstr "Toolbox 图片生成请求需要受支持的 image_generation 任务面。"
 
-#: includes/class-cloud-runtime-request-guards.php:801
+#: includes/class-cloud-runtime-request-guards.php:832
 msgid "Toolbox image generation requests may not select a provider response format."
 msgstr "Toolbox 图像生成请求不得选择提供商响应格式。"
 
-#: includes/class-cloud-runtime-request-guards.php:810
+#: includes/class-cloud-runtime-request-guards.php:841
 msgid "Toolbox image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 图片生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:822
+#: includes/class-cloud-runtime-request-guards.php:853
 msgid "Toolbox image generation request could not be encoded."
 msgstr "Toolbox 图片生成请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:829
+#: includes/class-cloud-runtime-request-guards.php:860
 msgid "Toolbox image generation request exceeds the scene runtime size limit."
 msgstr "Toolbox 图片生成请求超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:838
+#: includes/class-cloud-runtime-request-guards.php:869
 msgid "Toolbox image generation requires text scene input."
 msgstr "Toolbox 图片生成需要文本场景输入。"
 
-#: includes/class-cloud-runtime-request-guards.php:845
+#: includes/class-cloud-runtime-request-guards.php:876
 msgid "Toolbox image generation prompt exceeds the scene runtime size limit."
 msgstr "Toolbox 图片生成提示词超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:918
+#: includes/class-cloud-runtime-request-guards.php:949
 msgid "Toolbox audio generation requests require the audio_generation_request.v1 contract."
 msgstr "Toolbox 音频生成请求需要 audio_generation_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:927
+#: includes/class-cloud-runtime-request-guards.php:958
 msgid "Toolbox audio generation requests require a supported article audio intent."
 msgstr "Toolbox 音频生成请求需要受支持的文章音频意图。"
 
-#: includes/class-cloud-runtime-request-guards.php:936
+#: includes/class-cloud-runtime-request-guards.php:967
 msgid "Toolbox audio generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 音频生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:948
+#: includes/class-cloud-runtime-request-guards.php:979
 msgid "Toolbox audio generation request could not be encoded."
 msgstr "Toolbox 音频生成请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:955
+#: includes/class-cloud-runtime-request-guards.php:986
 msgid "Toolbox audio generation request exceeds the scene runtime size limit."
 msgstr "Toolbox 音频生成请求超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:964
+#: includes/class-cloud-runtime-request-guards.php:995
 msgid "Toolbox audio generation requires reviewed narration text or a summary script."
 msgstr "Toolbox 音频生成需要已审核的旁白文本或摘要脚本。"
 
-#: includes/class-cloud-runtime-request-guards.php:971
+#: includes/class-cloud-runtime-request-guards.php:1002
 msgid "Toolbox audio generation text exceeds the scene runtime size limit."
 msgstr "Toolbox 音频生成文本超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1041
+#: includes/class-cloud-runtime-request-guards.php:1072
 msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_request.v1 contract."
 msgstr "Toolbox 站点检查 Cloud 详情请求需要 site_ops_cloud_analysis_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1049
+#: includes/class-cloud-runtime-request-guards.php:1080
 msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_result.v1 result contract."
 msgstr "Toolbox 站点检查 Cloud 详情请求需要 site_ops_cloud_analysis_result.v1 结果合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1063
+#: includes/class-cloud-runtime-request-guards.php:1094
 msgid "Toolbox Site Check Cloud detail requests must remain runtime-detail, suggestion-only, and no-write."
 msgstr "Toolbox 站点检查 Cloud 详情请求必须保持为运行时详情、仅建议且不写入。"
 
-#: includes/class-cloud-runtime-request-guards.php:1071
+#: includes/class-cloud-runtime-request-guards.php:1102
 msgid "Toolbox Site Check Cloud detail requests require bounded local analysis input."
 msgstr "Toolbox 站点检查 Cloud 详情请求需要有界的本地分析输入。"
 
-#: includes/class-cloud-runtime-request-guards.php:1080
+#: includes/class-cloud-runtime-request-guards.php:1111
 msgid "Toolbox Site Check Cloud detail requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 站点检查 Cloud 详情请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1092
+#: includes/class-cloud-runtime-request-guards.php:1123
 msgid "Toolbox Site Check Cloud detail request could not be encoded."
 msgstr "Toolbox 站点检查 Cloud 详情请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:1099
+#: includes/class-cloud-runtime-request-guards.php:1130
 msgid "Toolbox Site Check Cloud detail request exceeds the runtime size limit."
 msgstr "Toolbox 站点检查 Cloud 详情请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1236
+#: includes/class-cloud-runtime-request-guards.php:1267
 msgid "Media governance audits require the exact metadata-only request contract."
 msgstr "媒体治理审计需要严格遵循仅含元数据的请求契约。"
 
-#: includes/class-cloud-runtime-request-guards.php:1264
+#: includes/class-cloud-runtime-request-guards.php:1295
 msgid "Media governance audit snapshot facts are invalid or incomplete."
 msgstr "媒体治理审计快照信息无效或不完整。"
 
-#: includes/class-cloud-runtime-request-guards.php:1272
+#: includes/class-cloud-runtime-request-guards.php:1303
 msgid "Media governance capacity facts must be non-negative integers."
 msgstr "媒体治理容量信息必须是非负整数。"
 
-#: includes/class-cloud-runtime-request-guards.php:1280
+#: includes/class-cloud-runtime-request-guards.php:1311
 msgid "Media governance coverage sources are invalid."
 msgstr "媒体治理覆盖来源无效。"
 
-#: includes/class-cloud-runtime-request-guards.php:1291
+#: includes/class-cloud-runtime-request-guards.php:1322
 msgid "Media governance audit items require exact evidence fields."
 msgstr "媒体治理审计项需要准确的证据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1311
+#: includes/class-cloud-runtime-request-guards.php:1342
 msgid "Media governance audit item evidence is invalid."
 msgstr "媒体治理审计项证据无效。"
 
-#: includes/class-cloud-runtime-request-guards.php:1340
+#: includes/class-cloud-runtime-request-guards.php:1371
 msgid "Media governance audit request exceeds the runtime size limit."
 msgstr "媒体治理审计请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1372
+#: includes/class-cloud-runtime-request-guards.php:1403
 msgid "Toolbox web search requests require the web_search.v1 contract."
 msgstr "Toolbox 网页搜索请求需要 web_search.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1381
+#: includes/class-cloud-runtime-request-guards.php:1412
 msgid "Toolbox web search requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 网页搜索请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1393
+#: includes/class-cloud-runtime-request-guards.php:1424
 msgid "Toolbox web search request could not be encoded."
 msgstr "Toolbox 网页搜索请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:1400
+#: includes/class-cloud-runtime-request-guards.php:1431
 msgid "Toolbox web search request exceeds the runtime size limit."
 msgstr "Toolbox 网页搜索请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1409
+#: includes/class-cloud-runtime-request-guards.php:1440
 msgid "Toolbox web search requires a query."
 msgstr "Toolbox 网页搜索需要查询词。"
 
-#: includes/class-cloud-runtime-request-guards.php:1472
+#: includes/class-cloud-runtime-request-guards.php:1503
 msgid "Toolbox image-source requests require the image_source_cloud_request.v1 contract."
 msgstr "Toolbox 图片来源请求需要 image_source_cloud_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1481
+#: includes/class-cloud-runtime-request-guards.php:1512
 msgid "Toolbox image-source requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 图片来源请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1493
+#: includes/class-cloud-runtime-request-guards.php:1524
 msgid "Toolbox image-source request could not be encoded."
 msgstr "Toolbox 图片来源请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:1500
+#: includes/class-cloud-runtime-request-guards.php:1531
 msgid "Toolbox image-source request exceeds the runtime size limit."
 msgstr "Toolbox 图片来源请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1509
+#: includes/class-cloud-runtime-request-guards.php:1540
 msgid "Toolbox image-source search requires a query."
 msgstr "Toolbox 图片来源搜索需要查询词。"
 
-#: includes/class-cloud-runtime-request-guards.php:1635
+#: includes/class-cloud-runtime-request-guards.php:1666
 msgid "Agent feedback may not carry approval, preflight, or WordPress write authority."
 msgstr "Agent 反馈不得携带批准、预检或 WordPress 写入权限。"
 
 #: includes/class-cloud-agent-feedback-metadata.php:31
 #: includes/class-cloud-agent-feedback-metadata.php:41
-#: includes/class-cloud-runtime-request-guards.php:1642
+#: includes/class-cloud-runtime-request-guards.php:1673
 msgid "Agent feedback contains missing or unsupported fields."
 msgstr "Agent 反馈包含缺失或不支持的字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1655
+#: includes/class-cloud-runtime-request-guards.php:1686
 msgid "Agent feedback scalar fields must be strings."
 msgstr "Agent 反馈的标量字段必须是字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:1663
+#: includes/class-cloud-runtime-request-guards.php:1694
 msgid "Agent feedback contains an empty or oversized field."
 msgstr "Agent 反馈包含空字段或超长字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1673
+#: includes/class-cloud-runtime-request-guards.php:1704
 msgid "Agent feedback requires the cloud_agent_feedback.v1 contract."
 msgstr "Agent feedback 需要 cloud_agent_feedback.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1680
+#: includes/class-cloud-runtime-request-guards.php:1711
 msgid "Agent feedback contains an unsupported local outcome."
 msgstr "Agent 反馈包含不支持的本地结果。"
 
-#: includes/class-cloud-runtime-request-guards.php:1697
+#: includes/class-cloud-runtime-request-guards.php:1728
 msgid "Agent feedback created_at must be a valid date and time."
 msgstr "Agent 反馈的 created_at 必须是有效的日期和时间。"
 
-#: includes/class-cloud-runtime-request-guards.php:1711
+#: includes/class-cloud-runtime-request-guards.php:1742
 msgid "Agent feedback list fields must be bounded lists."
 msgstr "Agent 反馈的列表字段必须是长度受限的列表。"
 
-#: includes/class-cloud-runtime-request-guards.php:1720
+#: includes/class-cloud-runtime-request-guards.php:1751
 msgid "Agent feedback list entries must be bounded strings."
 msgstr "Agent 反馈的列表项必须是长度受限的字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:1728
+#: includes/class-cloud-runtime-request-guards.php:1759
 msgid "Agent feedback contains an unsupported feedback label."
 msgstr "Agent 反馈包含不支持的反馈标签。"
 
@@ -983,23 +979,23 @@ msgstr "Agent 反馈包含不支持的反馈标签。"
 msgid "Agent feedback source_score must be an integer from 0 through 100."
 msgstr "Agent 反馈的 source_score 必须是 0 到 100 的整数。"
 
-#: includes/class-cloud-runtime-request-guards.php:1786
+#: includes/class-cloud-runtime-request-guards.php:1817
 msgid "Image context evidence requires a suggestion-only no-write request contract."
 msgstr "图片上下文证据需要仅建议、不写入的请求合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1807
+#: includes/class-cloud-runtime-request-guards.php:1838
 msgid "Image context evidence items must use either a source artifact or media URLs."
 msgstr "图像上下文证据项必须使用源工件或媒体 URL 二者之一。"
 
-#: includes/class-cloud-runtime-request-guards.php:1835
+#: includes/class-cloud-runtime-request-guards.php:1866
 msgid "Background image recognition requires an attachment URL, media fingerprint, and image MIME type."
 msgstr "后台图片识别需要附件链接、媒体指纹和图片 MIME 类型。"
 
-#: includes/class-cloud-runtime-request-guards.php:1869
+#: includes/class-cloud-runtime-request-guards.php:1900
 msgid "Image context evidence requires at least one bounded source artifact or media URL."
 msgstr "图像上下文证据至少需要一个受限的源工件或媒体 URL。"
 
-#: includes/class-cloud-runtime-request-guards.php:1977
+#: includes/class-cloud-runtime-request-guards.php:2008
 msgid "Cloud did not return usable image context evidence."
 msgstr "Cloud 未返回可用的图片上下文证据。"
 
@@ -1713,12 +1709,12 @@ msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr "站点知识库运行时 payload 超过传输大小限制。"
 
 #: includes/class-cloud-wordpress-ai-connector.php:443
-msgid "Use verified Npcink Cloud settings for bounded WordPress AI scene tasks."
-msgstr "使用已验证的 Npcink Cloud 设置，为 WordPress AI 的固定编辑场景提供云端建议能力。"
+msgid "Use Npcink Cloud models with WordPress AI."
+msgstr "为 WordPress AI 提供 Npcink Cloud 模型。"
 
 #: includes/class-cloud-wordpress-ai-provider.php:57
-msgid "Bounded WordPress AI scene tasks through verified Npcink Cloud settings."
-msgstr "通过已验证的 Npcink Cloud 设置处理受限的 WordPress AI 场景任务。"
+msgid "Model access through a verified Npcink Cloud connection."
+msgstr "通过已验证的 Npcink Cloud 连接使用模型。"
 
 #: includes/class-cloud-wordpress-ai-alt-text-handoff.php:62
 msgid "WordPress AI alt text generation requires verified Npcink Cloud settings."
@@ -1777,11 +1773,11 @@ msgstr "完整说明：仅含元数据的事件涵盖功能步骤、结果、耗
 msgid "Send a public post and page manifest so existing content enters the knowledge base."
 msgstr "发送公开文章和页面清单，使现有内容进入知识库。"
 
-#: includes/class-cloud-runtime-request-guards.php:320
+#: includes/class-cloud-runtime-request-guards.php:325
 msgid "WordPress AI existing_title context is supported only for title generation."
 msgstr "WordPress AI existing_title 上下文仅支持标题生成。"
 
-#: includes/class-cloud-runtime-request-guards.php:510
+#: includes/class-cloud-runtime-request-guards.php:541
 msgid "WordPress AI alt-text task_contract must be a normalized object."
 msgstr "WordPress AI 替代文本 task_contract 必须是规范化对象。"
 
@@ -2117,7 +2113,7 @@ msgstr "无法读取知识库用量。请先检查 Cloud 连接及 Cloud 中的�
 
 #: includes/class-cloud-ai-task-contract.php:262
 #: includes/class-cloud-discoverability-pause.php:125
-#: includes/class-cloud-runtime-request-guards.php:223
+#: includes/class-cloud-runtime-request-guards.php:228
 msgid "SEO/AEO/GEO specialist assistance is paused."
 msgstr "SEO/AEO/GEO 专项辅助功能已暂停。"
 
@@ -2905,39 +2901,39 @@ msgstr "公开内容采集不完整，请重试；现有索引将保留。"
 msgid "Comment parent changed during collection; retry delivery."
 msgstr "采集期间评论所属文章发生变化，请重试投递。"
 
-#: includes/class-cloud-runtime-request-guards.php:1142
+#: includes/class-cloud-runtime-request-guards.php:1173
 msgid "Article review requests must use the fixed read-only contract."
 msgstr "文章审阅请求必须使用固定的只读契约。"
 
-#: includes/class-cloud-runtime-request-guards.php:1146
+#: includes/class-cloud-runtime-request-guards.php:1177
 msgid "Article review requests require the zh-CN language contract."
 msgstr "文章审阅请求必须使用 zh-CN 语言契约。"
 
-#: includes/class-cloud-runtime-request-guards.php:1151
+#: includes/class-cloud-runtime-request-guards.php:1182
 msgid "Article review requests require between 1 and 80 text blocks."
 msgstr "文章审阅请求必须包含 1 至 80 个文本块。"
 
-#: includes/class-cloud-runtime-request-guards.php:1160
+#: includes/class-cloud-runtime-request-guards.php:1191
 msgid "Article review blocks must be structured text snapshots."
 msgstr "文章审阅文本块必须是结构化文本快照。"
 
-#: includes/class-cloud-runtime-request-guards.php:1167
+#: includes/class-cloud-runtime-request-guards.php:1198
 msgid "Article review blocks contain unsupported fields."
 msgstr "文章审阅文本块包含不支持的字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1173
+#: includes/class-cloud-runtime-request-guards.php:1204
 msgid "Article review block identity or text is invalid."
 msgstr "文章审阅文本块标识或文本无效。"
 
-#: includes/class-cloud-runtime-request-guards.php:1178
+#: includes/class-cloud-runtime-request-guards.php:1209
 msgid "Article review text exceeds the bounded review size."
 msgstr "文章审阅文本超出大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1189
+#: includes/class-cloud-runtime-request-guards.php:1220
 msgid "Article review snapshot hash does not match the supplied text."
 msgstr "文章审阅快照哈希与提供的文本不匹配。"
 
-#: includes/class-cloud-runtime-request-guards.php:1194
+#: includes/class-cloud-runtime-request-guards.php:1225
 msgid "Article review request exceeds the runtime size limit."
 msgstr "文章审阅请求超出运行时大小限制。"
 
@@ -3467,7 +3463,7 @@ msgstr "AI 提示词超过 12,000 个字符。请精简此功能的自定义提�
 msgid "The AI result is incomplete or exceeds the output limit. The original article is unchanged. Select a smaller section or choose a model with enough output capacity, then try again."
 msgstr "AI 结果未完成或超过输出上限，原文章未被修改。请选择较小段落，或选择输出容量足够的模型后重试。"
 
-#: includes/class-cloud-runtime-request-guards.php:220
+#: includes/class-cloud-runtime-request-guards.php:225
 msgid "Choose Shorten, Expand, or Rephrase in the content editor, then try again."
 msgstr "请在内容编辑器中选择“缩短”“扩写”或“改写”，然后重试。"
 
@@ -3475,25 +3471,17 @@ msgstr "请在内容编辑器中选择“缩短”“扩写”或“改写”，
 msgid "Npcink Cloud is pending connector approval. Ask a site administrator to approve it under Tools > Connector Approvals."
 msgstr "Npcink Cloud 连接器待审批。请站点管理员前往「工具 → 连接器审批」批准使用。"
 
-#: includes/class-cloud-runtime-request-guards.php:562
+#: includes/class-cloud-runtime-request-guards.php:593
 msgid "WordPress AI image editing accepts only an Artifact id and bounded prompt."
 msgstr "WordPress AI 图片编辑仅接受 Artifact ID 和有长度限制的提示词。"
 
-#: includes/class-cloud-runtime-request-guards.php:570
+#: includes/class-cloud-runtime-request-guards.php:601
 msgid "WordPress AI image editing requires a valid source_artifact_id."
 msgstr "WordPress AI 图片编辑需要有效的 source_artifact_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:578
+#: includes/class-cloud-runtime-request-guards.php:609
 msgid "WordPress AI image editing prompt must be a nonempty string of at most 4000 characters."
 msgstr "WordPress AI 图片编辑提示词不能为空，且最多为 4000 个字符。"
-
-#: includes/class-cloud-wordpress-ai-text-model.php:373
-msgid "The title result is not available yet. Wait a moment, then try again with the same draft to check the original request."
-msgstr "暂未收到标题结果。请稍候，在同一草稿中保持内容不变，再点一次生成以查看原请求的结果。"
-
-#: includes/class-cloud-wordpress-ai-text-model.php:356
-msgid "The earlier title result is no longer available. Generate a new title to continue."
-msgstr "上一次的标题结果已无法取回，请重新生成标题。"
 
 #: includes/class-cloud-settings-page.php:1906
 msgid "Retry reading usage"
@@ -3514,3 +3502,39 @@ msgstr "重试读取额度"
 #: includes/class-cloud-settings-page.php:2563
 msgid "New content may be missing from AI references."
 msgstr "部分新内容可能未用于 AI 引用。"
+
+#: includes/class-cloud-runtime-request-guards.php:222
+msgid "WordPress AI text generation accepts only text, output format and model settings."
+msgstr "WordPress AI 文本生成只接受文本、输出格式和模型设置。"
+
+#: includes/class-cloud-runtime-request-guards.php:301
+msgid "WordPress AI text requests require source_text without legacy prompt or post fields."
+msgstr "WordPress AI 文本请求必须包含 source_text，不能使用旧版提示词或文章字段。"
+
+#: includes/class-cloud-runtime-request-guards.php:352
+msgid "WordPress AI text output must be plain text or JSON."
+msgstr "WordPress AI 的文本输出必须为纯文本或 JSON。"
+
+#: includes/class-cloud-runtime-request-guards.php:361
+msgid "WordPress AI output_schema must be a nonempty object for JSON output."
+msgstr "使用 JSON 输出时，WordPress AI 的 output_schema 必须是非空对象。"
+
+#: includes/class-cloud-runtime-request-guards.php:364
+msgid "WordPress AI output_schema exceeds the runtime projection limit."
+msgstr "WordPress AI 的输出结构超出运行时大小限制。"
+
+#: includes/class-cloud-runtime-request-guards.php:368
+msgid "WordPress AI max_tokens is outside the runtime limit."
+msgstr "WordPress AI 的最大输出 token 数超出运行时允许范围。"
+
+#: includes/class-cloud-runtime-request-guards.php:371
+msgid "WordPress AI temperature is outside the runtime limit."
+msgstr "WordPress AI 的温度参数超出运行时允许范围。"
+
+#: includes/class-cloud-wordpress-ai-text-model.php:346
+msgid "The earlier AI result is no longer available. Start a new request to continue."
+msgstr "上一次 AI 请求的结果已不可用。请发起新请求。"
+
+#: includes/class-cloud-wordpress-ai-text-model.php:363
+msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
+msgstr "AI 结果暂不可用。请稍等，再用相同输入查看原请求的结果。"

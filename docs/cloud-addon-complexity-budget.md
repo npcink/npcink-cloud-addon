@@ -91,7 +91,7 @@ connector classes so they cannot grow unnoticed:
   `class-cloud-runtime-request-guards.php`,
   `class-cloud-runtime-diagnostics.php`, and
   `class-cloud-runtime-media-payloads.php`)
-- `includes/class-cloud-runtime-request-guards.php` — 2175 lines (includes both the image-editing guard and the optional
+- `includes/class-cloud-runtime-request-guards.php` — 2206 lines (includes the bounded standard-text validation, image-editing guard and the optional
   task-scoped rewrite action before HTTP; raised by 99
   lines for the fixed article-review snapshot guard, UTF-16/byte bounds and
   behavior coverage, including strict Cloud envelope identity and portable UTF-16 counting; pure
@@ -150,7 +150,7 @@ connector classes so they cannot grow unnoticed:
   (three lines declare the existing reference-image transport's text+image
   input combination so the native WordPress SDK can select it for refinement)
 - `includes/class-cloud-wordpress-ai-provider.php` — 79 lines
-- `includes/class-cloud-wordpress-ai-text-model.php` — 492 lines (bounded native title receipt recovery preserves the original run after an ambiguous transport failure; no local queue, content storage, or automatic re-dispatch)
+- `includes/class-cloud-wordpress-ai-text-model.php` — 369 lines (shared text receipt recovery, plus Editorial Notes exception; no local queue, content storage, or automatic re-dispatch)
 - `includes/class-cloud-wordpress-ai-vision-text-model.php` — 138 lines (host approval check and bounded ALT result validation)
 - `includes/class-cloud-wordpress-ai-scene-model.php` — 175 lines (six added lines
   preserve the approval exception type through the SDK without rewriting unrelated errors; shared host

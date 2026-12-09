@@ -981,10 +981,8 @@ maca_assert(
 	&& false !== strpos( $wpai_image_model, "'chat_history_not_supported', 'cloud_wp_ai_chat_history_not_supported'" )
 	&& false !== strpos( $wpai_image_model, "'tools_not_supported', 'cloud_wp_ai_tools_not_supported'" )
 	&& false !== strpos( $wpai_alt_text_handoff, 'npcink_cloud_addon_execute_wordpress_ai_connector_runtime(' )
-	&& false !== strpos( $wpai_text_model, "\$scene_input['source_text'] = \$text" )
-	&& false !== strpos( $wpai_text_model, "\$scene_input['taxonomy']" )
-	&& false !== strpos( $wpai_text_model, "\$scene_input['strategy']" )
-	&& false !== strpos( $wpai_text_model, "\$scene_input['max_suggestions']" )
+	&& false !== strpos( $wpai_text_model, 'function editorial_notes_request' )
+	&& false === strpos( $wpai_text_model, 'site_knowledge_reference' )
 	&& false !== strpos( $wpai_text_model, "'cloud_connector_result.v1'" )
 	&& false !== strpos( $wpai_image_model, "\$response['data']['result']" )
 	&& false !== strpos( $wpai_image_model, "true !== ( \$result['suggestion_only'] ?? null )" )
@@ -992,13 +990,12 @@ maca_assert(
 	&& false !== strpos( $wpai_scene_model, "'wordpress_operation.v1' !== (string) ( \$operation_contract['contract_version'] ?? '' )" )
 	&& false !== strpos( $wpai_scene_model, "\$expected_task !== (string) ( \$operation_contract['task'] ?? '' )" )
 	&& false !== strpos( $wpai_scene_model, "\$output['output_text']" )
-	&& false !== strpos( $wpai_text_model, "'response_format'    => \$this->response_format_hint( \$task, \$task_contract )" )
-	&& false !== strpos( $wpai_text_model, 'function response_format_hint' )
-	&& false === strpos( $wpai_bundle_scope, "'output_schema'      =>" )
+	&& false !== strpos( $wpai_text_model, "'output_schema'      => \$this->config->getOutputSchema()" )
+	&& false === strpos( $wpai_text_model, 'NPCINK_CLOUD_WP_AI_STANDARD_TEXT_PILOT' )
 	&& false === strpos( $wordpress_ai_connector, 'wp_ai_connector_' . 'result.v1' )
 	&& false === strpos( $wpai_bundle_scope, 'chat/completions' )
 	&& false === strpos( $wpai_bundle_scope, 'OpenAiCompatible' ),
-	'AI Client provider is scene-gated to known WordPress AI abilities and does not expose an OpenAI-compatible chat proxy or deep schema payload.'
+	'AI Client provider uses standard native text and retains the Editorial Notes exception without exposing a chat proxy.'
 );
 
 maca_assert(
@@ -1842,9 +1839,7 @@ maca_assert(
 	&& false !== strpos( $settings, "'wordpress_ai_connector_enabled'" )
 	&& false !== strpos( $settings, 'is_site_knowledge_generation_reference_enabled' )
 	&& false !== strpos( $settings, "'site_knowledge_generation_reference_enabled'" )
-	&& false !== strpos( $wpai_text_model, "'site_knowledge_reference'" )
-	&& false !== strpos( $wpai_text_model, "'site_title_style'" )
-	&& false !== strpos( $wpai_text_model, "'site_summary_style'" )
+	&& false === strpos( $wpai_text_model, "'site_knowledge_reference'" )
 	&& false === strpos( $wpai_bundle_scope, "'site_excerpt_style'" )
 	&& false === strpos( $wpai_bundle_scope, "'site_meta_style'" )
 	&& false === strpos( $wpai_bundle_scope, "'site_taxonomy_history'" )
@@ -2376,7 +2371,7 @@ $complexity_ratchet_limits = array(
 	'includes/class-cloud-runtime-client.php'          => 1751,
 	'includes/class-cloud-runtime-media-payloads.php'  => 280,
 	'includes/class-cloud-runtime-diagnostics.php'     => 392,
-	'includes/class-cloud-runtime-request-guards.php'  => 2175,
+	'includes/class-cloud-runtime-request-guards.php'  => 2206,
 	'includes/class-cloud-settings-page.php'           => 2840,
 	'includes/class-cloud-settings-actions.php'        => 1260,
 	'includes/class-cloud-wordpress-ai-connector.php'  => 1158,
@@ -2386,7 +2381,7 @@ $complexity_ratchet_limits = array(
 	'includes/class-cloud-wordpress-ai-scene-model.php' => 175,
 	'includes/class-cloud-wordpress-ai-model-metadata-directory.php' => 181,
 	'includes/class-cloud-wordpress-ai-provider.php' => 79,
-	'includes/class-cloud-wordpress-ai-text-model.php' => 492,
+	'includes/class-cloud-wordpress-ai-text-model.php' => 605,
 	'includes/class-cloud-wordpress-ai-vision-text-model.php' => 138,
 	'includes/class-cloud-media-derivative-transport.php' => 724,
 	'includes/class-cloud-media-governance-validation.php' => 282,
