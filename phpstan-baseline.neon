@@ -209,15 +209,3 @@ parameters:
 			identifier: nullCoalesce.offset
 			count: 1
 			path: includes/class-cloud-wordpress-ai-image-model.php
-
-		-
-			message: '#^Property WP_Post\:\:\$post_content \(string\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
-			count: 1
-			path: includes/class-cloud-wordpress-ai-text-model.php
-
-		-
-			message: '#^Property WP_Post\:\:\$post_title \(string\) on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.property
-			count: 1
-			path: includes/class-cloud-wordpress-ai-text-model.php

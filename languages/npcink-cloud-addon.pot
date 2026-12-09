@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T04:02:31+00:00\n"
+"POT-Creation-Date: 2026-12-09T04:53:24+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -189,7 +189,7 @@ msgstr ""
 
 #: includes/class-cloud-agent-feedback-metadata.php:31
 #: includes/class-cloud-agent-feedback-metadata.php:41
-#: includes/class-cloud-runtime-request-guards.php:1642
+#: includes/class-cloud-runtime-request-guards.php:1673
 msgid "Agent feedback contains missing or unsupported fields."
 msgstr ""
 
@@ -247,7 +247,7 @@ msgstr ""
 
 #: includes/class-cloud-ai-task-contract.php:262
 #: includes/class-cloud-discoverability-pause.php:125
-#: includes/class-cloud-runtime-request-guards.php:223
+#: includes/class-cloud-runtime-request-guards.php:228
 msgid "SEO/AEO/GEO specialist assistance is paused."
 msgstr ""
 
@@ -964,411 +964,435 @@ msgstr ""
 msgid "Cloud returned an invalid WordPress AI alt-text source artifact."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:198
+#: includes/class-cloud-runtime-request-guards.php:200
 msgid "WordPress AI connector requests require the cloud_connector_runtime.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:212
+#: includes/class-cloud-runtime-request-guards.php:214
 msgid "WordPress AI connector requests require one wordpress_operation.v1 operation contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:220
+#: includes/class-cloud-runtime-request-guards.php:222
+msgid "WordPress AI text generation accepts only text, output format and model settings."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:225
 msgid "Choose Shorten, Expand, or Rephrase in the content editor, then try again."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:237
+#: includes/class-cloud-runtime-request-guards.php:242
 msgid "The AI task contract does not match the requested task."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:245
+#: includes/class-cloud-runtime-request-guards.php:250
 msgid "WordPress AI connector requests require a supported site-task surface."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:254
+#: includes/class-cloud-runtime-request-guards.php:259
 msgid "WordPress AI connector requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:266
+#: includes/class-cloud-runtime-request-guards.php:271
 msgid "WordPress AI connector request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:273
+#: includes/class-cloud-runtime-request-guards.php:278
 msgid "WordPress AI connector request exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:296
-msgid "WordPress AI title, summary, and rewrite requests require source_text without legacy prompt or post fields."
+#: includes/class-cloud-runtime-request-guards.php:301
+msgid "WordPress AI text requests require source_text without legacy prompt or post fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:304
+#: includes/class-cloud-runtime-request-guards.php:309
 msgid "WordPress AI title, summary, and rewrite requests require nonempty source_text."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:312
+#: includes/class-cloud-runtime-request-guards.php:317
 msgid "WordPress AI source_text exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:320
+#: includes/class-cloud-runtime-request-guards.php:325
 msgid "WordPress AI existing_title context is supported only for title generation."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:330
+#: includes/class-cloud-runtime-request-guards.php:335
 msgid "WordPress AI system_instruction must be a string."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:338
+#: includes/class-cloud-runtime-request-guards.php:343
 msgid "WordPress AI system_instruction exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:349
+#: includes/class-cloud-runtime-request-guards.php:352
+msgid "WordPress AI text output must be plain text or JSON."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:361
+msgid "WordPress AI output_schema must be a nonempty object for JSON output."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:364
+msgid "WordPress AI output_schema exceeds the runtime projection limit."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:368
+msgid "WordPress AI max_tokens is outside the runtime limit."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:371
+msgid "WordPress AI temperature is outside the runtime limit."
+msgstr ""
+
+#: includes/class-cloud-runtime-request-guards.php:380
 msgid "WordPress AI connector prompt exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:377
+#: includes/class-cloud-runtime-request-guards.php:408
 msgid "WordPress AI connector requests require a verified Cloud site_id."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:384
+#: includes/class-cloud-runtime-request-guards.php:415
 msgid "WordPress AI connector requests require the canonical WordPress site URL."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:391
+#: includes/class-cloud-runtime-request-guards.php:422
 msgid "WordPress AI connector requests require the active addon version."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:479
+#: includes/class-cloud-runtime-request-guards.php:510
 msgid "WordPress AI alt-text requests accept only an Artifact id and bounded text context."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:488
+#: includes/class-cloud-runtime-request-guards.php:519
 msgid "WordPress AI alt-text requests require a valid source_artifact_id."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:497
+#: includes/class-cloud-runtime-request-guards.php:528
 msgid "WordPress AI alt-text prompt must be a nonempty string of at most 500 characters."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:510
+#: includes/class-cloud-runtime-request-guards.php:541
 msgid "WordPress AI alt-text task_contract must be a normalized object."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:530
+#: includes/class-cloud-runtime-request-guards.php:561
 msgid "WordPress AI alt-text context fields must be bounded strings."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:541
+#: includes/class-cloud-runtime-request-guards.php:572
 msgid "WordPress AI alt-text max_tokens must be an integer from 1 through 96."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:562
+#: includes/class-cloud-runtime-request-guards.php:593
 msgid "WordPress AI image editing accepts only an Artifact id and bounded prompt."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:570
+#: includes/class-cloud-runtime-request-guards.php:601
 msgid "WordPress AI image editing requires a valid source_artifact_id."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:578
+#: includes/class-cloud-runtime-request-guards.php:609
 msgid "WordPress AI image editing prompt must be a nonempty string of at most 4000 characters."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:607
+#: includes/class-cloud-runtime-request-guards.php:638
 msgid "WordPress AI Site Knowledge reference must be a bounded object."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:616
+#: includes/class-cloud-runtime-request-guards.php:647
 msgid "WordPress AI Site Knowledge reference accepts only enabled and mode."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:625
+#: includes/class-cloud-runtime-request-guards.php:656
 msgid "WordPress AI Site Knowledge reference enabled value must be boolean."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:641
+#: includes/class-cloud-runtime-request-guards.php:672
 msgid "WordPress AI Site Knowledge reference is not supported for this task."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:648
+#: includes/class-cloud-runtime-request-guards.php:679
 msgid "WordPress AI Site Knowledge reference mode is not supported."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:669
+#: includes/class-cloud-runtime-request-guards.php:700
 msgid "WordPress AI image generation requests require the image_generation_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:678
+#: includes/class-cloud-runtime-request-guards.php:709
 msgid "WordPress AI image generation requests require the supported image_generation task surface."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:686
+#: includes/class-cloud-runtime-request-guards.php:717
 msgid "WordPress AI image generation requests may not select a provider response format."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:695
+#: includes/class-cloud-runtime-request-guards.php:726
 msgid "WordPress AI image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:707
+#: includes/class-cloud-runtime-request-guards.php:738
 msgid "WordPress AI image generation request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:714
+#: includes/class-cloud-runtime-request-guards.php:745
 msgid "WordPress AI image generation request exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:723
+#: includes/class-cloud-runtime-request-guards.php:754
 msgid "WordPress AI image generation requires text scene input."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:730
+#: includes/class-cloud-runtime-request-guards.php:761
 msgid "WordPress AI image generation prompt exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:784
+#: includes/class-cloud-runtime-request-guards.php:815
 msgid "Toolbox image generation requests require the image_generation_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:793
+#: includes/class-cloud-runtime-request-guards.php:824
 msgid "Toolbox image generation requests require the supported image_generation task surface."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:801
+#: includes/class-cloud-runtime-request-guards.php:832
 msgid "Toolbox image generation requests may not select a provider response format."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:810
+#: includes/class-cloud-runtime-request-guards.php:841
 msgid "Toolbox image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:822
+#: includes/class-cloud-runtime-request-guards.php:853
 msgid "Toolbox image generation request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:829
+#: includes/class-cloud-runtime-request-guards.php:860
 msgid "Toolbox image generation request exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:838
+#: includes/class-cloud-runtime-request-guards.php:869
 msgid "Toolbox image generation requires text scene input."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:845
+#: includes/class-cloud-runtime-request-guards.php:876
 msgid "Toolbox image generation prompt exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:918
+#: includes/class-cloud-runtime-request-guards.php:949
 msgid "Toolbox audio generation requests require the audio_generation_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:927
+#: includes/class-cloud-runtime-request-guards.php:958
 msgid "Toolbox audio generation requests require a supported article audio intent."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:936
+#: includes/class-cloud-runtime-request-guards.php:967
 msgid "Toolbox audio generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:948
+#: includes/class-cloud-runtime-request-guards.php:979
 msgid "Toolbox audio generation request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:955
+#: includes/class-cloud-runtime-request-guards.php:986
 msgid "Toolbox audio generation request exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:964
+#: includes/class-cloud-runtime-request-guards.php:995
 msgid "Toolbox audio generation requires reviewed narration text or a summary script."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:971
+#: includes/class-cloud-runtime-request-guards.php:1002
 msgid "Toolbox audio generation text exceeds the scene runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1041
+#: includes/class-cloud-runtime-request-guards.php:1072
 msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1049
+#: includes/class-cloud-runtime-request-guards.php:1080
 msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_result.v1 result contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1063
+#: includes/class-cloud-runtime-request-guards.php:1094
 msgid "Toolbox Site Check Cloud detail requests must remain runtime-detail, suggestion-only, and no-write."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1071
+#: includes/class-cloud-runtime-request-guards.php:1102
 msgid "Toolbox Site Check Cloud detail requests require bounded local analysis input."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1080
+#: includes/class-cloud-runtime-request-guards.php:1111
 msgid "Toolbox Site Check Cloud detail requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1092
+#: includes/class-cloud-runtime-request-guards.php:1123
 msgid "Toolbox Site Check Cloud detail request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1099
+#: includes/class-cloud-runtime-request-guards.php:1130
 msgid "Toolbox Site Check Cloud detail request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1142
+#: includes/class-cloud-runtime-request-guards.php:1173
 msgid "Article review requests must use the fixed read-only contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1146
+#: includes/class-cloud-runtime-request-guards.php:1177
 msgid "Article review requests require the zh-CN language contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1151
+#: includes/class-cloud-runtime-request-guards.php:1182
 msgid "Article review requests require between 1 and 80 text blocks."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1160
+#: includes/class-cloud-runtime-request-guards.php:1191
 msgid "Article review blocks must be structured text snapshots."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1167
+#: includes/class-cloud-runtime-request-guards.php:1198
 msgid "Article review blocks contain unsupported fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1173
+#: includes/class-cloud-runtime-request-guards.php:1204
 msgid "Article review block identity or text is invalid."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1178
+#: includes/class-cloud-runtime-request-guards.php:1209
 msgid "Article review text exceeds the bounded review size."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1189
+#: includes/class-cloud-runtime-request-guards.php:1220
 msgid "Article review snapshot hash does not match the supplied text."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1194
+#: includes/class-cloud-runtime-request-guards.php:1225
 msgid "Article review request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1236
+#: includes/class-cloud-runtime-request-guards.php:1267
 msgid "Media governance audits require the exact metadata-only request contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1264
+#: includes/class-cloud-runtime-request-guards.php:1295
 msgid "Media governance audit snapshot facts are invalid or incomplete."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1272
+#: includes/class-cloud-runtime-request-guards.php:1303
 msgid "Media governance capacity facts must be non-negative integers."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1280
+#: includes/class-cloud-runtime-request-guards.php:1311
 msgid "Media governance coverage sources are invalid."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1291
+#: includes/class-cloud-runtime-request-guards.php:1322
 msgid "Media governance audit items require exact evidence fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1311
+#: includes/class-cloud-runtime-request-guards.php:1342
 msgid "Media governance audit item evidence is invalid."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1340
+#: includes/class-cloud-runtime-request-guards.php:1371
 msgid "Media governance audit request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1372
+#: includes/class-cloud-runtime-request-guards.php:1403
 msgid "Toolbox web search requests require the web_search.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1381
+#: includes/class-cloud-runtime-request-guards.php:1412
 msgid "Toolbox web search requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1393
+#: includes/class-cloud-runtime-request-guards.php:1424
 msgid "Toolbox web search request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1400
+#: includes/class-cloud-runtime-request-guards.php:1431
 msgid "Toolbox web search request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1409
+#: includes/class-cloud-runtime-request-guards.php:1440
 msgid "Toolbox web search requires a query."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1472
+#: includes/class-cloud-runtime-request-guards.php:1503
 msgid "Toolbox image-source requests require the image_source_cloud_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1481
+#: includes/class-cloud-runtime-request-guards.php:1512
 msgid "Toolbox image-source requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1493
+#: includes/class-cloud-runtime-request-guards.php:1524
 msgid "Toolbox image-source request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1500
+#: includes/class-cloud-runtime-request-guards.php:1531
 msgid "Toolbox image-source request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1509
+#: includes/class-cloud-runtime-request-guards.php:1540
 msgid "Toolbox image-source search requires a query."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1635
+#: includes/class-cloud-runtime-request-guards.php:1666
 msgid "Agent feedback may not carry approval, preflight, or WordPress write authority."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1655
+#: includes/class-cloud-runtime-request-guards.php:1686
 msgid "Agent feedback scalar fields must be strings."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1663
+#: includes/class-cloud-runtime-request-guards.php:1694
 msgid "Agent feedback contains an empty or oversized field."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1673
+#: includes/class-cloud-runtime-request-guards.php:1704
 msgid "Agent feedback requires the cloud_agent_feedback.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1680
+#: includes/class-cloud-runtime-request-guards.php:1711
 msgid "Agent feedback contains an unsupported local outcome."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1697
+#: includes/class-cloud-runtime-request-guards.php:1728
 msgid "Agent feedback created_at must be a valid date and time."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1711
+#: includes/class-cloud-runtime-request-guards.php:1742
 msgid "Agent feedback list fields must be bounded lists."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1720
+#: includes/class-cloud-runtime-request-guards.php:1751
 msgid "Agent feedback list entries must be bounded strings."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1728
+#: includes/class-cloud-runtime-request-guards.php:1759
 msgid "Agent feedback contains an unsupported feedback label."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1786
+#: includes/class-cloud-runtime-request-guards.php:1817
 msgid "Image context evidence requires a suggestion-only no-write request contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1807
+#: includes/class-cloud-runtime-request-guards.php:1838
 msgid "Image context evidence items must use either a source artifact or media URLs."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1835
+#: includes/class-cloud-runtime-request-guards.php:1866
 msgid "Background image recognition requires an attachment URL, media fingerprint, and image MIME type."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1869
+#: includes/class-cloud-runtime-request-guards.php:1900
 msgid "Image context evidence requires at least one bounded source artifact or media URL."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1977
+#: includes/class-cloud-runtime-request-guards.php:2008
 msgid "Cloud did not return usable image context evidence."
 msgstr ""
 
@@ -3429,7 +3453,7 @@ msgid "Npcink Cloud is pending connector approval. Ask a site administrator to a
 msgstr ""
 
 #: includes/class-cloud-wordpress-ai-connector.php:443
-msgid "Use verified Npcink Cloud settings for bounded WordPress AI scene tasks."
+msgid "Use Npcink Cloud models with WordPress AI."
 msgstr ""
 
 #: includes/class-cloud-wordpress-ai-connector.php:488
@@ -3505,13 +3529,13 @@ msgid "Npcink Cloud model metadata not found."
 msgstr ""
 
 #: includes/class-cloud-wordpress-ai-provider.php:57
-msgid "Bounded WordPress AI scene tasks through verified Npcink Cloud settings."
+msgid "Model access through a verified Npcink Cloud connection."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-text-model.php:356
-msgid "The earlier title result is no longer available. Generate a new title to continue."
+#: includes/class-cloud-wordpress-ai-text-model.php:346
+msgid "The earlier AI result is no longer available. Start a new request to continue."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-text-model.php:373
-msgid "The title result is not available yet. Wait a moment, then try again with the same draft to check the original request."
+#: includes/class-cloud-wordpress-ai-text-model.php:363
+msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr ""

@@ -440,7 +440,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 				self::CONNECTOR_ID,
 				array(
 					'name'           => self::CONNECTOR_NAME,
-					'description'    => __( 'Use verified Npcink Cloud settings for bounded WordPress AI scene tasks.', 'npcink-cloud-addon' ),
+					'description'    => __( 'Use Npcink Cloud models with WordPress AI.', 'npcink-cloud-addon' ),
 					'type'           => 'ai_provider',
 					'authentication' => array(
 						'method'       => 'api_key',

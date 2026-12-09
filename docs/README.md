@@ -37,6 +37,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 ## Contracts
 
 - `cloud-runtime-client-contract.md` — signed transport client contract.
+- [WordPress AI standard connector](wordpress-ai-standard-connector-contract-v1.md) — local default, retired implementations and recovery.
 - `ai-task-runtime-contract-v1.md` — AI task runtime payload contract.
 - `customer-journey-transport-v1.md` — customer-journey event transport.
 - `editor-assist-quality-correlation-v1.md` — editor assist quality seam.

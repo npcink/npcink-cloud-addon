@@ -26,10 +26,10 @@ if ( 0 !== $approval_status ) {
 	exit( $approval_status );
 }
 
-$title_recovery_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-wordpress-ai-title-recovery.php' );
-passthru( $title_recovery_command, $title_recovery_status );
-if ( 0 !== $title_recovery_status ) {
-	exit( $title_recovery_status );
+$standard_text_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-wordpress-ai-standard-text.php' );
+passthru( $standard_text_command, $standard_text_status );
+if ( 0 !== $standard_text_status ) {
+	exit( $standard_text_status );
 }
 
 $alt_text_handoff_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-wordpress-ai-alt-text-artifact-handoff.php' );

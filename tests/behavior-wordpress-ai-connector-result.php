@@ -11,13 +11,6 @@ namespace WordPress\AiClient\Common\Exception {
 	class RuntimeException extends \RuntimeException {}
 }
 
-namespace WordPress\AI {
-	function normalize_content( string $content ): string {
-		$GLOBALS['maca_normalized_source'] = $content;
-		return html_entity_decode( strip_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	}
-}
-
 namespace {
 	require_once __DIR__ . '/helpers.php';
 
@@ -186,88 +179,6 @@ namespace {
 	}
 	maca_assert( $alt_text_rejected && empty( $GLOBALS['maca_http_requests'] ), 'Text-only provider rejects ALT generation before HTTP; attachment input must use the vision provider.' );
 	Npcink_Cloud_WordPress_AI_Connector::reset_wordpress_ai_ability_context();
-	$projection_method = new \ReflectionMethod( 'Npcink_Cloud_WordPress_AI_Text_Model', 'project_short_text_scene_request' );
-	$projection_method->setAccessible( true );
-	// The deployed AI 1.5 user message already contains the full source and context.
-	$modern_excerpt = '<content>' . str_repeat( '正文内容。', 3000 ) . '</content><additional-context>Category: 技术</additional-context>';
-	$modern_projection = $projection_method->invoke( $projection_model, 'excerpt_generation', $modern_excerpt, array( 'content' => '正文内容。' ), true );
-	maca_assert(
-		$modern_excerpt === ( $modern_projection['source_text'] ?? '' ) && ! isset( $modern_projection['system_instruction'] ),
-		'Behavior: source-bearing excerpts preserve the complete upstream user prompt once, outside the instruction budget.'
-	);
-	$excerpt_projection = $projection_method->invoke(
-		$projection_model,
-		'excerpt_generation',
-		'Generate a concise excerpt.',
-		array( 'content' => '本文介绍 WordPress AI 连接器的运行边界。' )
-	);
-	$meta_projection = $projection_method->invoke(
-		$projection_model,
-		'meta_description',
-		'Generate an SEO description.',
-		array( 'content' => '本文介绍 WordPress AI 连接器的运行边界。', 'title' => '连接器运行边界' )
-	);
-	$context_meta_projection = $projection_method->invoke(
-		$projection_model,
-		'meta_description',
-		'Generate an SEO description.',
-		array( 'context' => 321 )
-	);
-	$missing_projection = $projection_method->invoke(
-		$projection_model,
-		'excerpt_generation',
-		'Generate an excerpt from the supplied content.',
-		array()
-	);
-	$html_content = '<p data-layout="' . str_repeat( 'x', 25000 ) . '">引入资源。</p><p>标记 data-intro / data-step，再调用 introJs().start()。</p>';
-	$html_projection = $projection_method->invoke( $projection_model, 'excerpt_generation', 'Official excerpt instruction.', array( 'content' => $html_content ) );
-	maca_assert(
-		'引入资源。标记 data-intro / data-step，再调用 introJs().start()。' === $html_projection['source_text']
-			&& $html_content === ( $GLOBALS['maca_normalized_source'] ?? null )
-			&& 'Official excerpt instruction.' === $html_projection['system_instruction'],
-		'Behavior: excerpt projection delegates HTML normalization to WordPress AI without truncating later workflow steps or changing the prompt.'
-	);
-	$GLOBALS['maca_posts'][ 322 ] = (object) array( 'post_title' => '字段说明', 'post_content' => '<p>Context-backed <code>data-step</code> content.</p>' );
-	$html_meta = $projection_method->invoke( $projection_model, 'meta_description', 'Official meta instruction.', array( 'context' => 322 ) );
-	maca_assert(
-		"Title:\n字段说明\n\nContent:\nContext-backed data-step content." === $html_meta['source_text'],
-		'Behavior: context-backed meta descriptions use the same upstream content normalization.'
-	);
-	maca_assert(
-		'本文介绍 WordPress AI 连接器的运行边界。' === (string) ( $excerpt_projection['source_text'] ?? '' )
-			&& 'Generate a concise excerpt.' === (string) ( $excerpt_projection['system_instruction'] ?? '' )
-			&& ! isset( $excerpt_projection['prompt'] ),
-		'Behavior: excerpt generation projects validated content as source text and preserves the official instruction separately.'
-	);
-	maca_assert(
-		"Title:\n连接器运行边界\n\nContent:\n本文介绍 WordPress AI 连接器的运行边界。" === (string) ( $meta_projection['source_text'] ?? '' )
-			&& 'Generate an SEO description.' === (string) ( $meta_projection['system_instruction'] ?? '' ),
-		'Behavior: meta description generation keeps the validated title and content together as grounded source text.'
-	);
-	maca_assert(
-		"Title:\nContext-backed title\n\nContent:\nContext-backed content." === (string) ( $context_meta_projection['source_text'] ?? '' ),
-		'Behavior: meta description generation resolves both title and content from the Ability context post reference.'
-	);
-	maca_assert(
-		'Generate an excerpt from the supplied content.' === (string) ( $missing_projection['prompt'] ?? '' )
-			&& ! isset( $missing_projection['source_text'] ),
-		'Behavior: short-text projection keeps the original prompt when the Ability provides no content.'
-	);
-
-	$editor_validator = new ReflectionMethod( $projection_model, 'valid_editor_output' );
-	$editor_validator->setAccessible( true );
-	foreach ( array( 'Product Features', '产品功能概览' ) as $label ) {
-		maca_assert( $editor_validator->invoke( $projection_model, 'block_container_label_generation', $label ), 'Block labels accept concise plain text in the source language.' );
-	}
-	foreach ( array( 'Content', "Features\nExplanation", '<b>Features</b>', str_repeat( 'x', 81 ) ) as $label ) {
-		maca_assert( ! $editor_validator->invoke( $projection_model, 'block_container_label_generation', $label ), 'Block labels reject generic, multiline, markup or unbounded output.' );
-	}
-	maca_assert( $editor_validator->invoke( $projection_model, 'revision_change_summary', '{"summary":"Added an approval step.","changes":["Requires administrator approval."]}' ), 'Revision summary accepts the model response before host-owned revision fields are attached.' );
-	foreach ( array( 'Plain text', '{"summary":"","changes":[]}', '{"summary":"Changed.","changes":[42]}', '{"summary":"Changed.","changes":[],"unexpected":999}' ) as $summary ) {
-		maca_assert( ! $editor_validator->invoke( $projection_model, 'revision_change_summary', $summary ), 'Revision summary rejects malformed content and undeclared fields.' );
-	}
-
-	maca_assert( $editor_validator->invoke( $projection_model, 'revision_change_summary', '{"summary":"Changed.","changes":[],"revision_id":999,"truncated":true}' ), 'Public-schema revision fields are accepted only for the official parser to discard and recompute from local revisions.' );
 	maca_reset_test_state();
 	maca_seed_settings( true );
 	$image_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true );

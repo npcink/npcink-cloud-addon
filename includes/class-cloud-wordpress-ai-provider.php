@@ -54,7 +54,7 @@ if (
 				\WordPress\AiClient\Providers\Enums\ProviderTypeEnum::cloud(),
 				function_exists( 'admin_url' ) ? admin_url( ( defined( 'NPCINK_TOOLBOX_VERSION' ) ? 'admin.php' : 'options-general.php' ) . '?page=npcink-cloud-addon' ) : null,
 				\WordPress\AiClient\Providers\Http\Enums\RequestAuthenticationMethod::apiKey(),
-				__( 'Bounded WordPress AI scene tasks through verified Npcink Cloud settings.', 'npcink-cloud-addon' )
+				__( 'Model access through a verified Npcink Cloud connection.', 'npcink-cloud-addon' )
 			);
 		}
 
