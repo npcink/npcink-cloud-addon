@@ -31,6 +31,23 @@ The acceptance record must include:
 
 Do not infer the running source from the terminal working directory.
 
+## Native Connector Acceptance
+
+On a fresh site, start authorization from the Cloud Addon settings. Confirm the
+disposable site's binding in the development Portal, then verify the return to
+WordPress and the connected Npcink Cloud card under **Settings → Connectors**.
+The card may be absent before connection; it is not an endpoint or a replacement
+for the initial Portal authorization. A preseeded key only proves runtime
+transport, not this handshake.
+
+Use the official AI plugin controls for acceptance. Check eligibility before
+dispatch; after a successful operation, correlate the Cloud run and the
+WordPress result. For generated images, first verify no attachment was created
+by preview, then use the official save action and read the saved attachment
+back. Keep explicit saves and human adoption separate in the evidence. See the
+[standard connector contract](wordpress-ai-standard-connector-contract-v1.md)
+for retired implementation details and the Cloud history references.
+
 ## Worktree Safety
 
 - Do not repoint a Local site's plugin symlink to a worktree with unrelated
