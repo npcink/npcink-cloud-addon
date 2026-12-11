@@ -53,71 +53,17 @@ final class Maca_AI_Task_Test_Ability {
 
 maca_load_addon_classes();
 
-$GLOBALS['maca_abilities']['ai/image-prompt-generation'] = new Maca_AI_Task_Test_Ability(
-	'ai/image-prompt-generation',
-	array(),
-	array( 'type' => 'string' )
-);
-$image_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/image-prompt-generation' );
-
-$GLOBALS['maca_abilities']['ai/alt-text-generation'] = new Maca_AI_Task_Test_Ability(
-	'ai/alt-text-generation',
-	array( 'type' => 'object', 'properties' => array( 'attachment_id' => array( 'type' => 'integer' ) ) ),
-	array(
-		'type'       => 'object',
-		'properties' => array(
-			'alt_text'      => array( 'type' => 'string' ),
-			'is_decorative' => array( 'type' => 'boolean' ),
-		),
-	)
-);
-$alt_text_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/alt-text-generation' );
-maca_assert(
-	is_array( $alt_text_contract )
-	&& 'alt_text_suggest' === (string) ( $alt_text_contract['task'] ?? '' )
-	&& 0 === strpos( (string) ( $alt_text_contract['schema_hash'] ?? '' ), 'sha256:' )
-	&& 'suggestion_only' === (string) ( $alt_text_contract['write_posture'] ?? '' ),
-	'Behavior: alt-text generation reuses the registered Ability schema contract.'
-);
-maca_assert(
-	is_array( $image_contract )
-	&& 'image_prompt_generation' === (string) ( $image_contract['task'] ?? '' )
-	&& 'generation' === (string) ( $image_contract['task_family'] ?? '' )
-	&& 'suggestion_only' === (string) ( $image_contract['write_posture'] ?? '' ),
-	'Behavior: the text-only ai-wp-admin image prompt ability receives a bounded compatibility task projection.'
-);
-
-$GLOBALS['maca_abilities']['ai/title-generation'] = new Maca_AI_Task_Test_Ability(
-	'ai/title-generation',
-	array(),
-	array( 'type' => 'object', 'properties' => array( 'title' => array( 'type' => 'string' ) ) )
-);
-$title_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/title-generation' );
-maca_assert(
-	is_array( $title_contract )
-	&& 'ai_task_contract.v1' === (string) ( $title_contract['contract_version'] ?? '' )
-	&& 'title_generation' === (string) ( $title_contract['task'] ?? '' )
-	&& 'generation' === (string) ( $title_contract['task_family'] ?? '' )
-	&& is_array( $title_contract['input_schema'] ?? null )
-	&& 0 === strpos( (string) ( $title_contract['schema_hash'] ?? '' ), 'sha256:' )
-	&& 'suggestion_only' === (string) ( $title_contract['write_posture'] ?? '' ),
-	'Behavior: ai-wp-admin title generation receives a bounded compatibility task projection.'
-);
-
-$GLOBALS['maca_abilities']['ai/suggest-reply'] = new Maca_AI_Task_Test_Ability(
-	'ai/suggest-reply',
-	array(),
-	array( 'type' => 'string' )
-);
-$suggest_reply_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/suggest-reply' );
-maca_assert(
-	is_array( $suggest_reply_contract )
-	&& 'comment_reply_suggest' === (string) ( $suggest_reply_contract['task'] ?? '' )
-	&& 'generation' === (string) ( $suggest_reply_contract['task_family'] ?? '' )
-	&& array( 'current_content' ) === ( $suggest_reply_contract['context_requirements'] ?? null )
-	&& 'suggestion_only' === (string) ( $suggest_reply_contract['write_posture'] ?? '' ),
-	'Behavior: ai-wp-admin suggest reply receives a bounded suggestion-only comment reply task projection.'
-);
+foreach ( array( 'ai/title-generation', 'ai/image-prompt-generation', 'ai/suggest-reply', 'ai/slug-generation' ) as $ability_name ) {
+	$GLOBALS['maca_abilities'][ $ability_name ] = new Maca_AI_Task_Test_Ability( $ability_name, array(), array( 'type' => 'string' ) );
+	$projection = Npcink_Cloud_AI_Task_Contract::project_registered_ability( $ability_name );
+	maca_assert( is_wp_error( $projection ) && 'cloud_ai_task_contract_missing' === $projection->get_error_code(), 'Native Ability without metadata is no longer mapped to a Cloud task: ' . $ability_name );
+}
+foreach ( array( 'ai/editorial-notes' => 'editorial_notes', 'ai/alt-text-generation' => 'alt_text_suggest' ) as $ability_name => $task ) {
+	$schema = array( 'type' => 'editorial_notes' === $task ? 'object' : 'string' );
+	$GLOBALS['maca_abilities'][ $ability_name ] = new Maca_AI_Task_Test_Ability( $ability_name, array(), $schema );
+	$projection = Npcink_Cloud_AI_Task_Contract::project_registered_ability( $ability_name );
+	maca_assert( is_array( $projection ) && $task === $projection['task'] && $schema === $projection['output_schema'], 'Dedicated capability preserves its host-owned schema: ' . $ability_name );
+}
 
 $canonical_schema = array(
 	'input_schema'  => array( 'properties' => array( 'body' => array( 'type' => 'string' ), 'title' => array( 'type' => 'string' ) ), 'type' => 'object' ),
@@ -142,35 +88,6 @@ $canonical_contract['output_schema'] = array( 'minLength' => 1, 'type' => 'strin
 $canonical_contract['schema_hash'] = is_array( $first_hash ) ? $first_hash['schema_hash'] : '';
 $reordered_hash = Npcink_Cloud_AI_Task_Contract::normalize( $canonical_contract );
 maca_assert( is_array( $first_hash ) && is_array( $reordered_hash ) && $first_hash['schema_hash'] === $reordered_hash['schema_hash'], 'Behavior: schema hashes remain stable when object key order changes.' );
-
-$GLOBALS['maca_abilities']['ai/slug-generation'] = new Maca_AI_Task_Test_Ability(
-	'ai/slug-generation',
-	array(),
-	array( 'type' => 'object', 'properties' => array( 'slugs' => array( 'type' => 'array' ) ) )
-);
-$slug_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/slug-generation' );
-maca_assert(
-	is_array( $slug_contract )
-	&& 'slug_generation' === (string) ( $slug_contract['task'] ?? '' )
-	&& in_array( 'json_object', $slug_contract['constraints'] ?? array(), true ),
-	'Behavior: slug generation keeps its structured Ability output contract.'
-);
-
-$GLOBALS['maca_abilities']['ai/editorial-notes'] = new Maca_AI_Task_Test_Ability(
-	'ai/editorial-notes',
-	array(),
-	array(
-		'type'       => 'object',
-		'properties' => array( 'suggestions' => array( 'type' => 'array' ) ),
-	)
-);
-$editorial_notes_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( 'ai/editorial-notes' );
-maca_assert(
-	is_array( $editorial_notes_contract )
-	&& 'editorial_notes' === (string) ( $editorial_notes_contract['task'] ?? '' )
-	&& in_array( 'json_object', $editorial_notes_contract['constraints'] ?? array(), true ),
-	'Behavior: editorial notes preserves the structured Ability result instead of falling back to summary text.'
-);
 
 $GLOBALS['maca_abilities']['example/article-headline'] = new Maca_AI_Task_Test_Ability(
 	'example/article-headline',
@@ -313,10 +230,10 @@ $factual_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( '
 maca_assert( ! is_wp_error( $factual_contract ) && array( 'site_knowledge_evidence' ) === $factual_contract['context_requirements'], 'Factual evidence: registered Ability context survives the thin projection.' );
 $factual_reference = new ReflectionMethod( Npcink_Cloud_Runtime_Request_Guards::class, 'normalize_wordpress_ai_site_knowledge_reference' );
 $factual_reference->setAccessible( true );
-$factual_mode = $factual_reference->invoke( null, array( 'enabled' => true, 'mode' => 'site_factual_evidence' ), 'site_answer', $factual_contract );
+$factual_mode = $factual_reference->invoke( null, array( 'enabled' => true, 'mode' => 'site_factual_evidence' ), $factual_contract );
 maca_assert( is_array( $factual_mode ) && 'site_factual_evidence' === $factual_mode['mode'], 'Factual evidence: factual mode stays distinct from historical writing style.' );
 foreach ( array( null, array( 'enabled' => false, 'mode' => 'site_factual_evidence' ), array( 'enabled' => true, 'mode' => 'site_title_style' ) ) as $bad_reference ) {
-	maca_assert( is_wp_error( $factual_reference->invoke( null, $bad_reference, 'site_answer', $factual_contract ) ), 'Factual evidence: required references cannot be disabled, omitted, or downgraded to style.' );
+	maca_assert( is_wp_error( $factual_reference->invoke( null, $bad_reference, $factual_contract ) ), 'Factual evidence: required references cannot be disabled, omitted, or downgraded to style.' );
 }
 $factual_transport = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
 	array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array(
@@ -327,7 +244,7 @@ $factual_transport = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai
 );
 maca_assert( ! is_wp_error( $factual_transport ), 'Factual evidence: full signed-runtime request guard accepts a registered task and its schema projection.' );
 
-$unicode_schema_contract = $title_contract;
+$unicode_schema_contract = $custom_contract;
 $unicode_schema_contract['schema_hash'] = '';
 $unicode_schema_contract['output_schema'] = array( 'type' => 'string', 'description' => str_repeat( '文', 2500 ) );
 $accepted = Npcink_Cloud_AI_Task_Contract::normalize( $unicode_schema_contract );
@@ -336,8 +253,8 @@ $unicode_schema_contract['output_schema']['description'] = str_repeat( '文', 40
 $rejected = Npcink_Cloud_AI_Task_Contract::normalize( $unicode_schema_contract );
 maca_assert( is_wp_error( $rejected ) && 'cloud_ai_task_output_schema_invalid' === $rejected->get_error_code(), 'Ability schema retains the 12,000 UTF-8-byte ceiling.' );
 
-foreach ( array( 'ai/block-container-label-generation' => 'generation', 'ai/revision-change-summary' => 'analysis' ) as $new_ability => $family ) {
-	$GLOBALS['maca_abilities'][ $new_ability ] = new Maca_AI_Task_Test_Ability( $new_ability, array(), array( 'type' => 'analysis' === $family ? 'object' : 'string' ) );
+foreach ( array( 'ai/block-container-label-generation', 'ai/revision-change-summary' ) as $new_ability ) {
+	$GLOBALS['maca_abilities'][ $new_ability ] = new Maca_AI_Task_Test_Ability( $new_ability, array(), array( 'type' => 'string' ) );
 	$new_contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( $new_ability );
-	maca_assert( is_array( $new_contract ) && $family === $new_contract['task_family'] && 'suggestion_only' === $new_contract['write_posture'], 'AI 1.5 editor Ability uses the bounded family runtime with host-owned schema: ' . $new_ability );
+	maca_assert( is_wp_error( $new_contract ), 'Native editor Ability requires no Addon task mapping: ' . $new_ability );
 }

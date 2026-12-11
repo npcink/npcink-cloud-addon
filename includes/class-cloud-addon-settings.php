@@ -218,19 +218,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 			}
 
 			/**
-			 * Returns whether WordPress AI title generation may use Site Knowledge style context.
-			 *
-			 * @return bool
-			 */
-			public static function is_site_knowledge_generation_reference_enabled(): bool {
-				$settings = self::get_settings();
-
-				return self::is_verified()
-					&& ! empty( $settings['site_knowledge_delivery_enabled'] )
-					&& ! empty( $settings['site_knowledge_generation_reference_enabled'] );
-			}
-
-			/**
 			 * Returns whether verified Cloud settings may be exposed to the WordPress AI plugin.
 			 *
 			 * @return bool
@@ -343,13 +330,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				$next['site_knowledge_delivery_enabled'] = ! empty( $payload['site_knowledge_delivery_enabled'] );
 			}
 
-			if ( array_key_exists( 'site_knowledge_generation_reference_enabled', $payload ) ) {
-				$next['site_knowledge_generation_reference_enabled'] = ! empty( $payload['site_knowledge_generation_reference_enabled'] );
-			}
-			if ( empty( $next['site_knowledge_delivery_enabled'] ) ) {
-				$next['site_knowledge_generation_reference_enabled'] = false;
-			}
-
 			if ( array_key_exists( 'wordpress_ai_connector_enabled', $payload ) ) {
 				$next['wordpress_ai_connector_enabled'] = ! empty( $payload['wordpress_ai_connector_enabled'] );
 			}
@@ -436,7 +416,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 		 * @param bool                $enabled New consent value.
 		 */
 		public static function write_local_permission( array $expected, string $permission, bool $enabled ): bool {
-			if ( ! in_array( $permission, array( 'monitoring_enabled', 'site_knowledge_delivery_enabled', 'site_knowledge_generation_reference_enabled', 'wordpress_ai_connector_enabled' ), true ) ) {
+			if ( ! in_array( $permission, array( 'monitoring_enabled', 'site_knowledge_delivery_enabled', 'wordpress_ai_connector_enabled' ), true ) ) {
 				return false;
 			}
 			return Npcink_Cloud_Authorization_State::update_existing( static function ( array $stored ) use ( $expected, $permission, $enabled ): ?array {
@@ -459,11 +439,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 					$stored = $migrated;
 				}
 				$stored[ $permission ] = $enabled;
-				if ( 'site_knowledge_delivery_enabled' === $permission ) {
-					$stored['site_knowledge_generation_reference_enabled'] = $enabled;
-				} elseif ( 'site_knowledge_generation_reference_enabled' === $permission && empty( $current['site_knowledge_delivery_enabled'] ) ) {
-					$stored[ $permission ] = false;
-				}
 				return $stored;
 			} );
 		}
@@ -587,8 +562,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				'site_knowledge_delivery_enabled' => array_key_exists( 'site_knowledge_delivery_enabled', $settings )
 					? ! empty( $settings['site_knowledge_delivery_enabled'] )
 					: false,
-				'site_knowledge_generation_reference_enabled' => ! empty( $settings['site_knowledge_delivery_enabled'] )
-					&& ! empty( $settings['site_knowledge_generation_reference_enabled'] ),
 				'wordpress_ai_connector_enabled' => array_key_exists( 'wordpress_ai_connector_enabled', $settings )
 					? ! empty( $settings['wordpress_ai_connector_enabled'] )
 					: true,
@@ -624,7 +597,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				'activation_reason' => '',
 				'monitoring_enabled' => false,
 				'site_knowledge_delivery_enabled' => false,
-				'site_knowledge_generation_reference_enabled' => false,
 				'wordpress_ai_connector_enabled' => true,
 			);
 		}

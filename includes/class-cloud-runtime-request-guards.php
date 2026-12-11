@@ -123,29 +123,11 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			'write_control',
 			'write_controls',
 		);
-		private const WP_AI_CONNECTOR_ALLOWED_TASKS = array(
-			'alt_text_suggest',
-			'comment_moderation',
-			'comment_reply_suggest',
-			'content_translation',
-			'text_generation',
-			'content_classification',
-			'content_rewrite',
-			'content_summary',
-			'editorial_notes',
-			'editorial_updates',
-			'excerpt_generation',
-			'meta_description',
-			'slug_generation',
-			'title_generation',
-			'image_editing',
-		);
-		private const WP_AI_CONNECTOR_SOURCE_TEXT_TASKS = array(
-			'content_rewrite',
-			'text_generation',
-			'content_summary',
-			'editorial_updates',
-			'title_generation',
+		private const WP_AI_CONNECTOR_ALLOWED_TASKS = array( 'alt_text_suggest', 'text_generation', 'editorial_notes', 'image_editing' );
+		private const RETIRED_NATIVE_TEXT_TASKS = array(
+			'audio_summary_script', 'block_container_label_generation', 'comment_moderation', 'comment_reply_suggest',
+			'content_translation', 'content_classification', 'content_rewrite', 'content_summary', 'editorial_updates',
+			'excerpt_generation', 'image_prompt_generation', 'revision_change_summary', 'slug_generation', 'title_generation',
 		);
 		private const WP_AI_CONNECTOR_FORBIDDEN_KEYS = array(
 			'api_key',
@@ -221,14 +203,17 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			if ( 'text_generation' === $task && array_diff( array_keys( $scene_request ), array( 'source_text', 'system_instruction', 'output_schema', 'output_mime_type', 'max_tokens', 'temperature' ) ) ) {
 				return new WP_Error( 'cloud_wp_ai_connector_text_fields_forbidden', __( 'WordPress AI text generation accepts only text, output format and model settings.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
-			if ( array_key_exists( 'rewrite_action', $scene_request ) && ( 'content_rewrite' !== $task || ! is_string( $scene_request['rewrite_action'] ) || ! in_array( $scene_request['rewrite_action'], array( 'shorten', 'expand', 'rephrase' ), true ) ) ) {
-				return new WP_Error( 'cloud_wp_ai_connector_rewrite_action_invalid', __( 'Choose Shorten, Expand, or Rephrase in the content editor, then try again.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-			}
 			if ( Npcink_Cloud_Discoverability_Pause::is_task_paused( $task ) || ( Npcink_Cloud_Discoverability_Pause::is_active() && 'editorial_notes' === $task && ! empty( $scene_request['review_types'] ) && array() === Npcink_Cloud_Discoverability_Pause::without_specialist_reviews( (array) $scene_request['review_types'] ) ) ) {
 				return new WP_Error( 'cloud_feature_paused', __( 'SEO/AEO/GEO specialist assistance is paused.', 'npcink-cloud-addon' ), array( 'status' => 409 ) );
 			}
 			if ( Npcink_Cloud_Discoverability_Pause::is_active() && 'editorial_notes' === $task && isset( $scene_request['review_types'] ) && is_array( $scene_request['review_types'] ) ) {
 				$scene_request['review_types'] = Npcink_Cloud_Discoverability_Pause::without_specialist_reviews( $scene_request['review_types'] );
+			}
+			if ( in_array( $task, self::RETIRED_NATIVE_TEXT_TASKS, true ) ) {
+				return new WP_Error( 'cloud_wp_ai_connector_task_not_allowed', __( 'This WordPress editor task uses text_generation.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+			}
+			if ( array_intersect( array_keys( $scene_request ), array( 'existing_title', 'rewrite_action', 'target_language' ) ) ) {
+				return new WP_Error( 'cloud_wp_ai_connector_text_fields_forbidden', __( 'WordPress AI text generation accepts only text, output format and model settings.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
 			$task_contract = null;
 			if ( is_array( $scene_request['task_contract'] ?? null ) ) {
@@ -272,7 +257,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					array( 'status' => 400 )
 				);
 			}
-			if ( strlen( $encoded_request ) > ( in_array( $task, self::WP_AI_CONNECTOR_SOURCE_TEXT_TASKS, true ) ? self::WP_AI_CONNECTOR_MAX_REQUEST_BYTES : ( 'alt_text_suggest' === $task ? 24000 : 131072 ) ) ) {
+			if ( strlen( $encoded_request ) > ( 'text_generation' === $task ? self::WP_AI_CONNECTOR_MAX_REQUEST_BYTES : ( 'alt_text_suggest' === $task ? 24000 : 131072 ) ) ) {
 				return new WP_Error(
 					'cloud_wp_ai_connector_request_too_large',
 					__( 'WordPress AI connector request exceeds the scene runtime size limit.', 'npcink-cloud-addon' ),
@@ -293,20 +278,11 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				}
 			}
 
-			if ( in_array( $task, self::WP_AI_CONNECTOR_SOURCE_TEXT_TASKS, true ) ) {
-				foreach ( array( 'prompt', 'post_title', 'post_excerpt' ) as $forbidden_text_field ) {
-					if ( array_key_exists( $forbidden_text_field, $scene_request ) ) {
-						return new WP_Error(
-							'cloud_wp_ai_connector_source_text_shape_invalid',
-							__( 'WordPress AI text requests require source_text without legacy prompt or post fields.', 'npcink-cloud-addon' ),
-							array( 'status' => 400 )
-						);
-					}
-				}
+			if ( 'text_generation' === $task ) {
 				if ( ! is_string( $scene_request['source_text'] ?? null ) || '' === trim( $scene_request['source_text'] ) ) {
 					return new WP_Error(
 						'cloud_wp_ai_connector_source_text_required',
-						__( 'WordPress AI title, summary, and rewrite requests require nonempty source_text.', 'npcink-cloud-addon' ),
+						__( 'WordPress AI text generation requires nonempty source_text.', 'npcink-cloud-addon' ),
 						array( 'status' => 400 )
 					);
 				}
@@ -317,16 +293,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 						__( 'WordPress AI source_text exceeds the scene runtime size limit.', 'npcink-cloud-addon' ),
 						array( 'status' => 413 )
 					);
-				}
-				if ( array_key_exists( 'existing_title', $scene_request ) ) {
-					if ( 'title_generation' !== $task || ! is_string( $scene_request['existing_title'] ) ) {
-						return new WP_Error(
-							'cloud_wp_ai_connector_existing_title_invalid',
-							__( 'WordPress AI existing_title context is supported only for title generation.', 'npcink-cloud-addon' ),
-							array( 'status' => 400 )
-						);
-					}
-					$scene_request['existing_title'] = self::bounded_text( wp_strip_all_tags( $scene_request['existing_title'] ), 160 );
 				}
 				if ( array_key_exists( 'system_instruction', $scene_request ) ) {
 					if ( ! is_string( $scene_request['system_instruction'] ) ) {
@@ -346,30 +312,28 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					}
 				}
 
-				if ( 'text_generation' === $task ) {
-					$mime = $scene_request['output_mime_type'] ?? null;
-					if ( array_key_exists( 'output_mime_type', $scene_request ) && ( ! is_string( $mime ) || ! in_array( strtolower( trim( $mime ) ), array( 'text/plain', 'application/json' ), true ) ) ) {
-						return new WP_Error( 'cloud_wp_ai_connector_output_mime_type_invalid', __( 'WordPress AI text output must be plain text or JSON.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				$mime = $scene_request['output_mime_type'] ?? null;
+				if ( array_key_exists( 'output_mime_type', $scene_request ) && ( ! is_string( $mime ) || ! in_array( strtolower( trim( $mime ) ), array( 'text/plain', 'application/json' ), true ) ) ) {
+					return new WP_Error( 'cloud_wp_ai_connector_output_mime_type_invalid', __( 'WordPress AI text output must be plain text or JSON.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				}
+				if ( is_string( $mime ) ) {
+					$scene_request['output_mime_type'] = strtolower( trim( $mime ) );
+				}
+				if ( array_key_exists( 'output_schema', $scene_request ) ) {
+					$schema = $scene_request['output_schema'];
+					$encoded_schema = wp_json_encode( $schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+					if ( ! is_array( $schema ) || ! is_string( $encoded_schema ) || ! str_starts_with( $encoded_schema, '{' ) || 'text/plain' === ( $scene_request['output_mime_type'] ?? null ) ) {
+						return new WP_Error( 'cloud_wp_ai_connector_output_schema_invalid', __( 'WordPress AI output_schema must be a nonempty object for JSON output.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 					}
-					if ( is_string( $mime ) ) {
-						$scene_request['output_mime_type'] = strtolower( trim( $mime ) );
+					if ( strlen( $encoded_schema ) > 12000 ) {
+						return new WP_Error( 'cloud_wp_ai_connector_output_schema_too_large', __( 'WordPress AI output_schema exceeds the runtime projection limit.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
 					}
-					if ( array_key_exists( 'output_schema', $scene_request ) ) {
-						$schema = $scene_request['output_schema'];
-						$encoded_schema = wp_json_encode( $schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-						if ( ! is_array( $schema ) || ! is_string( $encoded_schema ) || ! str_starts_with( $encoded_schema, '{' ) || 'text/plain' === ( $scene_request['output_mime_type'] ?? null ) ) {
-							return new WP_Error( 'cloud_wp_ai_connector_output_schema_invalid', __( 'WordPress AI output_schema must be a nonempty object for JSON output.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-						}
-						if ( strlen( $encoded_schema ) > 12000 ) {
-							return new WP_Error( 'cloud_wp_ai_connector_output_schema_too_large', __( 'WordPress AI output_schema exceeds the runtime projection limit.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
-						}
-					}
-					if ( array_key_exists( 'max_tokens', $scene_request ) && ( ! is_int( $scene_request['max_tokens'] ) || $scene_request['max_tokens'] < 1 || $scene_request['max_tokens'] > 16384 ) ) {
-						return new WP_Error( 'cloud_wp_ai_connector_max_tokens_invalid', __( 'WordPress AI max_tokens is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-					}
-					if ( array_key_exists( 'temperature', $scene_request ) && ( ( ! is_int( $scene_request['temperature'] ) && ! is_float( $scene_request['temperature'] ) ) || ! is_finite( (float) $scene_request['temperature'] ) || $scene_request['temperature'] < 0 || $scene_request['temperature'] > 2 ) ) {
-						return new WP_Error( 'cloud_wp_ai_connector_temperature_invalid', __( 'WordPress AI temperature is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-					}
+				}
+				if ( array_key_exists( 'max_tokens', $scene_request ) && ( ! is_int( $scene_request['max_tokens'] ) || $scene_request['max_tokens'] < 1 || $scene_request['max_tokens'] > 16384 ) ) {
+					return new WP_Error( 'cloud_wp_ai_connector_max_tokens_invalid', __( 'WordPress AI max_tokens is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				}
+				if ( array_key_exists( 'temperature', $scene_request ) && ( ( ! is_int( $scene_request['temperature'] ) && ! is_float( $scene_request['temperature'] ) ) || ! is_finite( (float) $scene_request['temperature'] ) || $scene_request['temperature'] < 0 || $scene_request['temperature'] > 2 ) ) {
+					return new WP_Error( 'cloud_wp_ai_connector_temperature_invalid', __( 'WordPress AI temperature is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 				}
 			}
 
@@ -391,7 +355,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			}
 			$site_knowledge_reference = self::normalize_wordpress_ai_site_knowledge_reference(
 				$scene_request['site_knowledge_reference'] ?? null,
-				$task,
 				is_array( $task_contract ) ? $task_contract : array()
 			);
 			if ( is_wp_error( $site_knowledge_reference ) ) {
@@ -617,14 +580,13 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		}
 
 		/**
-		 * Normalizes the optional Site Knowledge reference for supported WordPress AI tasks.
+		 * Validates the factual reference for a grounded Ability.
 		 *
 		 * @param mixed  $reference Raw reference value.
-		 * @param string $task WordPress AI scene task.
 		 * @param array<string,mixed> $task_contract Optional registered Ability projection.
 		 * @return array<string,mixed>|null|WP_Error
 		 */
-		private static function normalize_wordpress_ai_site_knowledge_reference( $reference, string $task, array $task_contract = array() ) {
+		private static function normalize_wordpress_ai_site_knowledge_reference( $reference, array $task_contract ) {
 			$evidence_required = in_array( 'site_knowledge_evidence', $task_contract['context_requirements'] ?? array(), true );
 			if ( $evidence_required && ( ! is_array( $reference ) || true !== ( $reference['enabled'] ?? null ) ) ) {
 				return new WP_Error( 'cloud_wp_ai_connector_factual_evidence_required' );
@@ -657,23 +619,15 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					array( 'status' => 400 )
 				);
 			}
-			$task_modes = array(
-				'title_generation' => 'site_title_style',
-				'content_summary'  => 'site_summary_style',
-			);
-			$expected_mode = (string) ( $task_modes[ $task ] ?? '' );
-			if ( in_array( 'site_knowledge_evidence', $task_contract['context_requirements'] ?? array(), true ) ) {
-				$expected_mode = 'site_factual_evidence';
-			}
-			$mode = sanitize_key( (string) ( $reference['mode'] ?? ( '' !== $expected_mode ? $expected_mode : 'site_title_style' ) ) );
-			if ( $enabled && '' === $expected_mode ) {
+			$mode = (string) ( $reference['mode'] ?? '' );
+			if ( ! $evidence_required ) {
 				return new WP_Error(
 					'cloud_wp_ai_connector_site_knowledge_reference_task_not_allowed',
 					__( 'WordPress AI Site Knowledge reference is not supported for this task.', 'npcink-cloud-addon' ),
 					array( 'status' => 400 )
 				);
 			}
-			if ( ( '' !== $expected_mode && $mode !== $expected_mode ) || ( '' === $expected_mode && 'site_title_style' !== $mode ) ) {
+			if ( 'site_factual_evidence' !== $mode ) {
 				return new WP_Error(
 					'cloud_wp_ai_connector_site_knowledge_reference_mode_invalid',
 					__( 'WordPress AI Site Knowledge reference mode is not supported.', 'npcink-cloud-addon' ),

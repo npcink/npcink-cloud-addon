@@ -24,109 +24,17 @@ if ( ! class_exists( 'Npcink_Cloud_AI_Task_Contract' ) ) {
 		private const ALLOWED_FAMILIES = array( 'generation', 'classification', 'transformation', 'analysis' );
 		private const ALLOWED_CONTEXTS = array( 'current_content', 'site_style_profile', 'site_knowledge_evidence', 'taxonomy_candidates', 'none' );
 		private const ALLOWED_CONSTRAINTS = array( 'single_value', 'source_grounded', 'no_new_numbers', 'json_object', 'existing_terms_only' );
-
-		/**
-		 * Temporary compatibility projection for ai-wp-admin abilities that do not
-		 * yet publish npcink_ai_task_contract metadata themselves.
-		 *
-		 * @var array<string,array<string,mixed>>
-		 */
-		private const AI_PLUGIN_COMPATIBILITY = array(
-			'ai/block-container-label-generation' => array(
-				'task'                 => 'block_container_label_generation',
-				'task_family'          => 'generation',
+		// These host abilities still use dedicated Cloud contracts, not native text generation.
+		private const SPECIALTY_ABILITY_PROJECTIONS = array(
+			'ai/editorial-notes' => array(
+				'task' => 'editorial_notes', 'task_family' => 'analysis',
 				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'single_value', 'source_grounded' ),
-			),
-			'ai/revision-change-summary' => array(
-				'task'                 => 'revision_change_summary',
-				'task_family'          => 'analysis',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'json_object', 'source_grounded', 'no_new_numbers' ),
+				'constraints' => array( 'json_object', 'source_grounded' ),
 			),
 			'ai/alt-text-generation' => array(
-				'task'                 => 'alt_text_suggest',
-				'task_family'         => 'generation',
+				'task' => 'alt_text_suggest', 'task_family' => 'generation',
 				'context_requirements' => array(),
-				'constraints'          => array( 'single_value', 'source_grounded' ),
-			),
-			'ai/image-prompt-generation' => array(
-				'task'                 => 'image_prompt_generation',
-				'task_family'         => 'generation',
-				'context_requirements' => array( 'current_content', 'site_style_profile' ),
-				'constraints'          => array( 'single_value', 'source_grounded' ),
-			),
-			'ai/title-generation' => array(
-				'task'                 => 'title_generation',
-				'task_family'          => 'generation',
-				'context_requirements' => array( 'current_content', 'site_style_profile' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/excerpt-generation' => array(
-				'task'                 => 'excerpt_generation',
-				'task_family'          => 'generation',
-				'context_requirements' => array( 'current_content', 'site_style_profile' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/content-translation' => array(
-				'task'                 => 'content_translation',
-				'task_family'          => 'transformation',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'single_value', 'source_grounded' ),
-			),
-			'ai/slug-generation' => array(
-				'task'                 => 'slug_generation',
-				'task_family'          => 'generation',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'json_object', 'source_grounded' ),
-			),
-			'ai/meta-description' => array(
-				'task'                 => 'meta_description',
-				'task_family'          => 'generation',
-				'context_requirements' => array( 'current_content', 'site_style_profile' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/summarization' => array(
-				'task'                 => 'content_summary',
-				'task_family'          => 'analysis',
-				'context_requirements' => array( 'current_content', 'site_style_profile' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/content-classification' => array(
-				'task'                 => 'content_classification',
-				'task_family'          => 'classification',
-				'context_requirements' => array( 'current_content', 'taxonomy_candidates' ),
-				'constraints'          => array( 'source_grounded', 'json_object' ),
-			),
-			'ai/content-resizing' => array(
-				'task'                 => 'content_rewrite',
-				'task_family'          => 'transformation',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/editorial-updates' => array(
-				'task'                 => 'editorial_updates',
-				'task_family'          => 'transformation',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
-			),
-			'ai/editorial-notes' => array(
-				'task'                 => 'editorial_notes',
-				'task_family'          => 'analysis',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'json_object', 'source_grounded' ),
-			),
-			'ai/comment-analysis' => array(
-				'task'                 => 'comment_moderation',
-				'task_family'          => 'classification',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'source_grounded', 'json_object' ),
-			),
-			'ai/suggest-reply' => array(
-				'task'                 => 'comment_reply_suggest',
-				'task_family'          => 'generation',
-				'context_requirements' => array( 'current_content' ),
-				'constraints'          => array( 'single_value', 'source_grounded', 'no_new_numbers' ),
+				'constraints' => array( 'single_value', 'source_grounded' ),
 			),
 		);
 
@@ -134,7 +42,6 @@ if ( ! class_exists( 'Npcink_Cloud_AI_Task_Contract' ) ) {
 		 * Projects one registered Ability without executing or mutating it.
 		 *
 		 * Ability authors may publish `npcink_ai_task_contract` in Ability meta.
-		 * The compatibility table above is only a migration bridge for ai-wp-admin.
 		 *
 		 * @param string $ability_name Registered Ability name.
 		 * @return array<string,mixed>|WP_Error
@@ -151,7 +58,7 @@ if ( ! class_exists( 'Npcink_Cloud_AI_Task_Contract' ) ) {
 			}
 
 			$meta       = $ability->get_meta();
-			$projection = is_array( $meta['npcink_ai_task_contract'] ?? null ) ? $meta['npcink_ai_task_contract'] : ( self::AI_PLUGIN_COMPATIBILITY[ $ability_name ] ?? array() );
+			$projection = is_array( $meta['npcink_ai_task_contract'] ?? null ) ? $meta['npcink_ai_task_contract'] : ( self::SPECIALTY_ABILITY_PROJECTIONS[ $ability_name ] ?? array() );
 			/**
 			 * Filters the read-only runtime projection for a registered Ability.
 			 *

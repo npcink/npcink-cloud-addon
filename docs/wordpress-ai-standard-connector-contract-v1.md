@@ -58,9 +58,28 @@ The prior implementation is recoverable at Addon Git revision
 | Disposition | Old entry and implementation | Why and what replaces it |
 | --- | --- | --- |
 | Deleted from the native text model | Editor Ability → `Npcink_Cloud_WordPress_AI_Text_Model` → `npcink_cloud_addon_project_ai_task_contract()` → scene fields and the registered-task helper. This rebuilt excerpt/meta source from validated input or `get_post()` for older AI, added existing titles, rewrite actions, target language, taxonomy constraints and note instructions. | The host already owns the prompt and output configuration. Forward them once. Meta description remains paused; Editorial Notes retains its task, JSON format and pause guards. |
-| Deleted native style injection; shared service retained | Native title/summary attached `site_title_style` / `site_summary_style` hints when Site Knowledge delivery and generation-reference permissions allowed them. Cloud resolved and applied eligible references. | Standard text does not add a second prompt or look up context. `includes/bootstrap.php` still supports references for registered task callers; do not delete their consent or Cloud support. |
+| Deleted style injection and old caller compatibility | Native title/summary attached `site_title_style` / `site_summary_style` hints when Site Knowledge delivery and generation-reference permissions allowed them. Cloud resolved and applied eligible references. The Composer A/B evaluator temporarily varied that permission and compared output on published posts. | Standard text does not add a second prompt or look up style. Retired task IDs fail before HTTP even with a projection; no compatibility switch is needed in development. Public Site Knowledge sync and required factual evidence for explicitly registered callers remain distinct and supported. |
 | Deleted native per-feature output overrides | `valid_editor_output()` rejected generic, multiline or marked-up block labels, and checked revision summaries for typed `summary`/`changes`, leaving revision IDs to the host. | The native result parser owns interpretation and sanitization; Cloud still validates the supplied text/JSON contract. |
 | Replaced title-only receipt path; deleted the temporary switch | `execute_title_runtime()` keyed the ambiguous dispatch to draft and user; the isolated pilot introduced a separate flag in `wp-config.php`. | Shared text receipt recovery keeps the signed read-only lookup. No switch, second dispatch, result storage or schema migration. |
+
+The Addon’s last bundled migration table and the removed A/B evaluator can
+be recovered at `a34bae256b1f4987890051419496fd057d90bf5d`:
+`includes/class-cloud-ai-task-contract.php`,
+`includes/class-cloud-runtime-request-guards.php`, and
+`scripts/eval-wordpress-ai-generation-reference.php`. The old table is not
+needed by native text or by Toolbox Site Content Answer: the latter declares
+a registered task with `site_knowledge_evidence` in its own Ability metadata.
+Keep the explicit Editorial Notes and ALT projections; the retired ID list
+is only a rejection guard and must not redispatch. Site Knowledge sync and
+consent remain; only the obsolete native writing-style permission is removed.
+
+The live CLI smoke reads the host registry and response schema and records an
+observed Cloud `run_id`; it no longer infers a Cloud task from the Ability name.
+Its `wordpress_ai_host_ability_smoke.v1` receipt is separate from the historical
+Eval Lab scene report. Replay legacy reports offline only. For native image
+previews retain only format, dimensions, byte length and SHA-256; keep the
+[payload-free image receipt](history/wordpress-ai-image-generation-native-acceptance-2026-12-10.md)
+and use the persisted Cloud run ID for cross-system diagnosis.
 
 For local investigation, mount the old Addon revision in a disposable WordPress
 site with a matching Cloud build. Do not re-enable paused tasks or replay an

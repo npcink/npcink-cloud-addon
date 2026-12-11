@@ -2,6 +2,10 @@
 set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+if [[ -z "${WP_AI_ACCEPTANCE_INPUT:-}" || ! -f "$WP_AI_ACCEPTANCE_INPUT" ]]; then
+	echo "Set WP_AI_ACCEPTANCE_INPUT to an existing legacy scene acceptance report. Use acceptance:wp-ai-provider for current host Ability smoke." >&2
+	exit 1
+fi
 EVAL_LAB_PATH="${NPCINK_EVAL_LAB_PATH:-$(dirname "$ROOT")/npcink-eval-lab}"
 STAMP="${WP_AI_ACCEPTANCE_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
 REPORT="${WP_AI_ACCEPTANCE_REPORT:-$ROOT/wordpress-ai-provider/generated/acceptance-$STAMP.json}"
@@ -23,18 +27,7 @@ fi
 mkdir -p "$(dirname "$REPORT")" "$(dirname "$GATE_REPORT")" "$(dirname "$QUALITY_REPORT")"
 
 acceptance_status=0
-if [[ -n "${WP_AI_ACCEPTANCE_INPUT:-}" ]]; then
-	if [[ ! -f "$WP_AI_ACCEPTANCE_INPUT" ]]; then
-		echo "Acceptance input not found: $WP_AI_ACCEPTANCE_INPUT" >&2
-		exit 1
-	fi
-	cp "$WP_AI_ACCEPTANCE_INPUT" "$REPORT"
-else
-	set +e
-	composer run --no-interaction acceptance:wp-ai-provider >"$REPORT"
-	acceptance_status=$?
-	set -e
-fi
+cp "$WP_AI_ACCEPTANCE_INPUT" "$REPORT"
 
 gate_args=( "input=$REPORT" "matrix=$MATRIX" "output=$GATE_REPORT" )
 if [[ -n "${WP_AI_ACCEPTANCE_ABILITIES:-}" ]]; then

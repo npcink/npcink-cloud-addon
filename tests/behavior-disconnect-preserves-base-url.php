@@ -25,7 +25,6 @@ Npcink_Cloud_Addon_Settings::write_settings(
 		'last_verification_error' => '',
 		'monitoring_enabled' => false,
 		'site_knowledge_delivery_enabled' => false,
-		'site_knowledge_generation_reference_enabled' => false,
 		'wordpress_ai_connector_enabled' => true,
 	)
 );
@@ -100,7 +99,6 @@ Npcink_Cloud_Addon_Settings::write_settings(
 		'last_verification_error' => '',
 		'monitoring_enabled' => false,
 		'site_knowledge_delivery_enabled' => false,
-		'site_knowledge_generation_reference_enabled' => false,
 		'wordpress_ai_connector_enabled' => true,
 	)
 );

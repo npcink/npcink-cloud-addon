@@ -679,9 +679,9 @@ or authorization outages.
 
 When verified, the page opens `Overview` first. It shows plan/entitlement and
 only surfaces monitoring or Site Knowledge summaries when local action is
-needed. The default feature surface exposes one `Enable Site Knowledge` switch;
-that choice keeps public-content delivery and supported generation reference
-in sync. WordPress AI connector exposure remains connected-system state rather
+needed. The default feature surface exposes one `Enable Site Knowledge` switch
+for public-content delivery. Native AI text never uses site-style references.
+WordPress AI connector exposure remains connected-system state rather
 than a separate operator-facing permission. Metadata-only monitoring consent is
 independent, off by default, and folded under `Privacy settings`. The
 `Advanced and troubleshooting` entry is the Cloud Addon-side

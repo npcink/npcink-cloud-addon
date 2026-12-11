@@ -25,7 +25,7 @@
  * they are never represented as passing coverage.
  *
  * The script uses fixed inputs, never saves or publishes content, and emits a
- * machine-readable wordpress_ai_provider_acceptance.v1 report to stdout.
+ * machine-readable wordpress_ai_host_ability_smoke.v1 report to stdout.
  *
  * @package NpcinkCloudAddon
  */
@@ -35,8 +35,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 
-if ( ! function_exists( 'wp_get_ability' ) || ! class_exists( 'Npcink_Cloud_AI_Task_Contract' ) ) {
-	fwrite( STDERR, "The WordPress Abilities API and Npcink Cloud task contract are required.\n" );
+if ( ! function_exists( 'wp_get_ability' ) || ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
+	fwrite( STDERR, "The WordPress Abilities API and Npcink Cloud Addon are required.\n" );
 	exit( 1 );
 }
 
@@ -180,7 +180,7 @@ add_filter( 'pre_http_request', array( $budget, 'guard' ), PHP_INT_MAX, 3 );
 add_action( 'http_api_debug', array( $budget, 'observe' ), PHP_INT_MAX, 2 );
 
 $report = array(
-	'contract_version' => 'wordpress_ai_provider_acceptance.v1',
+	'contract_version' => 'wordpress_ai_host_ability_smoke.v1',
 	'evidence_state'   => 'local_executed',
 	'write_detected'   => null,
 	'write_evidence_state' => 'not_measured',
@@ -205,19 +205,7 @@ foreach ( $cases as $case_definition ) {
 	$ability = (string) ( $case_definition['ability'] ?? '' );
 	$input = is_array( $case_definition['input'] ?? null ) ? $case_definition['input'] : array();
 	$scenario_id = sanitize_key( (string) ( $case_definition['scenario_id'] ?? $ability ) );
-	$registered_ability = wp_get_ability( $ability );
-	$contract = 'ai/image-generation' === $ability
-		? array(
-			'contract_version'   => 'image_generation_request.v1',
-			'ability_id'         => $ability,
-			'contract_source'    => 'wordpress_ai_client_model',
-			'ability_name'       => $ability,
-			'task'               => 'image_generation',
-			'verification_state' => 'native_model_contract',
-			'input_schema'       => $registered_ability && method_exists( $registered_ability, 'get_input_schema' ) ? $registered_ability->get_input_schema() : array(),
-			'output_schema'      => $registered_ability && method_exists( $registered_ability, 'get_output_schema' ) ? $registered_ability->get_output_schema() : array(),
-		)
-		: Npcink_Cloud_AI_Task_Contract::project_registered_ability( $ability );
+	$registered = wp_get_ability( $ability );
 	$input_json = wp_json_encode( $input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 	$input_fields = array_keys( $input );
 	sort( $input_fields );
@@ -226,13 +214,10 @@ foreach ( $cases as $case_definition ) {
 		'ability'            => $ability,
 		'input_fingerprint'  => false === $input_json ? null : 'sha256:' . hash( 'sha256', $input_json ),
 		'input_fields'       => $input_fields,
-		'ability_registered' => (bool) $registered_ability,
-		'cloud_task'         => is_array( $contract ) ? (string) ( $contract['task'] ?? '' ) : null,
-		'contract_version'   => is_array( $contract ) ? (string) ( $contract['contract_version'] ?? '' ) : null,
-		'contract_source'    => is_array( $contract ) ? (string) ( $contract['contract_source'] ?? '' ) : null,
-		'contract_status'    => npcink_cloud_acceptance_contract_status( $contract ),
-		'verification_state' => is_array( $contract ) ? (string) ( $contract['verification_state'] ?? '' ) : null,
-		'schema_hash'        => is_array( $contract ) ? (string) ( $contract['schema_hash'] ?? '' ) : null,
+		'ability_registered' => (bool) $registered,
+		'contract_source'    => $registered ? 'wordpress_abilities_api' : null,
+		'contract_status'    => $registered ? 'host_registered' : 'unsupported',
+		'verification_state' => $registered ? 'host_registered' : 'unavailable',
 		'evidence_state'     => 'local_executed',
 		'http_status'        => null,
 		'output_shape_valid' => false,
@@ -249,8 +234,8 @@ foreach ( $cases as $case_definition ) {
 		'output'             => null,
 	);
 
-	if ( is_wp_error( $contract ) ) {
-		$case['failure_code'] = 'ability_contract_invalid';
+	if ( ! $registered ) {
+		$case['failure_code'] = 'ability_not_registered';
 		$report['cases'][]    = $case;
 		$budget->stop_reason = $budget->stop_reason ?: 'case_failed';
 		continue;
@@ -276,8 +261,7 @@ foreach ( $cases as $case_definition ) {
 	$response            = npcink_cloud_acceptance_request( $ability, $input );
 	$status              = (int) $response->get_status();
 	$data                = $response->get_data();
-	$registered = wp_get_ability( $ability );
-	$schema = $registered ? $registered->get_output_schema() : array();
+	$schema = $registered->get_output_schema();
 	$shape_valid = 200 === $status && npcink_cloud_acceptance_shape_valid( $schema, $data );
 	$has_result          = $shape_valid && npcink_cloud_acceptance_has_result( $ability, $data );
 	$case['http_status']  = $status;

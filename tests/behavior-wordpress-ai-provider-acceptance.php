@@ -69,8 +69,10 @@ maca_assert(
 	&& false !== strpos( $acceptance_smoke_source, 'quota_exhausted' )
 	&& false !== strpos( $acceptance_smoke_source, 'npcink_cloud_acceptance_quota_preflight' )
 	&& strpos( $acceptance_smoke_source, "add_filter( 'pre_http_request'" ) < strpos( $acceptance_smoke_source, "do_action( 'init' )" )
-	&& false !== strpos( $acceptance_smoke_source, 'wordpress_ai_client_model' )
-	&& false !== strpos( $acceptance_smoke_source, "'ai/image-generation' === \$ability" ),
+	&& false !== strpos( $acceptance_smoke_source, 'wordpress_ai_host_ability_smoke.v1' )
+	&& false !== strpos( $acceptance_smoke_source, 'host_registered' )
+	&& false === strpos( $acceptance_smoke_source, 'project_registered_ability' )
+	&& false !== strpos( $acceptance_smoke_source, 'npcink_cloud_acceptance_sanitize_output' ),
 	'Acceptance reports expose contract provenance and verification state for development diagnostics.'
 );
 maca_assert(
@@ -196,7 +198,6 @@ maca_assert(
 	&& null === $evidence_case['cloud_error_code'],
 	'Acceptance failure evidence uses null for absent optional fields.'
 );
-maca_assert( 'contract_drift' === npcink_cloud_acceptance_contract_status( new WP_Error( 'cloud_ai_task_schema_hash_mismatch', 'drift' ) ), 'Acceptance classifies schema drift separately from provider failures.' );
 
 $quota_exhausted = npcink_cloud_acceptance_quota_preflight_from_response(
 	array(
@@ -255,7 +256,9 @@ $quota_probe_source = <<<'PHP'
 require $argv[1] . '/tests/helpers.php';
 function get_user_by( $field, $value ) { return (object) array( 'ID' => 1 ); }
 function wp_set_current_user( $id ) {}
-function wp_get_ability( $ability ) { return new class { public function get_output_schema() { return array( 'type'=>'string' ); } }; }
+function wp_get_ability( $ability ) {
+    return 'ai/title-generation' === $ability ? null : new class { public function get_output_schema() { return array( 'type'=>'string' ); } };
+}
 class WP_REST_Request { public function __construct( ...$args ) {} public function set_header( ...$args ) {} public function set_body( ...$args ) {} }
 function rest_do_request( $request ) {
     if ( 'failure' !== ( $GLOBALS['argv'][2] ?? '' ) || ! empty( $GLOBALS['request_seen'] ) ) { fwrite( STDERR, 'unexpected Ability execution' ); exit(42); }
@@ -263,12 +266,6 @@ function rest_do_request( $request ) {
     return new class { public function get_status() { return 500; } public function get_data() { return array( 'code'=>'synthetic_failure' ); } };
 }
 class Npcink_Cloud_Addon_Settings { public static function get_effective_base_url() { return 'https://cloud.example'; } }
-class Npcink_Cloud_AI_Task_Contract {
-    public static function project_registered_ability( $ability ) {
-        if ( 'ai/title-generation' === $ability ) { return new WP_Error( 'contract_drift' ); }
-        return array( 'task' => 'text', 'contract_version' => 'v1', 'verification_state' => 'mapping_current' );
-    }
-}
 function npcink_cloud_addon_get_toolbox_runtime_entitlement( $trace_id ) {
     return array( 'data' => array( 'quota_summary' => array( 'ai_credit_usage_detail' => array(
         'summary' => array( 'used' => 301, 'limit' => 301, 'remaining' => 0, 'unit' => 'ai_credits' )
@@ -306,8 +303,8 @@ unlink( $quota_probe_file );
 $quota_probe_report = json_decode( implode( "\n", $quota_probe_lines ), true );
 $quota_probe_cases = $quota_probe_report['cases'] ?? array();
 $quota_blocked_cases = array_filter( $quota_probe_cases, static function ( $case ) { return 'quota_exhausted' === ( $case['failure_code'] ?? null ); } );
-$quota_contract_failures = array_filter( $quota_probe_cases, static function ( $case ) { return 'ability_contract_invalid' === ( $case['failure_code'] ?? null ); } );
-maca_assert( 2 === $quota_probe_status && count( $quota_probe_cases ) > 0 && 1 === count( $quota_contract_failures ) && count( $quota_probe_cases ) === count( $quota_blocked_cases ) + count( $quota_contract_failures ), 'An exhausted-quota batch skips every executable case but still detects each contract failure.' );
+$quota_missing_abilities = array_filter( $quota_probe_cases, static function ( $case ) { return 'ability_not_registered' === ( $case['failure_code'] ?? null ); } );
+maca_assert( 2 === $quota_probe_status && count( $quota_probe_cases ) > 0 && 1 === count( $quota_missing_abilities ) && count( $quota_probe_cases ) === count( $quota_blocked_cases ) + count( $quota_missing_abilities ), 'An exhausted-quota batch skips registered Abilities but still identifies missing host Abilities.' );
 maca_assert( 'not_executed' === $quota_probe_cases[0]['execution_state'] && 'not_evaluated' === $quota_probe_cases[0]['quality_status'] && null === $quota_probe_cases[0]['http_status'] && null === $quota_probe_cases[0]['cloud_error_code'] && null === $quota_probe_cases[0]['provider_run_id'], 'Preflight-blocked evidence never invents HTTP, Cloud execution, or quality results.' );
 
 maca_assert( 'task_not_completed' === npcink_cloud_acceptance_quality_failure( 'ai/editorial-updates', "Please provide the original paragraph you'd like revised." ), 'Acceptance rejects the observed request-for-source reply.' );

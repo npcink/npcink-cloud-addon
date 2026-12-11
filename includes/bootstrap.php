@@ -96,7 +96,6 @@ if ( ! function_exists( 'npcink_cloud_addon_get_connection_state' ) ) {
 			array(
 				'monitoring_enabled' => ! empty( $settings['monitoring_enabled'] ),
 				'site_knowledge_delivery_enabled' => ! empty( $settings['site_knowledge_delivery_enabled'] ),
-				'site_knowledge_generation_reference_enabled' => ! empty( $settings['site_knowledge_generation_reference_enabled'] ),
 				'wordpress_ai_connector_enabled' => ! empty( $settings['wordpress_ai_connector_enabled'] ),
 			)
 		);
@@ -287,17 +286,6 @@ if ( ! function_exists( 'npcink_cloud_addon_execute_registered_ai_task_runtime' 
 		if ( in_array( 'site_knowledge_evidence', $task_contract['context_requirements'] ?? array(), true ) && ! isset( $request['site_knowledge_reference'] ) ) {
 			$request['site_knowledge_reference'] = array( 'enabled' => true, 'mode' => 'site_factual_evidence' );
 		}
-		$supports_generation_reference = in_array(
-			(string) $task_contract['task'],
-			array( 'title_generation', 'content_summary' ),
-			true
-		);
-		if ( $supports_generation_reference && Npcink_Cloud_Addon_Settings::is_site_knowledge_generation_reference_enabled() ) {
-			if ( ! isset( $request['site_knowledge_reference'] ) ) {
-				$request['site_knowledge_reference'] = array( 'enabled' => true );
-			}
-		}
-
 		return npcink_cloud_addon_execute_wordpress_ai_connector_runtime(
 			array(
 				'contract_version'   => 'cloud_connector_runtime.v1',
