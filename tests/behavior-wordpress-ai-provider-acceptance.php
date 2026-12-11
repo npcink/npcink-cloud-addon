@@ -28,12 +28,13 @@ $budget = new Npcink_Cloud_Acceptance_Budget( '1', array( 'ai/excerpt-generation
 $mocked = array( 'response' => array( 'code' => 200 ) );
 maca_assert( $mocked === $budget->guard( $mocked, array( 'method' => 'POST' ), 'https://cloud.example/v1/runtime/execute' ) && 0 === $budget->dispatched, 'Prior replay responses consume zero runtime submissions.' );
 maca_assert( false === $budget->guard( false, array( 'method' => 'GET' ), 'https://cloud.example/v1/entitlements/current' ) && 0 === $budget->dispatched, 'Read-only quota checks do not consume the generation allowance.' );
+maca_assert( false === $budget->guard( false, array( 'method' => 'GET' ), 'https://cloud.example/v1/entitlements/current?detail=1' ) && 0 === $budget->dispatched, 'Signed quota reads with a query do not consume the generation allowance.' );
 maca_assert( false === $budget->guard( false, array( 'method' => 'POST' ), 'https://cloud.example/v1/runtime/execute' ) && 1 === $budget->dispatched, 'The guard reserves the first runtime submission before sending it.' );
 maca_assert( is_wp_error( $budget->guard( false, array( 'method' => 'POST' ), 'https://cloud.example/v1/runtime/execute' ) ) && 1 === $budget->dispatched, 'Nested Ability requests and retries cannot exceed the HTTP submission ceiling.' );
 $budget = new Npcink_Cloud_Acceptance_Budget( '2', array( 'ai/excerpt-generation' ), $budget_cases, 'https://cloud.example' );
 $budget->observe( new WP_Error( 'timeout' ), 'response' );
 maca_assert( is_wp_error( $budget->guard( false, array( 'method' => 'POST' ), 'https://cloud.example/v1/runtime/execute' ) ) && 0 === $budget->dispatched, 'An HTTP failure stops further calls even inside the same Ability.' );
-foreach ( array( 'https://other.example/v1/runtime/execute', 'https://cloud.example.evil/v1/runtime/execute', 'https://cloud.example/v1/runs/run_x/retry', 'https://cloud.example/v1/runtime/media/jobs' ) as $unexpected_url ) {
+foreach ( array( 'https://other.example/v1/runtime/execute', 'https://cloud.example.evil/v1/runtime/execute', 'https://cloud.example/v1/runs/run_x/retry', 'https://cloud.example/v1/runtime/media/jobs', 'https://cloud.example/v1/runtime/execute?unexpected=1' ) as $unexpected_url ) {
 	$budget = new Npcink_Cloud_Acceptance_Budget( '2', array( 'ai/excerpt-generation' ), $budget_cases, 'https://cloud.example' );
 	maca_assert( is_wp_error( $budget->guard( false, array( 'method' => 'POST' ), $unexpected_url ) ) && 0 === $budget->dispatched, 'Unexpected destinations, runtime retries and media jobs fail closed.' );
 }
@@ -66,7 +67,10 @@ maca_assert(
 	&& false !== strpos( $acceptance_smoke_source, 'WP_AI_ACCEPTANCE_ALLOW_COMMENT_METADATA_WRITE' )
 	&& false !== strpos( $acceptance_smoke_source, "'preflight'" )
 	&& false !== strpos( $acceptance_smoke_source, 'quota_exhausted' )
-	&& false !== strpos( $acceptance_smoke_source, 'npcink_cloud_acceptance_quota_preflight' ),
+	&& false !== strpos( $acceptance_smoke_source, 'npcink_cloud_acceptance_quota_preflight' )
+	&& strpos( $acceptance_smoke_source, "add_filter( 'pre_http_request'" ) < strpos( $acceptance_smoke_source, "do_action( 'init' )" )
+	&& false !== strpos( $acceptance_smoke_source, 'wordpress_ai_client_model' )
+	&& false !== strpos( $acceptance_smoke_source, "'ai/image-generation' === \$ability" ),
 	'Acceptance reports expose contract provenance and verification state for development diagnostics.'
 );
 maca_assert(
@@ -350,6 +354,25 @@ $image_artifact = array(
 maca_assert( null === npcink_cloud_acceptance_quality_failure( 'ai/image-generation', $image_artifact ), 'Acceptance allows bounded image-generation Artifact results.' );
 $image_artifact['artifacts'][0]['b64_json'] = 'inline-must-fail';
 maca_assert( 'image_generation_artifact_invalid' === npcink_cloud_acceptance_quality_failure( 'ai/image-generation', $image_artifact ), 'Acceptance rejects inline image-generation media.' );
+$native_image = array(
+	'image' => array(
+		'data'              => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+		'provider_metadata' => array( 'id' => 'npcink-cloud', 'name' => 'Npcink Cloud', 'type' => 'cloud' ),
+		'model_metadata'    => array( 'id' => 'npcink-cloud-scene-image', 'name' => 'Npcink Cloud Scene Image' ),
+	),
+);
+maca_assert( npcink_cloud_acceptance_has_result( 'ai/image-generation', $native_image ), 'Acceptance recognizes the official WordPress AI native image result.' );
+maca_assert( null === npcink_cloud_acceptance_quality_failure( 'ai/image-generation', $native_image ), 'Acceptance validates native WordPress AI image bytes after Cloud artifact delivery.' );
+$native_context = npcink_cloud_acceptance_quality_context( 'ai/image-generation', array( 'prompt' => 'preview' ), $native_image );
+maca_assert( 'wordpress_ai_native_image' === ( $native_context['output_kind'] ?? null ) && 68 === (int) ( $native_context['image_bytes'] ?? 0 ) && 1 === (int) ( $native_context['image_width'] ?? 0 ) && 1 === (int) ( $native_context['image_height'] ?? 0 ) && ! array_key_exists( 'output_characters', $native_context ), 'Acceptance records bounded native image evidence without counting base64 as text.' );
+$native_with_extra = $native_image + array( 'unexpected' => 'raw-media-must-not-leak' );
+$sanitized_native = npcink_cloud_acceptance_sanitize_output( 'ai/image-generation', $native_with_extra );
+maca_assert( array( 'image' ) === array_keys( $sanitized_native ) && array( 'data' ) === array_keys( $sanitized_native['image'] ) && 'base64' === $sanitized_native['image']['data']['encoding'] && 68 === $sanitized_native['image']['data']['byte_length'] && 'image/png' === $sanitized_native['image']['data']['mime_type'] && $native_context['image_sha256'] === $sanitized_native['image']['data']['sha256'], 'Acceptance reports only bounded native image evidence without copying media or proxy metadata.' );
+foreach ( array( array( 'image' => array( 'data' => 'not-base64' ) ), array( 'image' => array( 'data' => base64_encode( 'not an image' ) ) ), array( 'image' => 'unexpected opaque media' ) ) as $invalid_native ) {
+	maca_assert( 'image_generation_native_result_invalid' === npcink_cloud_acceptance_quality_failure( 'ai/image-generation', $invalid_native ), 'Acceptance rejects malformed or non-image native WordPress AI data.' );
+	maca_assert( null === npcink_cloud_acceptance_sanitize_output( 'ai/image-generation', $invalid_native ), 'Acceptance does not log raw malformed image results.' );
+}
+maca_assert( null === npcink_cloud_acceptance_sanitize_output( 'ai/image-generation', $image_artifact ), 'Acceptance does not serialize raw Cloud image envelopes in the WordPress report.' );
 $media_context = npcink_cloud_acceptance_quality_context( 'ai/alt-text-generation', array( 'attachment_id' => 123, 'context' => 'Describe the subject.' ), array( 'alt_text' => 'A subject.', 'is_decorative' => false ) );
 maca_assert( 'attachment' === ( $media_context['media_input_kind'] ?? null ) && true === ( $media_context['has_context'] ?? false ), 'Acceptance records media input posture without exposing the image or URL.' );
 $quality_context = npcink_cloud_acceptance_quality_context(

@@ -143,9 +143,6 @@ if ( $image_generation_enabled ) {
 		'ability'     => 'ai/image-generation',
 		'input'       => array(
 			'prompt'        => 'A simple editorial illustration of a WordPress article moving through a reliable AI provider pipeline.',
-			'n'             => 1,
-			'aspect_ratio' => '1:1',
-			'resolution'   => 'medium',
 		),
 	);
 }
@@ -198,11 +195,29 @@ if ( 'unavailable' === ( $report['preflight']['state'] ?? '' ) ) {
 	$budget->stop_reason = $budget->stop_reason ?: 'quota_preflight_unavailable';
 }
 
+// If this WP-CLI bootstrap has not fired init, let the AI plugin initialize
+// only after opt-in, quota preflight, and installation of the HTTP guards.
+if ( ! $skip_provider_calls && '' === $budget->stop_reason && function_exists( 'did_action' ) && ! did_action( 'init' ) ) {
+	do_action( 'init' );
+}
+
 foreach ( $cases as $case_definition ) {
 	$ability = (string) ( $case_definition['ability'] ?? '' );
 	$input = is_array( $case_definition['input'] ?? null ) ? $case_definition['input'] : array();
 	$scenario_id = sanitize_key( (string) ( $case_definition['scenario_id'] ?? $ability ) );
-	$contract = Npcink_Cloud_AI_Task_Contract::project_registered_ability( $ability );
+	$registered_ability = wp_get_ability( $ability );
+	$contract = 'ai/image-generation' === $ability
+		? array(
+			'contract_version'   => 'image_generation_request.v1',
+			'ability_id'         => $ability,
+			'contract_source'    => 'wordpress_ai_client_model',
+			'ability_name'       => $ability,
+			'task'               => 'image_generation',
+			'verification_state' => 'native_model_contract',
+			'input_schema'       => $registered_ability && method_exists( $registered_ability, 'get_input_schema' ) ? $registered_ability->get_input_schema() : array(),
+			'output_schema'      => $registered_ability && method_exists( $registered_ability, 'get_output_schema' ) ? $registered_ability->get_output_schema() : array(),
+		)
+		: Npcink_Cloud_AI_Task_Contract::project_registered_ability( $ability );
 	$input_json = wp_json_encode( $input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
 	$input_fields = array_keys( $input );
 	sort( $input_fields );
@@ -211,7 +226,7 @@ foreach ( $cases as $case_definition ) {
 		'ability'            => $ability,
 		'input_fingerprint'  => false === $input_json ? null : 'sha256:' . hash( 'sha256', $input_json ),
 		'input_fields'       => $input_fields,
-		'ability_registered' => (bool) wp_get_ability( $ability ),
+		'ability_registered' => (bool) $registered_ability,
 		'cloud_task'         => is_array( $contract ) ? (string) ( $contract['task'] ?? '' ) : null,
 		'contract_version'   => is_array( $contract ) ? (string) ( $contract['contract_version'] ?? '' ) : null,
 		'contract_source'    => is_array( $contract ) ? (string) ( $contract['contract_source'] ?? '' ) : null,
@@ -268,7 +283,7 @@ foreach ( $cases as $case_definition ) {
 	$case['http_status']  = $status;
 	$case['output_shape_valid'] = $shape_valid;
 	$case['non_empty_result'] = $has_result;
-	$case['output']       = $data;
+	$case['output']       = npcink_cloud_acceptance_sanitize_output( $ability, $data );
 	$case['quality_context'] = npcink_cloud_acceptance_quality_context( $ability, $input, $data );
 	$case['failure_code']  = $has_result ? null : ( $shape_valid ? 'empty_result' : npcink_cloud_acceptance_failure_code( $status, $data, $shape_valid ) );
 	if ( npcink_cloud_acceptance_is_empty_taxonomy_error( $ability, $data ) ) {

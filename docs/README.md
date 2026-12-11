@@ -74,6 +74,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 
 ## History (dated closeouts, retrospectives, handoffs)
 
+- [WordPress AI native image-generation acceptance](history/wordpress-ai-image-generation-native-acceptance-2026-12-10.md) — official browser preview, Cloud run and Provider receipts, DNS failure and bounded recovery.
 - [Overview recovery audit follow-up](admin-overview-recovery-followup-2026-12-03.md) —
   QA-01 through QA-06, local browser evidence, deferred items, and merge handoff.
 - [Admin visual audit follow-up](admin-visual-audit-followup-2026-11-27.md) —

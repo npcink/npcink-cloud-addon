@@ -30,6 +30,10 @@ final class Npcink_Cloud_Acceptance_Budget {
 		}
 		$path = str_starts_with( $url, $this->base_url . '/' ) ? substr( $url, strlen( $this->base_url ) ) : '';
 		$method = strtoupper( (string) ( $args['method'] ?? 'GET' ) );
+		// The signed entitlement query is read-only. Other paths remain exact.
+		if ( 'GET' === $method && preg_match( '~^/v1/entitlements/current\?[^#]*$~D', $path ) ) {
+			$path = '/v1/entitlements/current';
+		}
 		$generation = 'POST' === $method && '/v1/runtime/execute' === $path;
 		$read = 'GET' === $method && ( '/v1/entitlements/current' === $path || preg_match( '#^/v1/runs/[A-Za-z0-9_-]+(?:/result)?$#D', $path ) || preg_match( '#^/v1/runtime/media/artifacts/art_[a-f0-9]{32}/download$#D', $path ) );
 		$delivery = 'POST' === $method && ( '/v1/runtime/media/uploads' === $path || preg_match( '#^/v1/runtime/media/artifacts/art_[a-f0-9]{32}/delivery-ack$#D', $path ) );
@@ -186,6 +190,38 @@ function npcink_cloud_acceptance_string( $value ) {
 	return '';
 }
 
+/** Parse the native preview without exposing image bytes or provider URLs in evidence. */
+function npcink_cloud_acceptance_native_image_evidence( $data ) {
+	$image   = is_array( $data ) && is_array( $data['image'] ?? null ) ? $data['image'] : array();
+	$encoded = is_string( $image['data'] ?? null ) ? trim( $image['data'] ) : '';
+	$decoded = '' !== $encoded ? base64_decode( $encoded, true ) : false;
+	if ( ! is_string( $decoded ) || '' === $decoded ) {
+		return null;
+	}
+	$dimensions = @getimagesizefromstring( $decoded );
+	if ( ! is_array( $dimensions ) || $dimensions[0] < 1 || $dimensions[1] < 1
+		|| ! in_array( $dimensions['mime'] ?? '', array( 'image/png', 'image/jpeg', 'image/webp' ), true ) ) {
+		return null;
+	}
+	return array(
+		'encoding'    => 'base64',
+		'byte_length' => strlen( $decoded ),
+		'sha256'      => 'sha256:' . hash( 'sha256', $decoded ),
+		'width'       => $dimensions[0],
+		'height'      => $dimensions[1],
+		'mime_type'   => $dimensions['mime'],
+	);
+}
+
+/** Never serialize an arbitrary image response, including malformed previews and errors. */
+function npcink_cloud_acceptance_sanitize_output( $ability, $data ) {
+	if ( 'ai/image-generation' !== $ability ) {
+		return $data;
+	}
+	$evidence = npcink_cloud_acceptance_native_image_evidence( $data );
+	return null === $evidence ? null : array( 'image' => array( 'data' => $evidence ) );
+}
+
 /**
  * Projects payload-free runtime failure evidence into one acceptance case.
  *
@@ -250,6 +286,18 @@ function npcink_cloud_acceptance_quality_context( $ability, array $input, $data 
 	} elseif ( 'ai/content-translation' === $ability && isset( $input['content'] ) && is_string( $input['content'] ) ) {
 		$context['structure_kind'] = preg_match( '/<\/?[a-z][^>]*>/i', $input['content'] ) ? 'html' : 'plain_text';
 	}
+	if ( 'ai/image-generation' === $ability ) {
+		$evidence = npcink_cloud_acceptance_native_image_evidence( $data );
+		if ( null !== $evidence ) {
+			$context['output_kind']  = 'wordpress_ai_native_image';
+			$context['image_bytes']  = $evidence['byte_length'];
+			$context['image_sha256'] = $evidence['sha256'];
+			$context['image_width']  = $evidence['width'];
+			$context['image_height'] = $evidence['height'];
+			$context['mime_type']    = $evidence['mime_type'];
+		}
+		return $context;
+	}
 	$output_text = npcink_cloud_acceptance_string( $data );
 	if ( '' !== $output_text ) {
 		$context['output_characters'] = function_exists( 'mb_strlen' ) ? mb_strlen( $output_text ) : strlen( $output_text );
@@ -284,6 +332,13 @@ function npcink_cloud_acceptance_has_result( $ability, $data ) {
 		return '' !== npcink_cloud_acceptance_string( $data );
 	}
 	if ( 'ai/image-generation' === $ability ) {
+		// The official WordPress Ability returns its native image result shape
+		// after the provider model has verified and downloaded Cloud artifacts.
+		// Keep the Cloud artifact envelope accepted too for lower-level fixtures.
+		$native_image = is_array( $data ) && is_array( $data['image'] ?? null ) ? $data['image'] : array();
+		if ( is_string( $native_image['data'] ?? null ) && '' !== trim( $native_image['data'] ) ) {
+			return true;
+		}
 		return is_array( $data ) && ! empty( $data['artifacts'] ) && is_array( $data['artifacts'] );
 	}
 	if ( 'ai/content-classification' === $ability ) {
@@ -357,6 +412,11 @@ function npcink_cloud_acceptance_quality_failure( $ability, $data, array $input 
 	}
 
 	if ( 'ai/image-generation' === $ability ) {
+		if ( is_array( $data ) && array_key_exists( 'image', $data ) ) {
+			return null === npcink_cloud_acceptance_native_image_evidence( $data )
+				? 'image_generation_native_result_invalid'
+				: null;
+		}
 		if ( ! is_array( $data )
 			|| 'image_generation_result.v1' !== (string) ( $data['contract_version'] ?? '' )
 			|| 'image_generation_artifacts' !== (string) ( $data['artifact_type'] ?? '' )
