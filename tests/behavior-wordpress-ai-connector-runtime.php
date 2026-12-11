@@ -59,26 +59,23 @@ function maca_wordpress_operation_request( string $task, array $scene_request, a
 	);
 }
 
-foreach ( array( 'shorten', 'expand', 'rephrase' ) as $rewrite_action ) {
-	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
-		maca_wordpress_operation_request( 'content_rewrite', array( 'source_text' => '<content>保留链接和事实。</content>', 'rewrite_action' => $rewrite_action ) ),
-		'site_test', 'https://wordpress.example.test', '0.4.4'
-	);
-	maca_assert( ! is_wp_error( $normalized ) && $rewrite_action === $normalized['input']['operation_contract']['request']['rewrite_action'], 'Behavior: rewrite intent survives the signed transport projection: ' . $rewrite_action );
+$before_retired_calls = count( $GLOBALS['maca_http_requests'] );
+foreach ( array( 'title_generation', 'content_summary', 'content_rewrite', 'content_translation', 'image_prompt_generation', 'slug_generation', 'block_container_label_generation' ) as $task ) {
+	foreach ( array( false, true ) as $with_projection ) {
+		$request = array( 'source_text' => 'Legacy source' );
+		if ( $with_projection ) {
+			$request['task_contract'] = array( 'contract_version' => 'ai_task_contract.v1', 'task' => $task );
+		}
+		$result = $client->execute_wordpress_ai_connector_runtime( maca_wordpress_operation_request( $task, $request ) );
+		maca_assert( is_wp_error( $result ) && 'cloud_wp_ai_connector_task_not_allowed' === $result->get_error_code() && $before_retired_calls === count( $GLOBALS['maca_http_requests'] ), 'Retired text task cannot send HTTP or be reopened by a projection: ' . $task );
+	}
 }
-$before_invalid_action = count( $GLOBALS['maca_http_requests'] );
-foreach ( array( '', 'invent', null, array(), 1 ) as $invalid_action ) {
-	$rejected_action = $client->execute_wordpress_ai_connector_runtime( maca_wordpress_operation_request( 'content_rewrite', array( 'source_text' => 'source', 'rewrite_action' => $invalid_action ) ) );
-	maca_assert( is_wp_error( $rejected_action ) && 'cloud_wp_ai_connector_rewrite_action_invalid' === $rejected_action->get_error_code(), 'Behavior: invalid rewrite intent is rejected before HTTP.' );
-}
-$wrong_action_task = $client->execute_wordpress_ai_connector_runtime( maca_wordpress_operation_request( 'title_generation', array( 'source_text' => 'source', 'rewrite_action' => 'expand' ) ) );
-maca_assert( is_wp_error( $wrong_action_task ) && $before_invalid_action === count( $GLOBALS['maca_http_requests'] ), 'Behavior: rewrite actions cannot change another task or spend a provider request.' );
 
 // Over-limit source fails locally; the old 4,200-Chinese-character failure is covered below.
 require_once MACA_TEST_ROOT . '/includes/class-cloud-wordpress-ai-connector.php';
 $oversize_http_count = count( $GLOBALS['maca_http_requests'] );
 $oversize_result = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request( 'title_generation', array( 'source_text' => str_repeat( '文', 50001 ) ) )
+	maca_wordpress_operation_request( 'text_generation', array( 'source_text' => str_repeat( '文', 50001 ) ) )
 );
 $oversize_message = is_wp_error( $oversize_result ) ? Npcink_Cloud_WordPress_AI_Connector::user_facing_runtime_failure( $oversize_result->get_error_code(), '', $oversize_result->get_error_message() ) : '';
 maca_assert(
@@ -95,16 +92,16 @@ $formatted_source = '<!-- wp:paragraph --><p>' . str_repeat( '文😀', 24900 ) 
 $formatted_source .= str_repeat( '文', 50000 - preg_match_all( '/./us', $formatted_source ) );
 foreach ( array( str_repeat( '文', 4200 ), $formatted_source ) as $long_source ) {
     $normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
-        maca_wordpress_operation_request( 'title_generation', array( 'source_text' => $long_source, 'system_instruction' => str_repeat( '词', 12000 ) ) ), 'site_test', 'https://wordpress.example.test', '0.1.3-test'
+        maca_wordpress_operation_request( 'text_generation', array( 'source_text' => $long_source, 'system_instruction' => str_repeat( '词', 12000 ) ) ), 'site_test', 'https://wordpress.example.test', '0.1.3-test'
     );
     maca_assert( ! is_wp_error( $normalized ) && $long_source === $normalized['input']['operation_contract']['request']['source_text'], 'Behavior: Chinese text up to 50,000 code points including formatting is preserved with 12,000 instruction characters.' );
 }
 foreach ( array(
     array( array( 'source_text' => 'valid', 'system_instruction' => str_repeat( '词', 12001 ) ), 'cloud_wp_ai_connector_system_instruction_too_large' ),
-    array( array( 'source_text' => 'valid', 'extra_context' => str_repeat( 'x', 524288 ) ), 'cloud_wp_ai_connector_request_too_large' ),
+    array( array( 'source_text' => 'valid', 'extra_context' => 'legacy context' ), 'cloud_wp_ai_connector_text_fields_forbidden' ),
 ) as $boundary_case ) {
-    $rejected = $client->execute_wordpress_ai_connector_runtime( maca_wordpress_operation_request( 'title_generation', $boundary_case[0] ) );
-    maca_assert( is_wp_error( $rejected ) && $boundary_case[1] === $rejected->get_error_code() && $oversize_http_count === count( $GLOBALS['maca_http_requests'] ), 'Behavior: instructions and the 512 KiB envelope retain independent local bounds without HTTP.' );
+    $rejected = $client->execute_wordpress_ai_connector_runtime( maca_wordpress_operation_request( 'text_generation', $boundary_case[0] ) );
+    maca_assert( is_wp_error( $rejected ) && $boundary_case[1] === $rejected->get_error_code() && $oversize_http_count === count( $GLOBALS['maca_http_requests'] ), 'Behavior: standard text rejects oversized instructions and legacy fields without HTTP.' );
 }
 
 $GLOBALS['maca_http_response_queue'][] = array(
@@ -121,7 +118,7 @@ $GLOBALS['maca_http_response_queue'][] = array(
 					'connector_id'      => 'npcink-cloud-addon',
 					'operation_contract' => array(
 						'contract_version' => 'wordpress_operation.v1',
-						'task'             => 'title_generation',
+						'task'             => 'text_generation',
 					),
 					'output' => array( 'output_text' => 'Suggested title' ),
 				),
@@ -132,15 +129,10 @@ $GLOBALS['maca_http_response_queue'][] = array(
 
 $result = $client->execute_wordpress_ai_connector_runtime(
 	maca_wordpress_operation_request(
-		'title_generation',
+		'text_generation',
 		array(
 			'source_text'       => $formatted_source,
-			'existing_title'   => '当前文章标题',
 			'system_instruction' => 'Return one concise title.',
-			'site_knowledge_reference' => array(
-				'enabled' => true,
-				'mode'    => 'site_title_style',
-			),
 		),
 		array(
 			'timeout_seconds' => 120,
@@ -180,12 +172,9 @@ maca_assert(
 	&& '0.1.3-test' === (string) ( $request_body['input']['connector_version'] ?? '' )
 	&& true === (bool) ( $request_body['input']['suggestion_only'] ?? false )
 	&& 'wordpress_operation.v1' === (string) ( $request_body['input']['operation_contract']['contract_version'] ?? '' )
-	&& 'title_generation' === (string) ( $request_body['input']['operation_contract']['task'] ?? '' )
+	&& 'text_generation' === (string) ( $request_body['input']['operation_contract']['task'] ?? '' )
 	&& $formatted_source === (string) ( $request_body['input']['operation_contract']['request']['source_text'] ?? '' )
-	&& '当前文章标题' === (string) ( $request_body['input']['operation_contract']['request']['existing_title'] ?? '' )
 	&& 'Return one concise title.' === (string) ( $request_body['input']['operation_contract']['request']['system_instruction'] ?? '' )
-	&& true === (bool) ( $request_body['input']['operation_contract']['request']['site_knowledge_reference']['enabled'] ?? false )
-	&& 'site_title_style' === (string) ( $request_body['input']['operation_contract']['request']['site_knowledge_reference']['mode'] ?? '' )
 	&& ! isset( $request_body['input']['operation_contract']['request']['prompt'] )
 	&& ! isset( $request_body['input']['operation_contract']['request']['post_title'] )
 	&& ! isset( $request_body['input']['operation_contract']['request']['post_excerpt'] ),
@@ -212,7 +201,7 @@ $GLOBALS['maca_http_response_queue'][] = array(
 	),
 );
 $projected_failure = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request( 'content_translation', array( 'source_text' => '<content>固定内容</content>' ) ),
+	maca_wordpress_operation_request( 'text_generation', array( 'source_text' => '<content>固定内容</content>' ) ),
 	'trace-wp-ai-failure',
 	'wp-ai-failure-idempotency'
 );
@@ -245,8 +234,8 @@ foreach ( $personal_data_examples as $index => $personal_data_example ) {
 	);
 	$personal_data_result = $client->execute_wordpress_ai_connector_runtime(
 		maca_wordpress_operation_request(
-			'content_classification',
-			array( 'prompt' => $personal_data_example )
+			'text_generation',
+			array( 'source_text' => $personal_data_example )
 		),
 		'trace-wp-ai-pii-' . $index,
 		'wp-ai-pii-' . $index
@@ -266,7 +255,7 @@ foreach ( $personal_data_examples as $index => $personal_data_example ) {
 $legacy_contract = $client->execute_wordpress_ai_connector_runtime(
 	array(
 		'contract_version' => 'wp_ai_connector_' . 'runtime.v1',
-		'task'             => 'title_generation',
+		'task'             => 'text_generation',
 		'prompt'           => 'Legacy connector requests are not accepted.',
 	)
 );
@@ -275,111 +264,14 @@ maca_assert(
 	'Behavior: WordPress AI connector runtime rejects the removed legacy transport contract.'
 );
 
-$injected_reference = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request(
-		'title_generation',
-		array(
-			'source_text' => '<content>Suggest a title for this article.</content>',
-			'site_knowledge_reference' => array(
-				'enabled' => true,
-				'mode'    => 'site_title_style',
-				'titles'  => array( 'Injected title' ),
-			),
-		)
-	)
+$reference = $client->execute_wordpress_ai_connector_runtime(
+	maca_wordpress_operation_request( 'text_generation', array( 'source_text' => 'Source', 'site_knowledge_reference' => array( 'enabled' => true, 'mode' => 'site_title_style' ) ) )
 );
-maca_assert(
-	is_wp_error( $injected_reference )
-	&& 'cloud_wp_ai_connector_site_knowledge_reference_fields_not_allowed' === $injected_reference->get_error_code(),
-	'Behavior: WordPress AI connector runtime rejects caller-supplied Site Knowledge titles.'
-);
-
-$reference_modes = array(
-	'content_summary' => 'site_summary_style',
-);
-foreach ( $reference_modes as $reference_task => $reference_mode ) {
-	$GLOBALS['maca_http_response_queue'][] = array(
-		'response' => array( 'code' => 200 ),
-		'body'     => wp_json_encode( array( 'status' => 'ok', 'run_id' => 'run_' . $reference_task ) ),
-	);
-	$reference_result = $client->execute_wordpress_ai_connector_runtime(
-		maca_wordpress_operation_request(
-			$reference_task,
-			array(
-				'source_text' => '<content>Run the bounded editor task.</content>',
-				'site_knowledge_reference' => array(
-					'enabled' => true,
-					'mode'    => $reference_mode,
-				),
-			),
-		)
-	);
-	$reference_request = end( $GLOBALS['maca_http_requests'] );
-	$reference_body = json_decode( (string) ( $reference_request['args']['body'] ?? '' ), true );
-	maca_assert(
-		is_array( $reference_result )
-		&& $reference_task === (string) ( $reference_body['input']['operation_contract']['task'] ?? '' )
-		&& $reference_mode === (string) ( $reference_body['input']['operation_contract']['request']['site_knowledge_reference']['mode'] ?? '' ),
-		'Behavior: WordPress AI connector runtime accepts the task-bound Site Knowledge reference mode for ' . $reference_task . '.'
-	);
-}
-
-foreach ( array( 'excerpt_generation', 'meta_description', 'content_classification' ) as $unsupported_reference_task ) {
-	$unsupported_task_reference = $client->execute_wordpress_ai_connector_runtime(
-		maca_wordpress_operation_request(
-			$unsupported_reference_task,
-			array(
-				'prompt' => 'Run the bounded editor task.',
-				'site_knowledge_reference' => array( 'enabled' => true ),
-			),
-		)
-	);
-	maca_assert(
-		is_wp_error( $unsupported_task_reference )
-		&& ( 'meta_description' === $unsupported_reference_task ? 'cloud_feature_paused' : 'cloud_wp_ai_connector_site_knowledge_reference_task_not_allowed' ) === $unsupported_task_reference->get_error_code(),
-		'Behavior: WordPress AI generation reference stays disabled for ' . $unsupported_reference_task . ' until quality evidence exists.'
-	);
-}
-
-$mismatched_reference = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request(
-		'content_summary',
-		array(
-			'source_text' => '<content>Summarize this article.</content>',
-			'site_knowledge_reference' => array(
-				'enabled' => true,
-				'mode'    => 'site_title_style',
-			),
-		),
-	)
-);
-maca_assert(
-	is_wp_error( $mismatched_reference )
-	&& 'cloud_wp_ai_connector_site_knowledge_reference_mode_invalid' === $mismatched_reference->get_error_code(),
-	'Behavior: WordPress AI connector runtime rejects a Site Knowledge reference mode that does not match the editor task.'
-);
-
-$unsupported_reference = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request(
-		'content_rewrite',
-		array(
-			'source_text' => '<block-content>Rewrite this paragraph.</block-content>',
-			'site_knowledge_reference' => array(
-				'enabled' => true,
-				'mode'    => 'site_title_style',
-			),
-		),
-	)
-);
-maca_assert(
-	is_wp_error( $unsupported_reference )
-	&& 'cloud_wp_ai_connector_site_knowledge_reference_task_not_allowed' === $unsupported_reference->get_error_code(),
-	'Behavior: WordPress AI connector runtime preserves the task-not-allowed error for unsupported reference tasks.'
-);
+maca_assert( is_wp_error( $reference ) && 'cloud_wp_ai_connector_text_fields_forbidden' === $reference->get_error_code(), 'Native text rejects old style references.' );
 
 $chat_shape = $client->execute_wordpress_ai_connector_runtime(
 	maca_wordpress_operation_request(
-		'content_summary',
+		'text_generation',
 		array(
 			'source_text' => '<content>Summarize this article.</content>',
 			'messages'    => array(
@@ -392,7 +284,7 @@ $chat_shape = $client->execute_wordpress_ai_connector_runtime(
 	)
 );
 maca_assert(
-	is_wp_error( $chat_shape ) && 'cloud_wp_ai_connector_chat_shape_not_allowed' === $chat_shape->get_error_code(),
+	is_wp_error( $chat_shape ) && 'cloud_wp_ai_connector_text_fields_forbidden' === $chat_shape->get_error_code(),
 	'Behavior: WordPress AI connector runtime rejects generic chat message shapes.'
 );
 
@@ -405,7 +297,7 @@ maca_assert(
 );
 
 $large_source_text = $client->execute_wordpress_ai_connector_runtime(
-	maca_wordpress_operation_request( 'content_rewrite', array( 'source_text' => str_repeat( 'x', 50001 ) ) )
+	maca_wordpress_operation_request( 'text_generation', array( 'source_text' => str_repeat( 'x', 50001 ) ) )
 );
 maca_assert(
 	is_wp_error( $large_source_text ) && 'cloud_wp_ai_connector_source_text_too_large' === $large_source_text->get_error_code(),
@@ -414,7 +306,7 @@ maca_assert(
 
 $legacy_text_shape = $client->execute_wordpress_ai_connector_runtime(
 	maca_wordpress_operation_request(
-		'title_generation',
+		'text_generation',
 		array(
 			'source_text' => '<content>Current article content.</content>',
 			'prompt'      => 'Legacy prompt must not survive the reset.',
@@ -422,7 +314,7 @@ $legacy_text_shape = $client->execute_wordpress_ai_connector_runtime(
 	)
 );
 maca_assert(
-	is_wp_error( $legacy_text_shape ) && 'cloud_wp_ai_connector_source_text_shape_invalid' === $legacy_text_shape->get_error_code(),
+	is_wp_error( $legacy_text_shape ) && 'cloud_wp_ai_connector_text_fields_forbidden' === $legacy_text_shape->get_error_code(),
 	'Behavior: WordPress AI text tasks reject legacy prompt and post-field compatibility shapes.'
 );
 
@@ -1406,7 +1298,7 @@ foreach ( array( '文', '😀' ) as $character ) {
 }
 
 foreach ( array( '文', '😀' ) as $character ) {
-    $request = maca_wordpress_operation_request( 'comment_reply_suggest', array( 'prompt' => str_repeat( $character, 12000 ) ) );
+    $request = maca_wordpress_operation_request( 'editorial_notes', array( 'prompt' => str_repeat( $character, 12000 ) ) );
     $accepted = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( $request, 'site_test', 'https://wordpress.example.test', '0.1.3-test' );
     maca_assert( ! is_wp_error( $accepted ) && $request['operation_contract']['request']['prompt'] === $accepted['input']['operation_contract']['request']['prompt'], 'Other text tasks can reach their 12,000-character prompt cap with Chinese or emoji.' );
     $request['operation_contract']['request']['prompt'] .= $character;

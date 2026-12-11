@@ -53,7 +53,6 @@ $credential_settings = array(
 	'last_verification_error' => '',
 	'monitoring_enabled' => false,
 	'site_knowledge_delivery_enabled' => true,
-	'site_knowledge_generation_reference_enabled' => false,
 	'wordpress_ai_connector_enabled' => true,
 );
 

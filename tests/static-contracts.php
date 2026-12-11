@@ -287,7 +287,6 @@ $wp_ai_text_browser_smoke = maca_read( $root . '/scripts/smoke-wordpress-ai-text
 $wp_ai_compatibility_smoke = maca_read( $root . '/scripts/smoke-wordpress-ai-compatibility.sh' );
 $wp_ai_compatibility_matrix = maca_read( $root . '/tests/fixtures/wp-ai-compatibility-matrix.json' );
 $playground_smoke_mu_plugin = maca_read( $root . '/tests/playground/mu-plugins/npcink-cloud-addon-playground-smoke.php' );
-$wp_ai_generation_eval = maca_read( $root . '/scripts/eval-wordpress-ai-generation-reference.php' );
 $zh_cn_po = maca_read( $root . '/languages/npcink-cloud-addon-zh_CN.po' );
 $uninstall = maca_read( $root . '/uninstall.php' );
 
@@ -529,24 +528,6 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $composer, '"eval:wp-ai-generation-reference": [' )
-	&& false !== strpos( $composer, 'Composer\\\\Config::disableProcessTimeout' )
-	&& false !== strpos( $wp_ai_generation_eval, "'posts_per_page' => 100" )
-	&& false !== strpos( $wp_ai_generation_eval, "getenv( 'WP_AI_EVAL_POST_LIMIT' )" )
-	&& false !== strpos( $wp_ai_generation_eval, "getenv( 'WP_AI_EVAL_OUTPUT_JSON' )" )
-	&& false !== strpos( $wp_ai_generation_eval, "'ready_for_blind_judging'" )
-	&& false !== strpos( $wp_ai_generation_eval, "'usable_pairs_gate_passed'" )
-	&& false !== strpos( $wp_ai_generation_eval, "'strategy']       = 'existing_only'" )
-	&& false !== strpos( $wp_ai_generation_eval, "'pre_option_' . Npcink_Cloud_Addon_Settings::option_name()" )
-	&& false !== strpos( $wp_ai_generation_eval, 'finally' )
-	&& false === strpos( $wp_ai_generation_eval, 'update_' . 'option' )
-	&& false === strpos( $wp_ai_generation_eval, 'wp_insert_' . 'post' )
-	&& false === strpos( $wp_ai_generation_eval, 'wp_update_' . 'post' )
-	&& false === strpos( $wp_ai_generation_eval, 'wp_set_' . 'post_terms' ),
-	'WordPress AI generation-reference collector auto-selects bounded public posts, writes an optional Eval Lab artifact, and remains suggestion-only.'
-);
-
-maca_assert(
 	false !== strpos( $composer, '"ai:i18n:audit": "@php scripts/audit-ai-plugin-localization.php"' )
 	&& false !== strpos( $composer, '"@ai:i18n:check"' )
 	&& false !== strpos( $composer, '"ai:i18n:check": "@php scripts/audit-ai-plugin-localization.php --strict-ui"' )
@@ -763,7 +744,7 @@ maca_assert(
 	&& false !== strpos( $runtime_guards, "'connector_id'       => 'npcink-cloud-addon'" )
 	&& false !== strpos( $runtime_guards, "'connector_version'  => \$connector_version" )
 	&& false !== strpos( $runtime_guards, "'suggestion_only'    => true" )
-	&& false !== strpos( $runtime_guards, "array( 'prompt', 'post_title', 'post_excerpt' )" )
+	&& false !== strpos( $runtime_guards, "RETIRED_NATIVE_TEXT_TASKS" )
 	&& false !== strpos( $runtime_guards, "\$scene_request['source_text']" )
 	&& false !== strpos( $runtime_guards, 'WP_AI_CONNECTOR_FORBIDDEN_KEYS' )
 	&& false !== strpos( $runtime_guards, "'credentials'" )
@@ -805,14 +786,15 @@ maca_assert(
 maca_assert(
 	false !== strpos( $bootstrap, 'npcink_cloud_addon_project_ai_task_contract' )
 	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_registered_ai_task_runtime' )
-	&& false !== strpos( $bootstrap, 'is_site_knowledge_generation_reference_enabled' )
+	&& false === strpos( $bootstrap, 'is_site_knowledge_generation_reference_enabled' )
+	&& false === strpos( $ai_task_contract, 'AI_PLUGIN_COMPATIBILITY' )
 	&& false !== strpos( $ai_task_contract, "VERSION = 'ai_task_contract.v1'" )
 	&& false !== strpos( $ai_task_contract, 'project_registered_ability' )
 	&& false !== strpos( $ai_task_contract, "'write_posture'        => 'suggestion_only'" )
 	&& false === strpos( $ai_task_contract, 'array_is_list' )
 	&& false === strpos( $ai_task_contract, 'register_rest_route' )
 	&& false === strpos( $ai_task_contract, 'update_option' ),
-	'Registered AI task projection reuses Ability truth and the generation-reference opt-in without adding a registry, REST route, or local persistence.'
+	'Registered AI task projection reuses Ability-owned metadata and does not project native editor buttons without adding a registry, REST route, or local persistence.'
 );
 
 maca_assert(
@@ -1837,8 +1819,6 @@ maca_assert(
 	&& false === strpos( $settings_page, 'Only local connector summaries are shown here.' )
 	&& false !== strpos( $settings, 'is_wordpress_ai_connector_enabled' )
 	&& false !== strpos( $settings, "'wordpress_ai_connector_enabled'" )
-	&& false !== strpos( $settings, 'is_site_knowledge_generation_reference_enabled' )
-	&& false !== strpos( $settings, "'site_knowledge_generation_reference_enabled'" )
 	&& false === strpos( $wpai_text_model, "'site_knowledge_reference'" )
 	&& false === strpos( $wpai_bundle_scope, "'site_excerpt_style'" )
 	&& false === strpos( $wpai_bundle_scope, "'site_meta_style'" )

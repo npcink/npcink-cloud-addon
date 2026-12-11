@@ -197,42 +197,35 @@ never imports media, updates attachment metadata, or inserts an image.
 
 Image-generation coverage is opt-in through
 `WP_AI_ACCEPTANCE_IMAGE_GENERATION=1` because the official host feature may be
-disabled and image generation can consume paid Provider budget. When enabled,
-the runner accepts only the bounded `image_generation_result.v1` Artifact
-envelope: candidate references must be available images with positive
-dimensions and size, a SHA-256 checksum, and no inline or storage URL fields;
-the result must declare `suggestion_only=true` and
-`requires_local_review=true`. The runner records the Artifact metadata for
-quality checks but does not download, import, or write it to WordPress.
+disabled and image generation can consume paid Provider budget. When enabled, the
+host Ability returns native `image.data`; the smoke checks valid encoded
+image data and records only format, dimensions, byte length and SHA-256.
+It never serializes the image bytes, raw Cloud Artifact envelope or download
+URL, and never imports the image into WordPress. Provider dispatch and
+Artifact delivery are verified separately using the Cloud run ID. The older
+Artifact envelope checks remain useful for lower-level fixtures and legacy
+reports, not as the expected official Ability response.
 
-Use the combined local command when the candidate Addon is mounted in the
-target WordPress site:
+For current source, use the host Ability smoke with the candidate Addon mounted
+in an isolated site and a pre-verified, approved model route:
 
 ```bash
 WP_AI_ACCEPTANCE_MAX_CALLS=1 \
 WP_AI_ACCEPTANCE_ABILITIES=ai/excerpt-generation \
-composer run acceptance:wp-ai-provider:quality
+composer run acceptance:wp-ai-provider
 ```
 
-It writes the read-only Addon report and the Eval Lab quality report under
-`wordpress-ai-provider/generated/`. The command returns `0` only when the
-acceptance report, Eval Lab capability matrix, and deterministic quality report
-all pass; `2` means the report requires review or the Addon could not close its
-evidence state; `1` means a deterministic, capability-contract, or command
-failure. The generated directory also contains the matrix gate report and its
-stdout receipt. It never saves, publishes, or applies a WordPress result.
+The `wordpress_ai_host_ability_smoke.v1` report uses the registered host Ability
+and its output schema, with no native scene-to-Cloud task projection. Inspect
+the run ID and use Cloud evidence to establish actual model dispatch. Editorial
+quality and adoption are not gates for the standard connector.
 
-The matrix gate report is diagnostic evidence for development and does not
-change the official WordPress AI response format or write posture.
+### Historical scene reports
 
-The matrix gate runs before semantic quality evaluation. A full acceptance run
-requires every required scenario from the versioned Eval Lab matrix. When the
-runner is intentionally filtered with `WP_AI_ACCEPTANCE_ABILITIES`, the bridge
-passes `allow_partial=1`; the gate then records `coverage_status=partial` and
-lists the missing scenarios instead of treating a diagnostic subset as a full
-acceptance.
-
-For offline CI and regression tests, provide an existing acceptance report:
+The legacy Eval Lab matrix describes the retired per-feature projection and
+does not consume current host smoke reports. To reproduce the historical
+analysis offline, provide an existing `wordpress_ai_provider_acceptance.v1`
+report. The matrix gate still runs before the quality evaluator:
 
 ```bash
 WP_AI_ACCEPTANCE_INPUT=/path/to/acceptance.json \

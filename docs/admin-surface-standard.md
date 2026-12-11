@@ -56,8 +56,8 @@ When verified, the default page should prioritize:
 - `Overview` as the first working tab, showing plan/entitlement plus
   attention-only monitoring rows, embedded Site Knowledge status (sync /
   recovery actions), and the single immediate-save `Enable Site Knowledge`
-  feature choice. Public-content delivery and supported generation reference
-  move together; connector state is not presented as another permission.
+  feature choice for public-content delivery. Connector state is not presented
+  as another permission, and native AI text does not look up site style.
   Metadata-only monitoring consent stays folded under `Privacy settings`;
 - top-level `Checks` and `Connection` entries for connection checks and
   connection management; compact entitlement / monitoring detail stays on

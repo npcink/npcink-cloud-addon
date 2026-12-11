@@ -31,10 +31,6 @@
     "smoke:wp-ai-compatibility": "bash scripts/smoke-wordpress-ai-compatibility.sh",
     "smoke:playground": "bash scripts/smoke-playground.sh",
     "smoke:site-knowledge-mysql": "bash scripts/smoke-site-knowledge-mysql.sh",
-    "eval:wp-ai-generation-reference": [
-      "Composer\\Config::disableProcessTimeout",
-      "sh scripts/wp-cli-local.sh scripts/eval-wordpress-ai-generation-reference.php"
-    ],
     "i18n:pot": "@php scripts/run-wp-cli.php i18n make-pot . languages/npcink-cloud-addon.pot --slug=npcink-cloud-addon --domain=npcink-cloud-addon --exclude=build,dist,sj,tests,scripts --skip-js",
     "i18n:update-po": "@php scripts/run-wp-cli.php i18n update-po languages/npcink-cloud-addon.pot languages",
     "i18n:make-mo": "@php scripts/run-wp-cli.php i18n make-mo languages languages",

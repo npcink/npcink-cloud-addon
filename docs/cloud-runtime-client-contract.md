@@ -618,35 +618,11 @@ Cloud runtime guard, not a general DLP classifier or a new local content policy
 surface.
 
 The nested operation contract has exactly `contract_version`, `task`, and
-`request`. Platform identity stays in the connector envelope; WordPress task
-semantics stay in `wordpress_operation.v1`. For `title_generation`,
-`content_summary`, and `content_rewrite`, `request.source_text` is the actual
-single AI Client user message. `request.system_instruction` is optional. Title
-generation may also carry a bounded `request.existing_title` read-only context
-from the current WordPress post; Cloud uses it to reject an unchanged title.
-Those three tasks reject legacy `prompt`, `post_title`, and `post_excerpt`
-fields; embedded content tags are transported as opaque text. Other bounded
-tasks such as alt text may keep their task-specific prompt field.
-
-With WordPress AI 1.5+, excerpt generation preserves the complete opaque AI
-Client user message as `source_text`, including upstream additional context.
-Only the actual AI Client system instruction enters `system_instruction`;
-article text must not be duplicated there. Legacy excerpt and meta-description
-source projection reuses the active WordPress AI `normalize_content()` helper
-when available, including content resolved through a post context. This matches
-the Ability's cleanup and preserves the full normalized text and instruction.
-Raw Gutenberg markup must not inflate an otherwise bounded short-text request.
-Existing byte/character limits and prompt ownership are unchanged. Without the
-upstream helper, existing source projection remains in effect.
-
-Content resizing projects the validated local action as optional
-`request.rewrite_action` (`shorten`, `expand`, or `rephrase`), only for
-`content_rewrite`. Omitted upstream action uses the Ability's default `rephrase`.
-Invalid values/tasks fail before HTTP. Cloud respects the requested length
-change and gives expansion a larger computed default output budget, capped by
-the existing output/token/model limits. Positive explicit caller budgets remain
-authoritative. Deploy the matching Cloud first; an old Cloud may accept the
-additive field while still using the old conflicting length instruction.
+`request`. Platform identity stays in the connector envelope; native text uses `task=text_generation` with one `source_text`, optional
+`system_instruction`, and bounded output schema, MIME, token and temperature
+settings. WordPress owns normalization and scene instructions. Retired
+per-feature tasks and context fields are rejected; there is no fallback to an
+old contract. Other capabilities keep their own request shapes.
 
 The method rejects generic chat or provider-control fields such as `messages`,
 `conversation_id`, `session_id`, `thread_id`, `tools`, `tool_calls`,
@@ -678,40 +654,10 @@ run; cost is omitted). The WordPress AI request-log bridge maps `tokens_in` →
 `tokens_input` and `tokens_out` → `tokens_output` when that object is present,
 and leaves TOKEN empty when Cloud omits `usage`.
 
-For quality-accepted editor tasks, the scene request may carry the optional
-bounded shape `site_knowledge_reference={enabled:boolean,mode:string}`. The
-task-bound modes are currently `site_title_style` and `site_summary_style` for
-title and summary respectively. Excerpt, meta description, classification, and
-custom registered tasks continue through the ordinary Cloud runtime without
-Site Knowledge generation reference. The
-local `site_knowledge_generation_reference_enabled` permission is the only
-preference truth and defaults to off. When enabled, the registered Ability
-helper can add the hint for older title/summary tasks. The native standard text
-model no longer adds it; see the [retirement record](wordpress-ai-standard-connector-contract-v1.md#retirement-record).
-Callers cannot provide source
-texts, taxonomy terms, chunks, scores, URLs, or other reference payloads. Cloud
-may use hidden Site Knowledge style or existing taxonomy history, while the
-addon and WordPress AI plugin continue to receive only the ordinary task result.
-Cloud may translate this hint into its internal `generation_context.v1` runtime
-pack with task-specific relevance, dedupe, self-match exclusion,
-reference-count, and character-budget policies. That internal pack is not a
-caller field or an Addon-owned contract. The Addon must continue rejecting
-caller-supplied source texts, chunks, scores, URLs, taxonomy terms, retrieval
-limits, and context budgets, and must not expose relevance or reference detail
-in the WordPress AI user interface.
-
-Runtime support is quality-gated per task rather than implied by transport
-acceptance. Current local evidence keeps generation reference limited to title
-and summary. Other task families remain available without reference and may be
-reconsidered only after task-specific quality evidence exists.
-
-The explicit local A/B evaluator emits
-`wp_ai_generation_reference_eval.v2`. Its default gate still requires at least
-three published posts across all five supported tasks. Operators may set
-`WP_AI_EVAL_MIN_POSTS=1` only for a quick post-change smoke; such a reduced run
-is not promotion evidence. `WP_AI_EVAL_TASKS=title` may further narrow a smoke
-to one or more comma-separated supported tasks. The eval-lab promotion gate
-still requires at least 15 task pairs plus human validation.
+Native text does not accept a Site Knowledge style hint. The explicit
+registered Ability path continues to carry required `site_factual_evidence`
+for a factual consumer such as Toolbox `site_answer`; it cannot be downgraded
+to style. See the [retirement record](wordpress-ai-standard-connector-contract-v1.md#retirement-record).
 
 Image generation input must use
 `contract_version=image_generation_request.v1`, `task=image_generation`, and a

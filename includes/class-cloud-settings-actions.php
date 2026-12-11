@@ -164,7 +164,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			$timeout  = isset( $_POST['timeout'] ) ? absint( wp_unslash( $_POST['timeout'] ) ) : 8;
 			$monitoring_enabled = ! empty( $_POST['monitoring_enabled'] );
 			$site_knowledge_delivery_enabled = ! empty( $_POST['site_knowledge_delivery_enabled'] );
-			$site_knowledge_generation_reference_enabled = ! empty( $_POST['site_knowledge_generation_reference_enabled'] );
 			$wordpress_ai_connector_enabled = ! empty( $_POST['wordpress_ai_connector_enabled'] );
 
 			$payload = array(
@@ -173,7 +172,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				'timeout'            => $timeout,
 				'monitoring_enabled' => $monitoring_enabled,
 				'site_knowledge_delivery_enabled' => $site_knowledge_delivery_enabled,
-				'site_knowledge_generation_reference_enabled' => $site_knowledge_generation_reference_enabled,
 				'wordpress_ai_connector_enabled' => $wordpress_ai_connector_enabled,
 			);
 
@@ -1176,10 +1174,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				'site_knowledge_delivery_enabled' => array(
 					'label'       => __( 'Enable Site Knowledge', 'npcink-cloud-addon' ),
 					'description' => __( 'Keep public posts and pages updated automatically so AI can reference them.', 'npcink-cloud-addon' ),
-				),
-				'site_knowledge_generation_reference_enabled' => array(
-					'label'       => __( 'Reference site content during generation', 'npcink-cloud-addon' ),
-					'description' => __( 'Use indexed public articles as generation context.', 'npcink-cloud-addon' ),
 				),
 				'monitoring_enabled' => array(
 					'label'       => __( 'Send anonymous diagnostics', 'npcink-cloud-addon' ),
