@@ -187,6 +187,13 @@ arrive after that execution deadline. This transport margin neither extends
 model execution nor retries an unavailable review. A failed frozen quality case
 remains failed; a later successful diagnostic is separate evidence.
 
+The ordinary Smart Ask selector (`hosted_ai_content_support.v1`, 15-second
+execution budget and `smart_ask_<uuid>` idempotency key) has a minimum HTTP
+wait of 25 seconds. This allows Cloud to finalize and return the provider
+timeout and its `run_id`. It does not extend the signed execution budget,
+change other Smart Ask stages, or replay a request. If the HTTP response never
+arrives, dispatch remains unconfirmed and Addon does not synthesize a `run_id`.
+
 Every runtime, liveness, artifact, and authorization-exchange request also
 passes through the shared Addon outbound policy. Non-local targets require
 HTTPS and public-only DNS results; redirects are disabled because signatures
