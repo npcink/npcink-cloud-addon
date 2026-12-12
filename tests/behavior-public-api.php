@@ -131,3 +131,74 @@ foreach ( array( 'editor_body_faq_fixture' => 40, 'editor_other_fixture' => 30 )
 		'Behavior: FAQ gets transport-only headroom; other content-support requests and the signed Cloud payload stay unchanged (' . $key . ').'
 	);
 }
+
+$ask_runtime = array_merge( $faq_runtime, array(
+	'profile_id'          => 'text.ai',
+	'execution_kind'      => 'text',
+	'execution_pattern'   => 'inline',
+	'data_classification' => 'pii',
+	'storage_mode'        => 'no_store',
+	'retention_ttl'       => 0,
+	'timeout_seconds'     => 15,
+	'policy'              => array( 'allow_fallback' => false ),
+) );
+$ask_uuid = '00000000-0000-4000-8000-0123456789ab';
+$ask_key = 'smart_ask_' . $ask_uuid;
+$ask_run = 'run_0123456789abcdef0123456789abcdef';
+$request_count = count( $GLOBALS['maca_http_requests'] );
+// Reproduce a Cloud timeout receipt arriving after the provider's 15-second deadline, without sleeping or calling Cloud.
+$GLOBALS['maca_http_response_queue'][] = static function ( string $url, array $args ) use ( $ask_run ) {
+	if ( $args['timeout'] <= 16 ) {
+		return new WP_Error( 'http_request_failed', 'Fixture: WordPress stopped waiting before the Cloud response arrived.' );
+	}
+	return array(
+		'response' => array( 'code' => 200 ),
+		'body'     => wp_json_encode( array(
+			'status'     => 'error',
+			'error_code' => 'provider.timeout',
+			'data'       => array( 'run_id' => $ask_run, 'status' => 'failed', 'error_stage' => 'provider' ),
+		) ),
+	);
+};
+$result = Npcink_Cloud_Runtime_Client_Factory::configured()->execute_runtime( $ask_runtime, $ask_key, $ask_key );
+$outbound = $GLOBALS['maca_http_requests'][ $request_count ]['args'] ?? array();
+$error_data = is_wp_error( $result ) ? $result->get_error_data() : array();
+maca_assert(
+	is_wp_error( $result ) && 'cloud_provider_timeout' === $result->get_error_code()
+	&& 'provider.timeout' === ( $error_data['cloud_error_code'] ?? null )
+	&& $ask_run === ( $error_data['cloud_error_data']['run_id'] ?? null )
+	&& 'provider' === ( $error_data['cloud_error_data']['error_stage'] ?? null )
+	&& $request_count + 1 === count( $GLOBALS['maca_http_requests'] )
+	&& 'POST' === ( $outbound['method'] ?? null ) && 25 === ( $outbound['timeout'] ?? null )
+	&& $ask_runtime === json_decode( (string) ( $outbound['body'] ?? '' ), true )
+	&& ! empty( $outbound['headers']['X-Npcink-Signature'] ),
+	'Behavior: Smart Ask receives the delayed Cloud timeout and its real run receipt with one signed POST and an unchanged execution budget.'
+);
+
+$request_count = count( $GLOBALS['maca_http_requests'] );
+$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'http_request_failed', 'Fixture: No response from Cloud.' );
+$result = Npcink_Cloud_Runtime_Client_Factory::configured()->execute_runtime( $ask_runtime, $ask_key, $ask_key );
+$error_data = is_wp_error( $result ) ? $result->get_error_data() : array();
+maca_assert(
+	is_wp_error( $result ) && 'cloud_runtime_request_failed' === $result->get_error_code()
+	&& true === ( $error_data['dispatch_unconfirmed'] ?? null )
+	&& ! isset( $error_data['run_id'] ) && ! isset( $error_data['cloud_error_data']['run_id'] )
+	&& $request_count + 1 === count( $GLOBALS['maca_http_requests'] ),
+	'Behavior: Smart Ask with no Cloud response does not manufacture a receipt or resend execution.'
+);
+
+foreach ( array( $ask_key => 25, 'editor_other_fixture' => 15, 'smart_ask_attachment_answer_' . $ask_uuid => 15, 'smart_ask_read_followup_' . $ask_uuid => 15 ) as $key => $expected_timeout ) {
+	$request_count = count( $GLOBALS['maca_http_requests'] );
+	$GLOBALS['maca_http_response_queue'][] = array(
+		'response' => array( 'code' => 200 ),
+		'body'     => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'status' => 'succeeded', 'run_id' => $ask_run ) ) ),
+	);
+	$result = Npcink_Cloud_Runtime_Client_Factory::configured()->execute_runtime( $ask_runtime, $ask_key, $key );
+	$outbound = $GLOBALS['maca_http_requests'][ $request_count ]['args'] ?? array();
+	maca_assert(
+		'succeeded' === ( $result['data']['status'] ?? null ) && $ask_run === ( $result['data']['run_id'] ?? null )
+		&& $request_count + 1 === count( $GLOBALS['maca_http_requests'] )
+		&& $expected_timeout === ( $outbound['timeout'] ?? null ),
+		'Behavior: The Smart Ask selector margin is scoped by the signed idempotency key and does not change successful responses (' . $key . ').'
+	);
+}

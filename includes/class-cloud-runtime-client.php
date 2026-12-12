@@ -1130,20 +1130,20 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 				$timeout_cap = 'npcink-cloud/generate-image' === (string) $ability
 					? Npcink_Cloud_Runtime_Request_Guards::WP_AI_IMAGE_GENERATION_MAX_TIMEOUT_SECONDS
 					: Npcink_Cloud_Runtime_Request_Guards::WP_AI_CONNECTOR_MAX_TIMEOUT_SECONDS;
-				// FAQ shares the content-support ability; its idempotency namespace scopes the transport margin.
-				$is_editor_faq = 'npcink-toolbox/ai-content-support' === $ability && 'hosted_ai_content_support.v1' === ( $payload['contract_version'] ?? '' )
-					&& 0 === strpos( $idempotency_key, 'editor_body_faq_' );
-				$margin = $is_editor_faq || in_array( $ability, array( 'npcink-toolbox/review-article', 'npcink-cloud/image-context-evidence' ), true ) ? 10 : 0;
+				// Scope transport headroom to the caller, not the shared content-support ability.
+				$is_smart_ask_selector = 15 === $requested_timeout
+					&& 1 === preg_match( '/\Asmart_ask_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/', $idempotency_key );
+				$content_support_margin = 'npcink-toolbox/ai-content-support' === $ability && 'hosted_ai_content_support.v1' === ( $payload['contract_version'] ?? '' )
+					&& ( $is_smart_ask_selector || 0 === strpos( $idempotency_key, 'editor_body_faq_' ) );
+				$margin = $content_support_margin || in_array( $ability, array( 'npcink-toolbox/review-article', 'npcink-cloud/image-context-evidence' ), true ) ? 10 : 0;
 				$timeout = max( $timeout, min( $timeout_cap, $requested_timeout ) + $margin );
 			}
-
 			$args = array(
 				'method' => $method,
 				'timeout' => $timeout,
 				'limit_response_size' => self::MAX_JSON_RESPONSE_BYTES,
 				'headers' => $this->build_signed_headers( $method, $path, $body, $idempotency_key, $trace_id, $content_type ),
 			);
-
 			if ( '' !== $body ) {
 				$args['body'] = $body;
 			}
