@@ -159,7 +159,7 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 			$result = $client->create_media_job(
 				$media_payload,
 				$trace_id,
-				self::media_idempotency_key( $base_idempotency_key, 'job' )
+				self::job_receipt_lookup_key( $base_idempotency_key )
 			);
 			if ( is_wp_error( $result ) ) {
 				return $result;
@@ -186,6 +186,30 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 				return $result;
 			}
 
+			return self::public_cloud_projection( $result );
+		}
+
+		/**
+		 * Finds an existing status receipt by the host's original dispatch key.
+		 * The host must authorize the lookup before calling this transport.
+		 *
+		 * @return array<string,mixed>|WP_Error
+		 */
+		public static function get_dispatch_receipt( string $dispatch_key, string $trace_id = '' ) {
+			if ( 1 !== preg_match( '/\A[A-Za-z0-9._:-]{1,128}\z/', $dispatch_key ) ) {
+				return new WP_Error( 'cloud_media_derivative_dispatch_key_invalid', __( 'A valid media dispatch key is required.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+			}
+			$client = self::verified_client();
+			if ( is_wp_error( $client ) ) {
+				return $client;
+			}
+			$result = $client->get_run_by_idempotency( self::job_receipt_lookup_key( $dispatch_key ), $trace_id );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			if ( 'media_derivative' !== ( $result['data']['execution_kind'] ?? null ) ) {
+				return new WP_Error( 'cloud_media_derivative_receipt_kind_invalid', __( 'The Cloud receipt is not a media derivative run.', 'npcink-cloud-addon' ), array( 'status' => 502 ) );
+			}
 			return self::public_cloud_projection( $result );
 		}
 
@@ -708,13 +732,11 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 			return $default;
 		}
 
-		/**
-		 * Derives bounded resource-specific idempotency while every request uses a fresh nonce.
-		 *
-		 * @param string $base Caller operation identity.
-		 * @param string $stage Media resource stage.
-		 * @return string
-		 */
+		/** Derives the Cloud lookup key from the host's saved, nonempty dispatch key. This is not authorization. */
+		private static function job_receipt_lookup_key( string $dispatch_key ): string {
+			return self::media_idempotency_key( $dispatch_key, 'job' );
+		}
+
 		private static function media_idempotency_key( string $base, string $stage ): string {
 			return 'media_' . sanitize_key( $stage ) . '_' . substr( hash( 'sha256', $base . '|' . $stage ), 0, 40 );
 		}
