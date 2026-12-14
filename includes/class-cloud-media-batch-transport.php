@@ -160,6 +160,8 @@ final class Npcink_Cloud_Media_Batch_Transport {
 					if ( ! is_wp_error( $artifact ) && 'webp' === $artifact['format'] ) {
 						$view['artifact_available'] = true;
 						$view['artifact'] = array_intersect_key( $artifact, array_flip( array( 'artifact_id', 'checksum', 'expires_at', 'mime_type', 'format', 'filesize_bytes', 'width', 'height' ) ) );
+						// Server-side handoff only; dialogue REST responses project display facts.
+						$view['derivative_artifact'] = Npcink_Cloud_Media_Artifact_Verification::local_proposal_artifact( $artifact );
 					} elseif ( ! is_wp_error( $artifact ) || 'cloud_media_derivative_artifact_expired' !== $artifact->get_error_code() ) {
 						return self::invalid_response();
 					}

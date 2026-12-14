@@ -181,5 +181,6 @@ $batch_partial['items'][0]['result'] = array(
 maca_batch_cloud_reply( $batch_partial );
 $batch_result = Npcink_Cloud_Media_Batch_Transport::status( $batch_run );
 maca_assert( true === $batch_result['items'][0]['artifact_available'] && 'art_' . str_repeat( 'c', 32 ) === $batch_result['items'][0]['artifact']['artifact_id'], 'Verified available WebP metadata survives the bounded projection.' );
+maca_assert( $batch_checksum === $batch_result['items'][0]['derivative_artifact']['sha256'] && ! isset( $batch_result['items'][1]['derivative_artifact'] ), 'Only an available validated result has the server-side Toolkit descriptor.' );
 maca_assert( ! $GLOBALS['maca_http_response_queue'], 'Batch connector consumes only the expected HTTP responses.' );
 maca_reset_test_state();
