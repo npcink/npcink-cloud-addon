@@ -24,6 +24,7 @@ includes/class-cloud-editor-assist-quality.php
 includes/class-cloud-editor-error-actions.php
 includes/class-cloud-entitlement-summary.php
 includes/class-cloud-media-artifact-verification.php
+includes/class-cloud-media-batch-transport.php
 includes/class-cloud-media-derivative-transport.php
 includes/class-cloud-media-governance-validation.php
 includes/class-cloud-media-plan-projection.php

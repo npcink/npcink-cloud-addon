@@ -1017,6 +1017,8 @@ if ( ! function_exists( 'npcink_cloud_addon_filter_plugin_action_links' ) ) {
 	}
 }
 
+require_once __DIR__ . '/class-cloud-media-batch-transport.php';
+
 add_action( 'plugins_loaded', 'npcink_cloud_addon_bootstrap', 20 );
 add_action( 'admin_init', 'npcink_cloud_addon_maybe_dismiss_activation_notice' );
 add_action( 'admin_notices', 'npcink_cloud_addon_render_activation_notice' );

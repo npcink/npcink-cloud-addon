@@ -14,6 +14,8 @@ $allowed_requests = array(
 	array( 'POST', '/v1/runtime/execute' ),
 	array( 'POST', '/v1/runtime/media/uploads' ),
 	array( 'POST', '/v1/runtime/media/jobs' ),
+	array( 'POST', '/v1/runtime/media/batches' ),
+	array( 'GET', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef' ),
 	array( 'GET', '/v1/entitlements/current' ),
 	array( 'GET', '/v1/runs/nightly-inspection/recent?limit=5' ),
 	array( 'GET', '/v1/runs/run_1' ),
@@ -39,6 +41,11 @@ foreach ( $allowed_requests as $request ) {
 }
 
 $denied_requests = array(
+	array( 'POST', '/v1/runtime/media/batches?other=1' ),
+	array( 'GET', '/v1/runtime/media/batches' ),
+	array( 'GET', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef?other=1' ),
+	array( 'GET', '/v1/runtime/media/batches/run_1' ),
+	array( 'POST', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef' ),
 	array( 'POST', '/v1/runs/by-idempotency/key' ),
 	array( 'GET', '/v1/runs/by-idempotency/key?other=1' ),
 	array( 'GET', '/v1/runs/by-idempotency/' . str_repeat( 'x', 129 ) ),
