@@ -1,5 +1,10 @@
 # Cloud Addon Complexity Budget
 
+2026-12-14 media batch pilot: the runtime-client ceiling 1751→1774 admits
+only the two fixed signed routes and a fail-closed pilot guard. The separate
+batch transport validates a two-source manifest and bounded receipt. It owns
+no persistence, retries, UI, approval or WordPress writes.
+
 2026-11-17 media acceptance safety: image-model ceiling 497→506 for a fixed,
 payload-free delivery-stage marker (contract, download, byte verification,
 ACK, ACK verification, candidate conversion); vision-model ceiling 127→138

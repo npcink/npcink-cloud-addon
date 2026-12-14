@@ -132,6 +132,8 @@ manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
+request_media_batch_admission(array $payload, string $key, string $trace_id)
+request_media_batch_status(string $run_id, string $trace_id)
 retry_run(string $run_id, array $input, string $trace_id = '', string $idempotency_key = '')
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
 send_customer_journey_events(array $events, string $trace_id = '', string $idempotency_key = '')
@@ -860,3 +862,37 @@ The default output token budget is owned by Cloud; title/summary/ALT remain shor
 Current budgets and layered evidence supersede the preceding 12k output-clipping
 checkpoint; see [Cloud's authoritative contract](https://github.com/npcink/npcink-ai-cloud/blob/master/docs/wordpress-text-budget-followthrough-2026-11-17.md)
 and compatibility matrix. Existing pauses and reviewed write ownership remain.
+
+## Smart Ask two-image Cloud batch pilot
+
+`Npcink_Cloud_Media_Batch_Transport` is a server-side PHP integration seam,
+not a REST endpoint or registry. It requires
+`NPCINK_CLOUD_ADDON_MEDIA_BATCH_PILOT === true` and a `local` or `development`
+WordPress environment, plus an existing verified connection. The matching
+Cloud development pilot must also be enabled. No setting or production
+support is introduced, and the older media execution pause stays in force.
+
+1. Call `upload_source($file, $upload_key, $trace_id)` for each previously
+   authorized JPEG/PNG. This uses the existing signed upload and local checksum
+   verification, returning only `artifact_id` and `sha256`. Complete both
+   uploads before taking an activity slot. This PHP method is not an authority
+   to choose or disclose a site's media; the host must enforce that boundary.
+2. Persist the site/operator/conversation binding, the ordered source manifest,
+   and a stable key **before** calling `submit($sources, $key, $quality, $trace_id)`.
+   It sends one signed POST for exactly two distinct sources with one WebP
+   quality setting (default 82), and preserves the returned run identifier.
+3. `status($run_id, $trace_id)` reads that run; if its admission response is
+   uncertain, `recover($key, $trace_id)` uses the same unmodified key on the
+   signed run lookup, checks the returned kind and key, then reads batch
+   status. Both methods are strictly GET-only. A missing receipt does not prove
+   that a concurrent admission failed and never triggers a replacement POST.
+   Never source either identifier directly from model output or an unbound
+   browser parameter. A locally invalid or unavailable response is not a new
+   authorization to run the task.
+
+The transport returns a bounded receipt (`run_id`, `status`, `outcome`, counts,
+ordered items and `idempotent_replay`), not raw Cloud run fields. Use `outcome`,
+not parent `status`, to distinguish complete and partial processing. Match
+item positions to the persisted source order. A successful item can be
+unavailable after artifact expiry; nothing downloads, regenerates, or adopts
+artifacts on a status read. The receipt is not an approval or a write plan.

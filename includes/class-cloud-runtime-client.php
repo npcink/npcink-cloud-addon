@@ -1747,5 +1747,28 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 				$message
 			);
 		}
+
+		/**
+		 * @internal Fixed request for the gated media batch transport.
+		 * @param array<string,mixed> $payload Ordered source references and quality.
+		 * @return array<string,mixed>|WP_Error
+		 */
+		public function request_media_batch_admission( array $payload, string $key, string $trace_id ) {
+			if ( ! Npcink_Cloud_Media_Batch_Transport::is_enabled() ) {
+				return new WP_Error( 'cloud_media_batch_pilot_disabled', '', array( 'status' => 409 ) );
+			}
+			return $this->request( 'POST', '/v1/runtime/media/batches', $payload, $key, $trace_id );
+		}
+
+		/**
+		 * @internal Fixed batch-only status read.
+		 * @return array<string,mixed>|WP_Error
+		 */
+		public function request_media_batch_status( string $run_id, string $trace_id ) {
+			if ( ! Npcink_Cloud_Media_Batch_Transport::is_enabled() ) {
+				return new WP_Error( 'cloud_media_batch_pilot_disabled', '', array( 'status' => 409 ) );
+			}
+			return $this->request( 'GET', '/v1/runtime/media/batches/' . rawurlencode( $run_id ), null, '', $trace_id );
+		}
 	}
 }
