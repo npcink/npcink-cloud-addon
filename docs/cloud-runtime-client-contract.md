@@ -40,6 +40,7 @@ npcink_cloud_addon_pull_media_artifact(string $artifact_id, string $trace_id = '
 npcink_cloud_addon_acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string $trace_id = '')
 npcink_cloud_addon_dispatch_media_derivative_cloud_request(array $ability_response, array $source_artifact, string $trace_id = '', string $idempotency_key = '', array $watermark_artifact = [], string $processing_purpose = '')
 npcink_cloud_addon_get_media_derivative_run(string $run_id, string $trace_id = '')
+npcink_cloud_addon_get_media_derivative_dispatch_receipt(string $dispatch_key, string $trace_id = '')
 npcink_cloud_addon_get_media_derivative_run_result(string $run_id, string $trace_id = '')
 npcink_cloud_addon_media_derivative_run_id(array $cloud_response): string
 npcink_cloud_addon_public_media_derivative_cloud_projection(array $cloud_response)
@@ -232,6 +233,15 @@ For Cloud jobs that download artifacts, use the bounded, verification-gated
 | `upload_media_artifact()` | `POST /v1/runtime/media/uploads` |
 | `create_media_job()` | `POST /v1/runtime/media/jobs` |
 | `get_run_by_idempotency()` | `GET /v1/runs/by-idempotency/{key}` (read only; no execution/replay) |
+
+For media preview dispatches, trusted WordPress PHP callers can pass their
+original dispatch key to `npcink_cloud_addon_get_media_derivative_dispatch_receipt()`.
+The Addon derives the same job key as the original media dispatch and returns a
+status-only projection of a `media_derivative` receipt. An absent or invalid
+receipt never uploads or dispatches. The host owns operator/object authorization
+and supplies a key from a scope it has already checked. A site signature is not
+operator authorization and the Addon does not store task associations.
+
 | `get_run()` | `GET /v1/runs/{run_id}` |
 | `get_run_result()` | `GET /v1/runs/{run_id}/result` |
 | `get_recent_nightly_inspection_runs()` | `GET /v1/runs/nightly-inspection/recent` |

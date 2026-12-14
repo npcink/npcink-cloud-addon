@@ -158,7 +158,7 @@ connector classes so they cannot grow unnoticed:
   metadata/config plumbing, prompt/result projection helpers, and the
   single plain-text exception sink `throw_user_facing()` required by the
   strict Plugin Check gate)
-- `includes/class-cloud-media-derivative-transport.php` — 715 lines (was 2542 before
+- `includes/class-cloud-media-derivative-transport.php` — 744 lines (includes the read-only dispatch receipt; was 2542 before
   the 2026-10-06 source-validation and artifact-verification split into
   `class-cloud-media-source-validation.php` and
   `class-cloud-media-artifact-verification.php`; lowered from 714 with reason:

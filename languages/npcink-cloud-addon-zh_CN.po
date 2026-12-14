@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:974
+#: includes/bootstrap.php:981
 #: includes/class-cloud-settings-page.php:244
 #: includes/class-cloud-settings-page.php:255
 #: includes/class-cloud-settings-page.php:256
@@ -82,7 +82,7 @@ msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 msgid "Nightly Inspection requires its fixed runtime contract."
 msgstr "夜间检查需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:1005
+#: includes/bootstrap.php:1012
 msgid "Settings"
 msgstr "设置"
 
@@ -150,11 +150,11 @@ msgstr "不能同时发送源文件上传和源 artifact id。"
 msgid "Watermark upload and watermark artifact id cannot be sent together."
 msgstr "不能同时发送水印上传和水印 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:271
+#: includes/class-cloud-media-derivative-transport.php:295
 msgid "Cloud media derivative statuses require a data envelope."
 msgstr "Cloud 媒体衍生状态需要 data 信封。"
 
-#: includes/class-cloud-media-derivative-transport.php:282
+#: includes/class-cloud-media-derivative-transport.php:306
 msgid "Cloud media derivative statuses require a run id and canonical lifecycle status."
 msgstr "Cloud 媒体衍生状态需要运行 ID 和规范的生命周期状态。"
 
@@ -210,7 +210,7 @@ msgstr "衍生工件的解码信息与 Cloud 描述符不一致。"
 msgid "Cloud media delivery acknowledgement does not bind to the verified transfer."
 msgstr "Cloud 媒体投递确认未绑定到已验证的传输。"
 
-#: includes/class-cloud-media-derivative-transport.php:350
+#: includes/class-cloud-media-derivative-transport.php:374
 msgid "Npcink Cloud credentials must verify before dispatching media derivative jobs."
 msgstr "派发媒体衍生任务前，Npcink Cloud 凭据必须先通过验证。"
 
@@ -246,67 +246,67 @@ msgstr "Cloud 媒体衍生任务类型无效。"
 msgid "Media derivative jobs must not request original file replacement."
 msgstr "媒体衍生任务不得请求替换原始文件。"
 
-#: includes/class-cloud-media-derivative-transport.php:372
+#: includes/class-cloud-media-derivative-transport.php:396
 msgid "Media derivative optimization mode is invalid."
 msgstr "媒体衍生优化模式无效。"
 
-#: includes/class-cloud-media-derivative-transport.php:377
+#: includes/class-cloud-media-derivative-transport.php:401
 msgid "Automatic safe optimization requires the current fixed policy version."
 msgstr "自动安全优化需要使用当前固定策略版本。"
 
-#: includes/class-cloud-media-derivative-transport.php:386
+#: includes/class-cloud-media-derivative-transport.php:410
 msgid "Watermark artifact transport requires a watermark plan in the ability response."
 msgstr "水印 artifact 传输要求 ability response 中包含水印计划。"
 
-#: includes/class-cloud-media-derivative-transport.php:393
+#: includes/class-cloud-media-derivative-transport.php:417
 msgid "Text watermark plans must not include a watermark upload or artifact id."
 msgstr "文本水印计划不得包含水印上传或 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:400
+#: includes/class-cloud-media-derivative-transport.php:424
 msgid "Watermark plans require a watermark upload or artifact id before Cloud dispatch."
 msgstr "派发到 Cloud 前，水印计划需要水印上传或 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:407
+#: includes/class-cloud-media-derivative-transport.php:431
 msgid "Automatic safe optimization requires WebP output."
 msgstr "自动安全优化需要输出 WebP。"
 
-#: includes/class-cloud-media-derivative-transport.php:412
+#: includes/class-cloud-media-derivative-transport.php:436
 msgid "Media derivative request must include a bounded target format from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 提供的受限目标格式。"
 
-#: includes/class-cloud-media-derivative-transport.php:421
+#: includes/class-cloud-media-derivative-transport.php:445
 msgid "Media derivative request must include max_width from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 中的 max_width。"
 
-#: includes/class-cloud-media-derivative-transport.php:430
+#: includes/class-cloud-media-derivative-transport.php:454
 msgid "Media derivative request must include quality from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 中的 quality。"
 
-#: includes/class-cloud-media-derivative-transport.php:443
+#: includes/class-cloud-media-derivative-transport.php:467
 msgid "Media derivative resize mode is invalid."
 msgstr "媒体衍生缩放模式无效。"
 
-#: includes/class-cloud-media-derivative-transport.php:448
+#: includes/class-cloud-media-derivative-transport.php:472
 msgid "Automatic safe optimization does not accept quality, crop, watermark, or custom width parameters."
 msgstr "自动安全优化不接受质量、裁剪、水印或自定义宽度参数。"
 
-#: includes/class-cloud-media-derivative-transport.php:462
+#: includes/class-cloud-media-derivative-transport.php:486
 msgid "Media derivative source media type must be a supported image type."
 msgstr "媒体衍生源媒体类型必须是受支持的图片类型。"
 
-#: includes/class-cloud-media-derivative-transport.php:500
+#: includes/class-cloud-media-derivative-transport.php:524
 msgid "Media governance canaries require exact governance and batch context fields."
 msgstr "媒体治理金丝雀测试需要准确的治理和批次上下文字段。"
 
-#: includes/class-cloud-media-derivative-transport.php:540
+#: includes/class-cloud-media-derivative-transport.php:564
 msgid "Media governance canaries require WebP preserve previews, no crop or watermark, and at most ten items."
 msgstr "媒体治理金丝雀测试要求生成保留原尺寸的 WebP 预览，不得裁剪或添加水印，且最多包含十项。"
 
-#: includes/class-cloud-media-derivative-transport.php:579
+#: includes/class-cloud-media-derivative-transport.php:603
 msgid "Media derivative jobs require a canonical source artifact id."
 msgstr "媒体衍生任务需要规范的源工件 ID。"
 
-#: includes/class-cloud-media-derivative-transport.php:594
+#: includes/class-cloud-media-derivative-transport.php:618
 msgid "Media derivative image watermarks require a canonical artifact id."
 msgstr "媒体衍生图像水印需要规范的工件 ID。"
 
@@ -1061,7 +1061,7 @@ msgstr "已启用"
 msgid "disabled"
 msgstr "已禁用"
 
-#: includes/bootstrap.php:977
+#: includes/bootstrap.php:984
 #: includes/class-cloud-settings-page.php:312
 msgid "Connect this site"
 msgstr "连接此站点"
@@ -1774,7 +1774,7 @@ msgstr "Npcink Cloud 无法投影替代文本 Ability 合同。"
 msgid "https://cloud.npc.ink/"
 msgstr "https://cloud.npc.ink/"
 
-#: includes/bootstrap.php:979
+#: includes/bootstrap.php:986
 msgid "Do not show again"
 msgstr "不再显示"
 
@@ -2356,7 +2356,7 @@ msgstr "重新连接"
 msgid "Check again"
 msgstr "重新检查"
 
-#: includes/bootstrap.php:975
+#: includes/bootstrap.php:982
 #: includes/class-cloud-settings-page.php:301
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr "把此站点连接到 Npcink Cloud，即可使用 AI 功能。"
@@ -3523,3 +3523,11 @@ msgstr "此 WordPress 编辑任务使用 text_generation。"
 #: includes/class-cloud-runtime-request-guards.php:285
 msgid "WordPress AI text generation requires nonempty source_text."
 msgstr "WordPress AI 文本生成需要非空的 source_text。"
+
+#: includes/class-cloud-media-derivative-transport.php:200
+msgid "A valid media dispatch key is required."
+msgstr "需要有效的媒体任务派发标识。"
+
+#: includes/class-cloud-media-derivative-transport.php:211
+msgid "The Cloud receipt is not a media derivative run."
+msgstr "云端回执不对应媒体转换任务。"

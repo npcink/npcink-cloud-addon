@@ -773,6 +773,13 @@ if ( ! function_exists( 'npcink_cloud_addon_get_media_derivative_run' ) ) {
 	}
 }
 
+if ( ! function_exists( 'npcink_cloud_addon_get_media_derivative_dispatch_receipt' ) ) {
+	/** Reads an existing media dispatch status; the local caller owns authorization. */
+	function npcink_cloud_addon_get_media_derivative_dispatch_receipt( string $dispatch_key, string $trace_id = '' ) {
+		return Npcink_Cloud_Media_Derivative_Transport::get_dispatch_receipt( $dispatch_key, $trace_id );
+	}
+}
+
 if ( ! function_exists( 'npcink_cloud_addon_get_media_derivative_run_result' ) ) {
 	/**
 	 * Reads one Cloud media derivative run result projection.

@@ -31,6 +31,7 @@ require_once MACA_TEST_ROOT . '/includes/bootstrap.php';
 		'acknowledge_media_artifact_delivery',
 		'dispatch_media_derivative_cloud_request',
 		'get_media_derivative_run',
+		'get_media_derivative_dispatch_receipt',
 		'get_media_derivative_run_result',
 		'media_derivative_run_id',
 		'public_media_derivative_cloud_projection',

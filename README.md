@@ -202,6 +202,7 @@ npcink_cloud_addon_pull_media_artifact(string $artifact_id, string $trace_id = '
 npcink_cloud_addon_acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string $trace_id = '')
 npcink_cloud_addon_dispatch_media_derivative_cloud_request(array $ability_response, array $source_artifact, string $trace_id = '', string $idempotency_key = '', array $watermark_artifact = [], string $processing_purpose = '')
 npcink_cloud_addon_get_media_derivative_run(string $run_id, string $trace_id = '')
+npcink_cloud_addon_get_media_derivative_dispatch_receipt(string $dispatch_key, string $trace_id = '')
 npcink_cloud_addon_get_media_derivative_run_result(string $run_id, string $trace_id = '')
 npcink_cloud_addon_media_derivative_run_id(array $cloud_response): string
 npcink_cloud_addon_public_media_derivative_cloud_projection(array $cloud_response)

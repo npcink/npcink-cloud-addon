@@ -811,6 +811,44 @@ maca_assert(
 
 maca_reset_test_state();
 maca_seed_settings( true );
+$GLOBALS['maca_http_response_queue'][] = array(
+	'response' => array( 'code' => 200 ),
+	'headers'  => array( 'Content-Type' => 'application/json' ),
+	'body'     => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'run_id' => 'run_media_1', 'execution_kind' => 'media_derivative', 'status' => 'running' ) ) ),
+);
+$lookup_key = $job_request['args']['headers']['Idempotency-Key'] ?? '';
+$receipt = Npcink_Cloud_Media_Derivative_Transport::get_dispatch_receipt( 'operation-identity', 'trace-media-receipt' );
+$receipt_request = $GLOBALS['maca_http_requests'][0] ?? array();
+maca_assert(
+	'' !== $lookup_key
+	&& $lookup_key !== ( $upload_request['args']['headers']['Idempotency-Key'] ?? '' )
+	&& ! is_wp_error( $receipt )
+	&& 'run_media_1' === ( $receipt['run_id'] ?? null )
+	&& 'running' === ( $receipt['status'] ?? null )
+	&& 'GET' === ( $receipt_request['args']['method'] ?? '' )
+	&& str_ends_with( (string) ( $receipt_request['url'] ?? '' ), '/v1/runs/by-idempotency/' . $lookup_key )
+	&& ! empty( $receipt_request['args']['headers']['X-Npcink-Signature'] )
+	&& ! isset( $receipt_request['args']['headers']['Idempotency-Key'] )
+	&& array() === ( $receipt['artifact'] ?? null )
+	&& 1 === count( $GLOBALS['maca_http_requests'] ),
+	'Behavior: a caller that lost the media dispatch response can read the same job receipt without another upload or job POST.'
+);
+
+maca_reset_test_state();
+maca_seed_settings( true );
+$invalid_receipt = Npcink_Cloud_Media_Derivative_Transport::get_dispatch_receipt( 'invalid/key' );
+maca_assert( is_wp_error( $invalid_receipt ) && array() === $GLOBALS['maca_http_requests'], 'Behavior: invalid dispatch keys never reach Cloud.' );
+foreach ( array( 'text', '', 'media_derivative' ) as $execution_kind ) {
+	$GLOBALS['maca_http_response_queue'][] = array(
+		'response' => array( 'code' => 200 ),
+		'headers'  => array( 'Content-Type' => 'application/json' ),
+		'body'     => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'run_id' => 'run_other', 'execution_kind' => $execution_kind, 'status' => 'unrecognized' ) ) ),
+	);
+	maca_assert( is_wp_error( Npcink_Cloud_Media_Derivative_Transport::get_dispatch_receipt( 'operation-identity' ) ), 'Behavior: a receipt with wrong kind or lifecycle cannot be consumed.' );
+}
+
+maca_reset_test_state();
+maca_seed_settings( true );
 $invalid_upload_lifecycle_artifacts = array(
 	'legacy exact10 without purged_at' => static function ( array $artifact ) {
 		unset( $artifact['purged_at'] );
