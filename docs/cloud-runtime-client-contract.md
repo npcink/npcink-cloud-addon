@@ -535,6 +535,10 @@ and projects them to `channel=toolbox_web_search` for Cloud
 `npcink-cloud/web-search`. The allowlist includes the exact-URL
 `source_extraction_preview` intent and preserves its bounded `source_url` field;
 the Addon remains a validating signed transport and does not fetch that URL.
+For `web_search.v1` the signed input and policy forbid fallback and retries
+are zero. Toolbox owns business mapping; the Addon accepts only bounded
+Zhihu content and hot-list selectors, never silently recasts retired intents
+as news, and leaves provider selection, enforcement and pricing to Cloud.
 It does not expose local provider keys, create
 proposals, or write WordPress content.
 

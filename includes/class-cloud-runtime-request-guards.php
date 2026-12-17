@@ -63,7 +63,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		private const TOOLBOX_WEB_SEARCH_MAX_QUERY_CHARS = 1000;
 		private const TOOLBOX_WEB_SEARCH_MAX_TIMEOUT_SECONDS = 60;
 		private const TOOLBOX_WEB_SEARCH_MAX_RETENTION_TTL = 86400;
-		private const TOOLBOX_WEB_SEARCH_ALLOWED_INTENTS = array( 'general_research', 'article_background', 'fact_check', 'news', 'writing_context', 'competitor_research', 'pricing_snapshot', 'product_comparison', 'source_discovery', 'source_extraction_preview', 'external_links', 'zhihu_global_search', 'zhihu_research', 'zhihu_hot_topics', 'zhida_simple', 'zhida_deep', 'zhida_deepsearch' );
+		private const TOOLBOX_WEB_SEARCH_ALLOWED_INTENTS = array( 'general_research', 'article_background', 'fact_check', 'news', 'writing_context', 'competitor_research', 'pricing_snapshot', 'product_comparison', 'source_discovery', 'source_extraction_preview', 'external_links', 'zhihu_research', 'zhihu_hot_topics' );
 		private const TOOLBOX_IMAGE_SOURCE_CONTRACT = 'image_source_cloud_request.v1';
 		private const TOOLBOX_IMAGE_SOURCE_MAX_REQUEST_BYTES = 120000;
 		private const TOOLBOX_IMAGE_SOURCE_MAX_QUERY_CHARS = 1000;
@@ -1396,9 +1396,16 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				);
 			}
 
-			$intent = sanitize_key( (string) ( $request['intent'] ?? 'news' ) );
-			if ( ! in_array( $intent, self::TOOLBOX_WEB_SEARCH_ALLOWED_INTENTS, true ) ) {
-				$intent = 'news';
+			$intent = $request['intent'] ?? 'news';
+			$zhihu  = 'zhihu' === ( $request['provider'] ?? '' );
+			if ( ! in_array( $intent, self::TOOLBOX_WEB_SEARCH_ALLOWED_INTENTS, true )
+				|| ! in_array( $request['source_type'] ?? '', array( '', 'zhihu_search', 'zhihu_hot_list' ), true )
+				|| ! in_array( $request['managed_source'] ?? '', array( '', 'zhihu_research', 'zhihu_hot_topics' ), true )
+				|| ( ! empty( $request['managed_source'] ) && $intent !== $request['managed_source'] )
+				|| str_starts_with( $intent, 'zhihu_' ) !== $zhihu
+				|| $zhihu !== ( '' !== ( $request['source_type'] ?? '' ) )
+				|| ! empty( $request['include_hot_list'] ) ) {
+				return new WP_Error( 'cloud_toolbox_web_search_source_invalid', __( 'Toolbox web search requests require the web_search.v1 contract.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
 
 			$input = self::sanitize_payload( $request );
@@ -1408,6 +1415,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$input['contract_version']       = self::TOOLBOX_WEB_SEARCH_CONTRACT;
 			$input['query']                  = $query;
 			$input['intent']                 = $intent;
+			$input['allow_fallback']         = false;
 			$input['max_results']            = max( 1, min( 5, absint( $request['max_results'] ?? 3 ) ) );
 			$input['recency_days']           = max( 0, min( 30, absint( $request['recency_days'] ?? 7 ) ) );
 			$input['write_posture']          = 'suggestion_only';
@@ -1438,7 +1446,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'timeout_seconds'     => min( self::TOOLBOX_WEB_SEARCH_MAX_TIMEOUT_SECONDS, max( 1, $timeout_seconds ) ),
 				'retry_max'           => 0,
 				'policy'              => array(
-					'allow_fallback' => true,
+					'allow_fallback' => false,
 				),
 			);
 		}
@@ -1519,6 +1527,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$input['candidate_contract']     = 'image_candidate.v1';
 			$input['write_posture']          = 'suggestion_only';
 			$input['direct_wordpress_write'] = false;
+			$input['allow_fallback']         = false;
 			$input['connector_id']           = 'npcink-cloud-addon';
 
 			$storage_mode = sanitize_key( (string) ( $request['storage_mode'] ?? 'result_only' ) );
@@ -1547,7 +1556,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'timeout_seconds'     => min( self::TOOLBOX_IMAGE_SOURCE_MAX_TIMEOUT_SECONDS, max( 1, $timeout_seconds ) ),
 				'retry_max'           => 0,
 				'policy'              => array(
-					'allow_fallback' => true,
+					'allow_fallback' => false,
 				),
 			);
 		}

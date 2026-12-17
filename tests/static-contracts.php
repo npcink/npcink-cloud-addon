@@ -857,7 +857,7 @@ maca_assert(
 	&& false !== strpos( $runtime_guards, "'source_extraction_preview'" )
 	&& false !== strpos( $runtime_guards, "'write_posture']          = 'suggestion_only'" )
 	&& false !== strpos( $runtime_guards, "'direct_wordpress_write'] = false" )
-	&& false !== strpos( $runtime_guards, "'allow_fallback' => true" ),
+	&& false !== strpos( maca_extract_class_method_source( $runtime_guards, 'public static function normalize_toolbox_web_search_request' ), "'allow_fallback' => false" ),
 	'Runtime client exposes a bounded Toolbox web search transport without local search keys, proposal ownership, or WordPress writes.'
 );
 
@@ -869,7 +869,7 @@ maca_assert(
 	&& false !== strpos( $runtime_guards, "'execution_kind'      => 'image_source'" )
 	&& false !== strpos( $runtime_guards, "'candidate_contract']     = 'image_candidate.v1'" )
 	&& false !== strpos( $runtime_guards, "'direct_wordpress_write'] = false" )
-	&& false !== strpos( $runtime_guards, "'allow_fallback' => true" ),
+	&& false !== strpos( maca_extract_class_method_source( $runtime_guards, 'public static function normalize_toolbox_image_source_request' ), "'allow_fallback' => false" ),
 	'Runtime client exposes a bounded Toolbox image-source transport without media import, featured-image writes, or attribution writes.'
 );
 

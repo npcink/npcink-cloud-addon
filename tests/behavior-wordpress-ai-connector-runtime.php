@@ -1060,6 +1060,7 @@ $toolbox_web_search_result = $client->execute_toolbox_web_search_runtime(
 	array(
 		'contract_version' => 'web_search.v1',
 		'query'            => 'WordPress editorial workflow research',
+		'allow_fallback'   => true,
 		'intent'           => 'writing_context',
 		'max_results'      => 4,
 		'recency_days'     => 14,
@@ -1085,7 +1086,9 @@ maca_assert(
 	&& 'inline' === (string) ( $toolbox_web_search_request_body['execution_pattern'] ?? '' )
 	&& 'result_only' === (string) ( $toolbox_web_search_request_body['storage_mode'] ?? '' )
 	&& 60 === (int) ( $toolbox_web_search_request_body['timeout_seconds'] ?? 0 )
-	&& true === (bool) ( $toolbox_web_search_request_body['policy']['allow_fallback'] ?? false )
+	&& false === ( $toolbox_web_search_request_body['policy']['allow_fallback'] ?? null )
+	&& false === ( $toolbox_web_search_request_body['input']['allow_fallback'] ?? null )
+	&& 0 === $toolbox_web_search_request_body['retry_max']
 	&& 'web_search.v1' === (string) ( $toolbox_web_search_request_body['input']['contract_version'] ?? '' )
 	&& 'writing_context' === (string) ( $toolbox_web_search_request_body['input']['intent'] ?? '' )
 	&& 4 === (int) ( $toolbox_web_search_request_body['input']['max_results'] ?? 0 )
@@ -1142,6 +1145,15 @@ maca_assert(
 	'Behavior: Toolbox exact source extraction intent and source URL survive Addon normalization without WordPress writes.'
 );
 
+$search_request_count = count( $GLOBALS['maca_http_requests'] );
+foreach ( array( 'zhihu_global_search', 'zhida_simple', 'zhida_deep', 'zhida_deepsearch' ) as $retired_source ) {
+	foreach ( array( 'intent', 'source_type', 'managed_source' ) as $field ) {
+		$rejected = $client->execute_toolbox_web_search_runtime( array( 'query' => 'test', $field => $retired_source ) );
+		maca_assert( is_wp_error( $rejected ) && 'cloud_toolbox_web_search_source_invalid' === $rejected->get_error_code(), 'Reject retired selector: ' . $field . '/' . $retired_source );
+	}
+}
+maca_assert( $search_request_count === count( $GLOBALS['maca_http_requests'] ), 'Invalid search selectors never dispatch.' );
+
 $web_search_chat_shape = $client->execute_toolbox_web_search_runtime(
 	array(
 		'contract_version' => 'web_search.v1',
@@ -1187,6 +1199,7 @@ $toolbox_image_source_result = $client->execute_toolbox_image_source_runtime(
 		'contract_version'    => 'image_source_cloud_request.v1',
 		'query'               => 'Editorial office desk',
 		'provider'            => 'unsplash',
+		'allow_fallback'      => true,
 		'per_page'            => 12,
 		'latency_mode'        => 'fast_first',
 		'candidate_contract'  => 'image_candidate.v1',
@@ -1213,7 +1226,9 @@ maca_assert(
 	&& 'inline' === (string) ( $toolbox_image_source_request_body['execution_pattern'] ?? '' )
 	&& 'result_only' === (string) ( $toolbox_image_source_request_body['storage_mode'] ?? '' )
 	&& 60 === (int) ( $toolbox_image_source_request_body['timeout_seconds'] ?? 0 )
-	&& true === (bool) ( $toolbox_image_source_request_body['policy']['allow_fallback'] ?? false )
+	&& false === ( $toolbox_image_source_request_body['policy']['allow_fallback'] ?? null )
+	&& false === ( $toolbox_image_source_request_body['input']['allow_fallback'] ?? null )
+	&& 0 === ( $toolbox_image_source_request_body['retry_max'] ?? null )
 	&& 'image_source_cloud_request.v1' === (string) ( $toolbox_image_source_request_body['input']['contract_version'] ?? '' )
 	&& 'unsplash' === (string) ( $toolbox_image_source_request_body['input']['provider'] ?? '' )
 	&& 'cloud' === (string) ( $toolbox_image_source_request_body['input']['provider_origin'] ?? '' )
@@ -1221,7 +1236,7 @@ maca_assert(
 	&& 'image_candidate.v1' === (string) ( $toolbox_image_source_request_body['input']['candidate_contract'] ?? '' )
 	&& 'suggestion_only' === (string) ( $toolbox_image_source_request_body['input']['write_posture'] ?? '' )
 	&& false === (bool) ( $toolbox_image_source_request_body['input']['direct_wordpress_write'] ?? true ),
-	'Behavior: Toolbox image-source runtime projects transport-only source candidates without media writes.'
+	'Behavior: Toolbox image-source runtime disables fallback and retries even when requested, without media writes.'
 );
 
 $image_source_chat_shape = $client->execute_toolbox_image_source_runtime(
