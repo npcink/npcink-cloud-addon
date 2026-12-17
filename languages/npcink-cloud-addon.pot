@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-14T09:33:26+00:00\n"
+"POT-Creation-Date: 2026-12-17T12:24:19+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -189,7 +189,7 @@ msgstr ""
 
 #: includes/class-cloud-agent-feedback-metadata.php:31
 #: includes/class-cloud-agent-feedback-metadata.php:41
-#: includes/class-cloud-runtime-request-guards.php:1627
+#: includes/class-cloud-runtime-request-guards.php:1636
 msgid "Agent feedback contains missing or unsupported fields."
 msgstr ""
 
@@ -1302,6 +1302,7 @@ msgid "Media governance audit request exceeds the runtime size limit."
 msgstr ""
 
 #: includes/class-cloud-runtime-request-guards.php:1357
+#: includes/class-cloud-runtime-request-guards.php:1408
 msgid "Toolbox web search requests require the web_search.v1 contract."
 msgstr ""
 
@@ -1321,79 +1322,79 @@ msgstr ""
 msgid "Toolbox web search requires a query."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1457
+#: includes/class-cloud-runtime-request-guards.php:1465
 msgid "Toolbox image-source requests require the image_source_cloud_request.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1466
+#: includes/class-cloud-runtime-request-guards.php:1474
 msgid "Toolbox image-source requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1478
+#: includes/class-cloud-runtime-request-guards.php:1486
 msgid "Toolbox image-source request could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1485
+#: includes/class-cloud-runtime-request-guards.php:1493
 msgid "Toolbox image-source request exceeds the runtime size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1494
+#: includes/class-cloud-runtime-request-guards.php:1502
 msgid "Toolbox image-source search requires a query."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1620
+#: includes/class-cloud-runtime-request-guards.php:1629
 msgid "Agent feedback may not carry approval, preflight, or WordPress write authority."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1640
+#: includes/class-cloud-runtime-request-guards.php:1649
 msgid "Agent feedback scalar fields must be strings."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1648
+#: includes/class-cloud-runtime-request-guards.php:1657
 msgid "Agent feedback contains an empty or oversized field."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1658
+#: includes/class-cloud-runtime-request-guards.php:1667
 msgid "Agent feedback requires the cloud_agent_feedback.v1 contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1665
+#: includes/class-cloud-runtime-request-guards.php:1674
 msgid "Agent feedback contains an unsupported local outcome."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1682
+#: includes/class-cloud-runtime-request-guards.php:1691
 msgid "Agent feedback created_at must be a valid date and time."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1696
+#: includes/class-cloud-runtime-request-guards.php:1705
 msgid "Agent feedback list fields must be bounded lists."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1705
+#: includes/class-cloud-runtime-request-guards.php:1714
 msgid "Agent feedback list entries must be bounded strings."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1713
+#: includes/class-cloud-runtime-request-guards.php:1722
 msgid "Agent feedback contains an unsupported feedback label."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1771
+#: includes/class-cloud-runtime-request-guards.php:1780
 msgid "Image context evidence requires a suggestion-only no-write request contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1792
+#: includes/class-cloud-runtime-request-guards.php:1801
 msgid "Image context evidence items must use either a source artifact or media URLs."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1820
+#: includes/class-cloud-runtime-request-guards.php:1829
 msgid "Background image recognition requires an attachment URL, media fingerprint, and image MIME type."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1854
+#: includes/class-cloud-runtime-request-guards.php:1863
 msgid "Image context evidence requires at least one bounded source artifact or media URL."
 msgstr ""
 
-#: includes/class-cloud-runtime-request-guards.php:1962
+#: includes/class-cloud-runtime-request-guards.php:1971
 msgid "Cloud did not return usable image context evidence."
 msgstr ""
 
