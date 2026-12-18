@@ -1485,7 +1485,11 @@ foreach ( array( 'results' => $native_search, 'posts' => $native_body ) as $key 
 	$row = array( 'id' => 3, 'title' => 'Public', 'edit_link' => 'PRIVATE', 'content_raw' => 'PRIVATE' );
 	$row += 'results' === $key ? array( 'link' => '/post', 'excerpt' => 'PRIVATE' ) : array( 'content' => 'text', 'truncated' => false );
 	$wrapper = array( 'wp_tool_result' => array( 'ability' => $ability, 'status' => 'success', 'provenance' => 'PRIVATE', 'data' => array( $key => array( $row ), 'total' => 'PRIVATE' ) ) );
-	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper );
+	if ( $native_body === $ability ) {
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper, array( 'ids' => array( 4 ) ) ), 'Reject a different public post returned for the same call.' );
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper ), 'Body result requires its matching request.' );
+	}
+	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper, array( 'ids' => array( 3 ) ) );
 	maca_assert( 3 === $clean['wp_tool_result']['data'][ $key ][0]['id'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Native results contain only approved transport fields.' );
 }
 unset( $GLOBALS['maca_filters']['npcink_workspace_public_read_policy'] );

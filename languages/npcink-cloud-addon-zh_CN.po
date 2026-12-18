@@ -3543,42 +3543,42 @@ msgstr "只读工作区请求必须包含受限的消息和工具。"
 msgid "Workspace read-only history or tool count exceeds the transport limit."
 msgstr "只读工作区历史记录或工具数量超过传输限制。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:207
+#: includes/class-cloud-wordpress-ai-workspace-model.php:218
 msgid "Workspace read-only request is not supported."
 msgstr "不支持此只读工作区请求。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:229
-#: includes/class-cloud-wordpress-ai-workspace-model.php:243
-#: includes/class-cloud-wordpress-ai-workspace-model.php:265
+#: includes/class-cloud-wordpress-ai-workspace-model.php:240
+#: includes/class-cloud-wordpress-ai-workspace-model.php:254
+#: includes/class-cloud-wordpress-ai-workspace-model.php:276
 msgid "Workspace history is invalid."
 msgstr "工作区历史记录无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:249
+#: includes/class-cloud-wordpress-ai-workspace-model.php:260
 msgid "Workspace function call is invalid."
 msgstr "工作区工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:250
-#: includes/class-cloud-wordpress-ai-workspace-model.php:253
+#: includes/class-cloud-wordpress-ai-workspace-model.php:261
+#: includes/class-cloud-wordpress-ai-workspace-model.php:264
 msgid "Workspace function response is invalid."
 msgstr "工作区工具返回结果无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:259
+#: includes/class-cloud-wordpress-ai-workspace-model.php:270
 msgid "Workspace history contains unsupported output."
 msgstr "工作区历史记录包含不支持的输出。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:261
+#: includes/class-cloud-wordpress-ai-workspace-model.php:272
 msgid "Workspace history contains an empty message."
 msgstr "工作区历史记录包含空消息。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:268
+#: includes/class-cloud-wordpress-ai-workspace-model.php:279
 msgid "Workspace local opt-in is not enabled."
 msgstr "未启用本机工作区试用。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:273
-#: includes/class-cloud-wordpress-ai-workspace-model.php:282
+#: includes/class-cloud-wordpress-ai-workspace-model.php:284
+#: includes/class-cloud-wordpress-ai-workspace-model.php:293
 msgid "Workspace function call response is invalid."
 msgstr "工作区返回的工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:292
+#: includes/class-cloud-wordpress-ai-workspace-model.php:303
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
