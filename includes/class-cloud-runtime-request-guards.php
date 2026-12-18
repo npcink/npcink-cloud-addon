@@ -349,7 +349,9 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$timeout_seconds = absint( $request['timeout_seconds'] ?? 20 );
 			$retention_ttl   = absint( $request['retention_ttl'] ?? self::WP_AI_CONNECTOR_MAX_RETENTION_TTL );
 			$retry_max       = absint( $request['retry_max'] ?? 0 );
-			$profile_id      = self::normalize_identifier( (string) ( $request['profile_id'] ?? 'text.balanced' ) );
+			// Keep legacy media defaults separate from ordinary text requests.
+			$default_profile = in_array( $task, array( 'text_generation', 'editorial_notes' ), true ) ? 'text.ai' : 'text.balanced';
+			$profile_id      = self::normalize_identifier( (string) ( $request['profile_id'] ?? $default_profile ) );
 			if ( null !== $task_contract ) {
 				$scene_request['task_contract'] = $task_contract;
 			}
@@ -398,7 +400,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'channel'             => 'editor',
 				'execution_kind'      => ( $is_alt_text || $is_image_editing ) ? ( $is_image_editing ? 'image_generation' : 'vision' ) : 'text',
 				'execution_pattern'   => 'inline',
-				'profile_id'          => '' !== $profile_id ? $profile_id : ( $is_image_editing ? 'wp-ai.image-editing' : 'text.balanced' ),
+				'profile_id'          => '' !== $profile_id ? $profile_id : ( $is_image_editing ? 'wp-ai.image-editing' : $default_profile ),
 				'input'               => array(
 					'site_url'           => $site_url,
 					'platform_kind'      => 'wordpress',

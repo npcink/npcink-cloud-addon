@@ -59,6 +59,37 @@ function maca_wordpress_operation_request( string $task, array $scene_request, a
 	);
 }
 
+foreach ( array(
+	'text_generation' => array( 'source_text' => 'Draft' ),
+	'editorial_notes' => array( 'prompt' => 'Review this paragraph.' ),
+) as $profile_task => $profile_scene ) {
+	foreach ( array( null, '', " \t\n", 'text.balanced', 'custom.text' ) as $provided_profile ) {
+		$options = null === $provided_profile ? array() : array( 'profile_id' => $provided_profile );
+		$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+			maca_wordpress_operation_request( $profile_task, $profile_scene, $options ), 'site_test', 'https://wordpress.example.test', '0.1.3-test'
+		);
+		$expected = '' === trim( (string) $provided_profile ) ? 'text.ai' : $provided_profile;
+		maca_assert( ! is_wp_error( $normalized ) && 'text' === $normalized['execution_kind'] && $expected === $normalized['profile_id'], $profile_task . ' defaults only missing or blank profiles: ' . json_encode( $options ) );
+	}
+}
+
+$media_scene = array( 'source_artifact_id' => 'art_' . str_repeat( 'a', 32 ), 'prompt' => 'Describe the subject.' );
+foreach ( array(
+	'alt_text_suggest' => array( 'vision.ai', 'vision' ),
+	'image_editing'    => array( 'wp-ai.image-editing', 'image_generation' ),
+) as $media_task => $media_contract ) {
+	foreach ( array( array(), array( 'profile_id' => ' ' ), array( 'profile_id' => $media_contract[0] ) ) as $options ) {
+		$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+			maca_wordpress_operation_request( $media_task, $media_scene, $options ), 'site_test', 'https://wordpress.example.test', '0.1.3-test'
+		);
+		maca_assert(
+			! is_wp_error( $normalized ) && 'vision' === $normalized['ability_family'] && $media_contract[1] === $normalized['execution_kind']
+			&& 'text.ai' !== $normalized['profile_id'] && ( $media_contract[0] !== ( $options['profile_id'] ?? '' ) || $media_contract[0] === $normalized['profile_id'] ),
+			$media_task . ' stays outside the text default: ' . json_encode( $options )
+		);
+	}
+}
+
 $before_retired_calls = count( $GLOBALS['maca_http_requests'] );
 foreach ( array( 'title_generation', 'content_summary', 'content_rewrite', 'content_translation', 'image_prompt_generation', 'slug_generation', 'block_container_label_generation' ) as $task ) {
 	foreach ( array( false, true ) as $with_projection ) {
