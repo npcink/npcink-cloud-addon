@@ -497,13 +497,16 @@ The transport request uses the platform-neutral
 top-level `site_id`, and an input connector identity containing canonical
 `site_url`, `platform_kind=wordpress`, `connector_id=npcink-cloud-addon`, the
 active connector version, and `suggestion_only=true`. WordPress-specific task
-semantics live only in the nested `wordpress_operation.v1` contract. Text tasks
-use `execution_kind=text`; the bounded alt-text scene uses
-`execution_kind=vision`.
+semantics live only in the nested `wordpress_operation.v1` contract. The addon supplies a default only when `profile_id` is omitted or blank:
 
-For `text_generation` and `editorial_notes`, an omitted or blank `profile_id`
-defaults to `text.ai`. Explicit IDs (including `text.balanced`) are preserved.
-This default does not apply to `alt_text_suggest` or `image_editing`.
+| Task | `execution_kind` | Default `profile_id` |
+| --- | --- | --- |
+| `text_generation`, `editorial_notes` | `text` | `text.ai` |
+| `alt_text_suggest` | `vision` | `vision.ai` |
+| `image_editing` | `image_generation` | `wp-ai.image-editing` |
+
+Explicit IDs, including the retired `text.balanced`, are passed through without
+rerouting. Cloud decides whether to accept them.
 
 Native `text_generation` sends the actual AI Client user message as
 `source_text`, with optional `system_instruction` and native output schema.
