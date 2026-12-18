@@ -1422,3 +1422,24 @@ foreach ( array( '文', '😀' ) as $character ) {
     $rejected = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( $request, 'site_test', 'https://wordpress.example.test', '0.1.3-test' );
     maca_assert( is_wp_error( $rejected ) && 'cloud_wp_ai_connector_prompt_too_large' === $rejected->get_error_code(), 'Other text tasks retain their character cap after the envelope correction.' );
 }
+
+// The native resolver includes site/user provenance even on otherwise public results.
+foreach ( array(
+	'ai/get-site-info' => array( 'wp_version' => '7.2', 'php_version' => '8.5.13' ),
+	'npcink-workspace/check-post' => array( 'excerpt' => array( 'present' => false ) ),
+	'npcink-workspace/list-terms' => array( 'items' => array( array( 'name' => 'News', 'count' => 0 ) ) ),
+	'npcink-workspace/list-posts' => array( 'items' => array( array( 'reference' => 'post_123456789', 'title' => 'Public', 'published' => '2026-01-01', 'modified' => '2026-01-02' ) ) ),
+) as $ability => $expected ) {
+	$dirty = $expected + array( 'home_url' => 'PRIVATE', 'body' => 'PRIVATE', 'user' => 'PRIVATE' );
+	if ( isset( $dirty['items'] ) ) {
+		$dirty['items'][0]['author'] = 'PRIVATE';
+	}
+	$wrapper = array( 'wp_tool_result' => array( 'ability' => $ability, 'status' => 'success', 'provenance' => array( 'requested_by' => 'PRIVATE' ), 'data' => $dirty ) );
+	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper );
+	maca_assert( $expected === $clean['wp_tool_result']['data'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Only projected response fields leave WordPress.' );
+	$wrapper['wp_tool_result']['status'] = 'error';
+	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper ), 'Never forward raw tool errors.' );
+}
+foreach ( array( 'ai/search-content', 'ai/read-content-bodies', 'ai/find-admin-screens' ) as $blocked ) {
+	maca_assert( ! in_array( $blocked, Npcink_Cloud_Workspace_Batch::TOOLS, true ), 'No unprojected native reads.' );
+}
