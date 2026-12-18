@@ -11,7 +11,10 @@ final class Npcink_Cloud_Workspace_Batch {
 
 	/** Rebuild the transport DTO; never forward WP provenance, raw errors or extra fields. */
 	public static function project( string $ability, $response ): ?array {
-		$result = $response['wp_tool_result'] ?? null;
+		if ( ! is_array( $response ) || ! is_array( $response['wp_tool_result'] ?? null ) ) {
+			return null;
+		}
+		$result = $response['wp_tool_result'];
 		$data   = $result['data'] ?? null;
 		if ( ! is_array( $data ) || ( $result['ability'] ?? null ) !== $ability || 'success' !== ( $result['status'] ?? null ) ) {
 			return null;
@@ -25,7 +28,7 @@ final class Npcink_Cloud_Workspace_Batch {
 			}
 		} elseif ( 'npcink-workspace/check-post' === $ability ) {
 			foreach ( array( 'excerpt' => 'present', 'featured_media' => 'assigned', 'categories' => 'assigned' ) as $key => $field ) {
-				if ( is_bool( $data[ $key ][ $field ] ?? null ) ) {
+				if ( is_array( $data[ $key ] ?? null ) && is_bool( $data[ $key ][ $field ] ?? null ) ) {
 					$out[ $key ] = array( $field => $data[ $key ][ $field ] );
 				}
 			}
@@ -39,6 +42,9 @@ final class Npcink_Cloud_Workspace_Batch {
 			}
 			$fields = 'npcink-workspace/list-posts' === $ability ? array( 'reference', 'title', 'published', 'modified' ) : array( 'name', 'count' );
 			foreach ( $data['items'] as $row ) {
+				if ( ! is_array( $row ) ) {
+					return null;
+				}
 				$item = array();
 				foreach ( $fields as $field ) {
 					$value = $row[ $field ] ?? null;
@@ -58,6 +64,9 @@ final class Npcink_Cloud_Workspace_Batch {
 			return false;
 		}
 		foreach ( $calls as $call ) {
+			if ( ! is_array( $call ) ) {
+				return false;
+			}
 			$id   = $call['id'] ?? null;
 			$name = $call['name'] ?? null;
 			$args = $call['arguments'] ?? null;
@@ -148,11 +157,14 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$client = new Npcink_Cloud_Runtime_Client( $config );
 			$response = $client->execute_wordpress_ai_connector_runtime( array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) { self::throw_user_facing( $response->get_error_message() ); }
-			$output = $response['data']['result']['output'] ?? array();
+			if ( ! is_array( $response['data'] ?? null ) || ! is_array( $response['data']['result'] ?? null ) || ! is_array( $response['data']['result']['output'] ?? null ) ) {
+				self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
+			}
+			$output = $response['data']['result']['output'];
 			$parts  = array();
 			$calls  = $output['function_calls'] ?? array();
 			$text   = $output['output_text'] ?? null;
-			if ( is_array( $output ) && array_key_exists( 'function_calls', $output ) ) {
+			if ( array_key_exists( 'function_calls', $output ) ) {
 				if ( null !== $text || ! is_array( $calls ) || ! Npcink_Cloud_Workspace_Batch::valid( $calls, $declared, $call_names, 'wp_get_ability' ) ) {
 					self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
 				}

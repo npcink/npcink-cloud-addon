@@ -1443,3 +1443,11 @@ foreach ( array(
 foreach ( array( 'ai/search-content', 'ai/read-content-bodies', 'ai/find-admin-screens' ) as $blocked ) {
 	maca_assert( ! in_array( $blocked, Npcink_Cloud_Workspace_Batch::TOOLS, true ), 'No unprojected native reads.' );
 }
+foreach ( array( null, 'bad', 42, new stdClass() ) as $malformed ) {
+	maca_assert( ! $batch_valid( array( $first_call, $malformed ) ), 'Malformed call cannot pass batch validation.' );
+	$ability = 'npcink-workspace/list-posts';
+	$invalid_row = array( 'ability' => $ability, 'status' => 'success', 'data' => array( 'items' => array( $malformed ) ) );
+	foreach ( array( $malformed, array( 'wp_tool_result' => $malformed ), array( 'wp_tool_result' => $invalid_row ) ) as $bad_result ) {
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $bad_result ), 'Malformed Workspace history fails closed.' );
+	}
+}

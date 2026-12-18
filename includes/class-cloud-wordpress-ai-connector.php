@@ -581,7 +581,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			if ( ! self::is_cloud_connector_available() || ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 				return false;
 			}
-			if ( self::WORKSPACE_MODEL_ID === $model_id ) { return null !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get(); }
+			if ( self::WORKSPACE_MODEL_ID === $model_id ) { return class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Model' ) && null !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get(); }
 			$mapping = array( self::MODEL_ID => 'text_generation', self::VISION_MODEL_ID => 'vision', self::IMAGE_MODEL_ID => 'image_generation' );
 			if ( ! isset( $mapping[ $model_id ] ) ) {
 				return false;

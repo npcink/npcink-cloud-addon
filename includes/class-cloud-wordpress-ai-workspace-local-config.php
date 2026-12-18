@@ -37,7 +37,10 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Local_Config' ) ) {
 
 			$base_url = untrailingslashit( trim( (string) ( $config['base_url'] ?? '' ) ) );
 			$parts    = wp_parse_url( $base_url );
-			$port     = absint( $parts['port'] ?? 0 );
+			if ( ! is_array( $parts ) ) {
+				return null;
+			}
+			$port = absint( $parts['port'] ?? 0 );
 			if (
 				'http' !== strtolower( (string) ( $parts['scheme'] ?? '' ) )
 				|| '127.0.0.1' !== (string) ( $parts['host'] ?? '' )
