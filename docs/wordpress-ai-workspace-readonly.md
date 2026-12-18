@@ -2,7 +2,7 @@
 
 ## 当前状态：仅本机只读试用
 
-**验收分层（2026-12-19）**：本地模型只验证联通。效果测试用 DeepSeek Flash；[首轮合成任务与阻塞项](wordpress-ai-workspace-flash-evaluation.md)不能替代两端真实验收。站点未切换到 Flash。
+**验收分层（2026-12-19）**：本地模型只验证联通。效果测试用 DeepSeek Flash；[首轮合成任务与阻塞项](wordpress-ai-workspace-flash-evaluation.md)不能替代两端真实验收。站点未切换到 Flash。隔离候选已支持每轮一至两个调用、七项工具；[双入口实测及放行条件](wordpress-ai-workspace-flash-evaluation.md#第二轮隔离-wordpress-双入口实测2026-12-19)。以下四工具记录描述原站点挂载包。
 
 **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 见 Toolbox `docs/platform/README.md` 的 AI 入口优先原则。优先让用户留在原工作区；新增独立界面要有真实任务差异作为依据。
 

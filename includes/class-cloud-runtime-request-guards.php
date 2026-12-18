@@ -205,7 +205,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				if ( array_diff( array_keys( $scene_request ), $allowed ) || ! is_array( $scene_request['messages'] ?? null ) || ! is_array( $scene_request['tools'] ?? null ) ) {
 					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'Workspace read-only requests require bounded messages and tools.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 				}
-				if ( count( $scene_request['messages'] ) > 24 || count( $scene_request['tools'] ) > 4 ) {
+				if ( count( $scene_request['messages'] ) > 24 || count( $scene_request['tools'] ) > 7 ) {
 					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'Workspace read-only history or tool count exceeds the transport limit.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
 				}
 				$instruction = array_key_exists( 'system_instruction', $scene_request ) ? $scene_request['system_instruction'] : '';

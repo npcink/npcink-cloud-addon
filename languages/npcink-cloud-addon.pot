@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T15:10:59+00:00\n"
+"POT-Creation-Date: 2026-12-18T16:50:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -3544,38 +3544,39 @@ msgstr ""
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:32
+#: includes/class-cloud-wordpress-ai-workspace-model.php:66
 msgid "Workspace read-only request is not supported."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:44
+#: includes/class-cloud-wordpress-ai-workspace-model.php:78
+#: includes/class-cloud-wordpress-ai-workspace-model.php:92
 msgid "Workspace history is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:50
+#: includes/class-cloud-wordpress-ai-workspace-model.php:84
 msgid "Workspace function call is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:51
+#: includes/class-cloud-wordpress-ai-workspace-model.php:85
 msgid "Workspace function response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:52
+#: includes/class-cloud-wordpress-ai-workspace-model.php:86
 msgid "Workspace history contains unsupported output."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:54
+#: includes/class-cloud-wordpress-ai-workspace-model.php:88
 msgid "Workspace history contains an empty message."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:58
+#: includes/class-cloud-wordpress-ai-workspace-model.php:95
 msgid "Workspace local opt-in is not enabled."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:65
+#: includes/class-cloud-wordpress-ai-workspace-model.php:105
 msgid "Workspace function call response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:66
-msgid "Workspace response must contain one text or tool-call result."
+#: includes/class-cloud-wordpress-ai-workspace-model.php:115
+msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr ""

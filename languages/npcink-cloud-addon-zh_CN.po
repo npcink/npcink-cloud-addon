@@ -3543,38 +3543,39 @@ msgstr "只读工作区请求必须包含受限的消息和工具。"
 msgid "Workspace read-only history or tool count exceeds the transport limit."
 msgstr "只读工作区历史记录或工具数量超过传输限制。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:32
+#: includes/class-cloud-wordpress-ai-workspace-model.php:66
 msgid "Workspace read-only request is not supported."
 msgstr "不支持此只读工作区请求。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:44
+#: includes/class-cloud-wordpress-ai-workspace-model.php:78
+#: includes/class-cloud-wordpress-ai-workspace-model.php:92
 msgid "Workspace history is invalid."
 msgstr "工作区历史记录无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:50
+#: includes/class-cloud-wordpress-ai-workspace-model.php:84
 msgid "Workspace function call is invalid."
 msgstr "工作区工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:51
+#: includes/class-cloud-wordpress-ai-workspace-model.php:85
 msgid "Workspace function response is invalid."
 msgstr "工作区工具返回结果无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:52
+#: includes/class-cloud-wordpress-ai-workspace-model.php:86
 msgid "Workspace history contains unsupported output."
 msgstr "工作区历史记录包含不支持的输出。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:54
+#: includes/class-cloud-wordpress-ai-workspace-model.php:88
 msgid "Workspace history contains an empty message."
 msgstr "工作区历史记录包含空消息。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:58
+#: includes/class-cloud-wordpress-ai-workspace-model.php:95
 msgid "Workspace local opt-in is not enabled."
 msgstr "未启用本机工作区试用。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:65
+#: includes/class-cloud-wordpress-ai-workspace-model.php:105
 msgid "Workspace function call response is invalid."
 msgstr "工作区返回的工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:66
-msgid "Workspace response must contain one text or tool-call result."
-msgstr "工作区响应必须包含一条文本结果或一次工具调用。"
+#: includes/class-cloud-wordpress-ai-workspace-model.php:115
+msgid "Workspace response must contain text or one or two read-only tool calls."
+msgstr "工作区响应必须包含文本或一至两次只读工具调用。"

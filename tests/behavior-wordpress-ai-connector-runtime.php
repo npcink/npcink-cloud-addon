@@ -59,6 +59,37 @@ function maca_wordpress_operation_request( string $task, array $scene_request, a
 	);
 }
 
+require_once dirname( __DIR__ ) . '/includes/class-cloud-wordpress-ai-workspace-model.php';
+$batch_lookup = static function ( $name ) {
+	return new class {
+		public function prepare_input( $args ) {
+			return isset( $args['bad'] ) ? new WP_Error( 'invalid', 'invalid' ) : $args;
+		}
+		public function check_permissions( $args ) {
+			return ! isset( $args['denied'] );
+		}
+	};
+};
+$first_call = array( 'name' => 'wpab__ai__get-site-info', 'id' => 'first', 'arguments' => array() );
+$next_call  = array( 'name' => 'wpab__npcink-workspace__list-posts', 'id' => 'second', 'arguments' => array( 'post_type' => 'post' ) );
+$batch_valid = static function ( array $batch ) use ( $first_call, $next_call, $batch_lookup ) {
+	return Npcink_Cloud_Workspace_Batch::valid(
+		$batch,
+		array( $first_call['name'] => 'ai/get-site-info', $next_call['name'] => 'npcink-workspace/list-posts' ),
+		array( 'earlier' => true ),
+		$batch_lookup
+	);
+};
+maca_assert( $batch_valid( array( $first_call ) ) && $batch_valid( array( $first_call, $next_call ) ), 'One or two approved calls pass preflight.' );
+maca_assert( ! $batch_valid( array() ) && ! $batch_valid( array( $first_call, $next_call, array( 'id' => 'third' ) + $next_call ) ), 'Reject empty or oversized batches.' );
+foreach ( array(
+	array( 'id' => 'first' ), array( 'id' => 'earlier' ), array( 'id' => '' ), array( 'id' => 5 ),
+	array( 'name' => 'wpab__npcink-abilities-toolkit__list-posts' ), array( 'arguments' => 'bad' ),
+	array( 'arguments' => array( 'bad' => true ) ), array( 'arguments' => array( 'denied' => true ) ),
+) as $invalid_call ) {
+	maca_assert( ! $batch_valid( array( $first_call, $invalid_call + $next_call ) ), 'Invalid second call prevents dispatch of the whole batch.' );
+}
+
 $workspace_scene = array(
 	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
 	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
