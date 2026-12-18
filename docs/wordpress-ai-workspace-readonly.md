@@ -1,6 +1,28 @@
 # WordPress AI 1.6.0 工作区：函数调用与只读验证
 
-## 给接手 AI 的结论
+## 当前状态：仅本机只读试用（2026-12-18）
+
+**用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 见 Toolbox `docs/platform/README.md` 的 AI 入口优先原则。优先让用户留在原工作区；新增独立界面要有真实任务差异作为依据。
+
+在 `magick-ai.local/wp-admin/admin.php?page=ai-workspace` 验证了官方会话 → `npcink-cloud-workspace-readonly` → 签名 `/v1/runtime/execute` → 本机 Cloud 测试实例 → Ollama `qwen2.5:3b` → WordPress 执行工具 → 回传回答。站点实际为 WordPress 7.2、AI 1.6.0，网页 PHP 8.5.13（不要用 CLI PHP 版本替代）。这是本机测试路由，不是托管模型、正式计费或发布验收。
+
+- 仅限 `local` 环境、显式开关和本机回环配置。独立 `workspace_readonly` 合同不改变标准文本合同。只取官方声明与 `ai/get-site-info`、`ai/search-content`、`ai/read-content-bodies`、`ai/find-admin-screens` 的交集。只有前两项有本次浏览器调用证据。未接入 Toolkit，未测试写入。
+- Cloud 推理不等于授权。权限检查和执行归 WordPress；`no_store` 约束推理结果，不代表 WordPress 不保存会话或 Cloud 不记录用量。不要向本机试用会话提交敏感资料。若模型不可用，检查挂载路径、本地开关、服务与模型缓存，不要改官方检测结果。
+
+### 同题浏览器对照（一次连续会话，另开新会话复核搜索）
+
+| 按顺序输入 | AI 工作区 | Smart Ask |
+| --- | --- | --- |
+| 当前 PHP 版本是多少？ | 8.5.13，1.20 秒 | 8.5.13，2.16 秒 |
+| 那本站的 WordPress 版本呢？ | 7.2，0.56 秒；复用上轮信息 | 7.2，2.00 秒 |
+| 帮我在本站搜索 Query Monitor，列出最相关的一篇已发布文章的标题和链接。 | 成功，4.48 秒 | HTTP 200 但没有答案，4.54 秒 |
+| 新会话单独问同一搜索题 | 成功，6.15 秒；链接与 WordPress 固定链接一致 | 成功，5.96 秒；显示标题链接及 4 项只读查询 |
+
+时间从提交至接口响应体结束，不含页面渲染。工作区连续三题对应本机 Cloud 5 次成功推理（2、1、2）；Smart Ask 的查询项数不是模型调用数。两端不是受控的同模型、同预算实验，不能做速度、成本或总体胜率排名。Smart Ask 连续搜索失败 `run_6ae4778032304b119d15d8a3ef31d569`，新会话成功 `run_6b17827eedf14784b164d440daedb796`。先查这两次资料选择和回答阶段的差异，不按题加规则，不把相关性当因果。
+
+**决策**：通用站点问答和搜索先用官方入口试用；保留 Smart Ask 作对照，下一轮选择官方没有、能验证用户价值的只读任务，再决定是否接入现有能力。不要因一次样本移除 Smart Ask 或复制整套编排。
+
+## 原始提示与基线诊断
 
 - `#406`（64806a5）更新的是固定界面的简体中文。`magick-ai.local/wp-admin/options-general.php?page=ai-wp-admin` 显示“已配置的 AI 连接器未提供支持函数调用的模型”不是漏译，也不等于 API 密钥错误。先核对站点插件软链接，仓库改动不会自动替换本地挂载包。
 - 官方 `includes/Experiments/AI_Workspace/Function_Calling_Support.php` 遍历已认证连接器的模型选项，寻找 `functionDeclarations`。这是任一模型可用的检测，不保证选中了 Npcink。`REST/Turn_Controller.php` 在有工具但不支持时返回 `no_function_calling`。不要改上游、隐藏提示或用 `wpai_has_function_calling_support` 假报。
@@ -13,9 +35,9 @@
 3. 官方只读闭环通过后才抽取少量 Toolkit 只读能力，逐项核对权限、暴露范围、返回字段与大小。相同自然语言任务、模型及预算对照 Smart Ask，记录完成率、耗时、调用数与失败原因；不复制编排、不按题硬编码、不预设替代结论。
 4. 写操作另用隔离夹具验证预览、明确确认、权限复核、取消、重放和回滚。未确认不写入，最终保存归 WordPress。不得在用户文章或生产环境试验。
 
-任何阶段失败只报告已证实的层级，不继续扩大权限。回滚开发验证只需停掉本地模型服务、移除探针，不切换站点包。跨仓收尾在 Toolbox 运行 `composer quality:matrix` 和 `composer quality:matrix:run`。
+任何阶段失败只报告已证实的层级，不继续扩大权限。下方 CLI 探针的停止方法不适用于已挂载的工作区版本。跨仓收尾在 Toolbox 运行 `composer quality:matrix` 和 `composer quality:matrix:run`。
 
-## 2026-12-18 本地验证记录
+## 早期 CLI 探针记录（接入前，非当前状态）
 
 基线：WordPress 7.1.4、AI 1.6.0、Addon 64806a5、Cloud 74492f61。**第一步的本机 Provider 验证通过，第二步的正式连接器尚未实现。** 两仓开发分支 `codex/workspace-readonly-probe`。历史调查可参考 Cloud 主工作区的 `docs/wordpress-ai-workspace-inventory-2026-12-18.md`（本地调查稿，非接口合同）。
 
@@ -37,6 +59,6 @@ wp --path=/path/to/wordpress --skip-plugins --skip-themes eval-file "$PROBE_ADDO
 
 验收需同时看到 `tool_calls`、`stop` 和 `Success`；失败不自动重试。结束后仅停止自己启动的服务。主工作区和独立工作区不要混用：Python 解释器可复用，但模块从 `PROBE_CLOUD` 加载。不要把脚本中的临时模型和测试能力注册到站点。
 
-### 下一步的最小验收用例
+### 生产前仍需满足的验收条件
 
-保持现有标准文本正反例不变。新增只读回合合同前先明确由 WordPress 约束本轮声明和可回传字段，不能依赖模型自称只读。对未知工具、未授权请求、错配 ID、重复回传和超限内容验证零额外调用。只有新合同经真实签名、模型选择、预算与回执验证，才在隔离站点检查官方工作区的能力检测和真实操作。正式上线前还需独立验证部署版本与完整 CI，不得把本页当作上线记录。
+保持现有标准文本正反例不变。只读回合须明确由 WordPress 约束本轮声明和可回传字段，不能依赖模型自称只读。对未知工具、未授权请求、错配 ID、重复回传和超限内容验证零额外调用。只有新合同经真实签名、模型选择、预算与回执验证，才在隔离站点检查官方工作区的能力检测和真实操作。正式上线前还需独立验证部署版本与完整 CI，不得把本页当作上线记录。
