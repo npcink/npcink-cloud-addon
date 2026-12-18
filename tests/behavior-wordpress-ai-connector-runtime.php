@@ -1431,7 +1431,7 @@ foreach ( array( '文', '😀' ) as $character ) {
 
 // The native resolver includes site/user provenance even on otherwise public results.
 foreach ( array(
-	'ai/get-site-info' => array( 'wp_version' => '7.2', 'php_version' => '8.5.13' ),
+	'ai/get-site-info' => array( 'timezone' => 'Asia/Shanghai', 'wp_version' => '7.2', 'php_version' => '8.5.13' ),
 	'npcink-workspace/check-post' => array( 'excerpt' => array( 'present' => false ) ),
 	'npcink-workspace/list-terms' => array( 'items' => array( array( 'name' => 'News', 'count' => 0 ) ) ),
 	'npcink-workspace/list-posts' => array( 'items' => array( array( 'reference' => 'post_123456789', 'title' => 'Public', 'published' => '2026-01-01', 'modified' => '2026-01-02' ) ) ),
@@ -1505,3 +1505,24 @@ foreach ( array( 'results' => $native_search, 'posts' => $native_body ) as $key 
 	maca_assert( 3 === $clean['wp_tool_result']['data'][ $key ][0]['id'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Native results contain only approved transport fields.' );
 }
 unset( $GLOBALS['maca_filters']['npcink_workspace_public_read_policy'] );
+
+foreach ( array( 'UTC' => true, '+05:30' => true, '-03:00' => true, '+14:01' => false, 'private/path' => false, "UTC\n" => false ) as $zone => $valid_zone ) {
+	$info = array( 'ability' => 'ai/get-site-info', 'status' => 'success', 'data' => array( 'timezone' => $zone ) );
+	maca_assert( $valid_zone === ( null !== Npcink_Cloud_Workspace_Batch::project( 'ai/get-site-info', array( 'wp_tool_result' => $info ) ) ), 'Only canonical zones or bounded offsets.' );
+}
+$entry = static function ( $user, $text ) {
+	return new class( $user, $text ) {
+		public function __construct( private bool $user, private ?string $text ) {}
+		public function getRole() { return $this; }
+		public function isUser() { return $this->user; }
+		public function getParts() { return array( $this ); }
+		public function getText() { return $this->text; }
+	};
+};
+$previous = $entry( true, 'Search public posts' );
+$current = array( $entry( true, 'Which has a thumbnail?' ), $entry( false, null ), $entry( true, null ) );
+$history = array_merge( array( $entry( true, 'older' ), $previous, $entry( false, null ), $entry( true, null ), $entry( false, 'old answer' ) ), $current );
+maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, false ), 'No previous question by default.' );
+maca_assert( array_merge( array( $previous ), $current ) === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Only previous question and intact current calls.' );
+$history[1] = $entry( true, str_repeat( 'x', 1025 ) );
+maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Do not fall back to an older question.' );

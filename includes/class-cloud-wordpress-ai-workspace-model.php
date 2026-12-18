@@ -104,6 +104,38 @@ final class Npcink_Cloud_Workspace_Batch {
 		'npcink-workspace/list-posts', 'npcink-workspace/check-post', 'npcink-workspace/list-terms',
 	);
 
+	/** Keep the current tool chain intact. Never replay prior model output or tool results. */
+	public static function turn_window( array $prompt, bool $allow_previous ): array {
+		$current = 0;
+		$question = null;
+		$previous = null;
+		foreach ( array_values( $prompt ) as $index => $entry ) {
+			if ( ! is_object( $entry ) || ! is_callable( array( $entry, 'getRole' ) ) || ! is_callable( array( $entry, 'getParts' ) ) ) {
+				return array();
+			}
+			if ( ! $entry->getRole()->isUser() ) {
+				continue;
+			}
+			$parts = $entry->getParts();
+			foreach ( $parts as $part ) {
+				if ( ! is_object( $part ) || ! is_callable( array( $part, 'getText' ) ) ) {
+					return array();
+				}
+				if ( null !== $part->getText() ) {
+					$current = $index;
+					$previous = $question;
+					$question = 1 === count( $parts ) && strlen( $part->getText() ) <= 1024 ? $entry : null;
+					break;
+				}
+			}
+		}
+		$window = array_slice( $prompt, $current );
+		if ( $allow_previous && null !== $previous ) {
+			array_unshift( $window, $previous );
+		}
+		return $window;
+	}
+
 	/** Rebuild the transport DTO; never forward WP provenance, raw errors or extra fields. */
 	public static function project( string $ability, $response, array $arguments = array() ): ?array {
 		if ( ! is_array( $response ) || ! is_array( $response['wp_tool_result'] ?? null ) ) {
@@ -129,6 +161,10 @@ final class Npcink_Cloud_Workspace_Batch {
 			}
 			$out = Npcink_Cloud_Workspace_Public_Reads::project( $ability, $data );
 		} elseif ( 'ai/get-site-info' === $ability ) {
+			$zone = $data['timezone'] ?? null;
+			if ( is_string( $zone ) && ( in_array( $zone, DateTimeZone::listIdentifiers(), true ) || preg_match( '/^[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00)$/D', $zone ) ) ) {
+				$out['timezone'] = $zone;
+			}
 			foreach ( array( 'wp_version', 'php_version' ) as $field ) {
 				if ( is_string( $data[ $field ] ?? null ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $data[ $field ] ) ) {
 					$out[ $field ] = $data[ $field ];
@@ -236,6 +272,9 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				if ( isset( $declared[ $name ] ) ) { continue; }
 				$parameters = $declaration->getParameters();
 				$description = (string) $declaration->getDescription();
+				if ( 'ai/get-site-info' === $ability ) {
+					$description = 'Returns the site timezone and, when authorized, WordPress and PHP versions only.';
+				}
 				if ( ! in_array( $ability, Npcink_Cloud_Workspace_Batch::TOOLS, true ) ) {
 					$projected = is_array( $parameters ) ? Npcink_Cloud_Workspace_Public_Reads::declaration( $ability, $parameters ) : null;
 					if ( ! $projected ) { continue; }
@@ -244,33 +283,18 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				$declared[ $name ] = $ability;
 				$tools[] = array( 'type' => 'function', 'name' => $name, 'description' => $description, 'parameters' => $parameters, 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) );
 			}
-			// Never replay prior native reads: their post visibility and references may have changed.
-			$prior_read = false;
-			$offset = 0;
-			foreach ( array_values( $prompt ) as $index => $entry ) {
-				if ( ! is_callable( array( $entry, 'getParts' ) ) || ! is_callable( array( $entry, 'getRole' ) ) ) {
-					self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) );
-				}
-				foreach ( $entry->getParts() as $part ) {
-					if ( $prior_read && $entry->getRole()->isUser() && null !== $part->getText() ) {
-						$offset = $index;
-						$prior_read = false;
-					}
-					if ( $part->getType()->isFunctionCall() && in_array( $part->getFunctionCall()->getName(), array( 'wpab__ai__search-content', 'wpab__ai__read-content-bodies' ), true ) ) {
-						$prior_read = true;
-					}
-				}
-			}
 			$messages = array(); $ids = array(); $call_names = array();
-			foreach ( array_slice( $prompt, $offset ) as $message ) {
+			$context = defined( 'NPCINK_WORKSPACE_PREVIOUS_QUESTION' ) && true === NPCINK_WORKSPACE_PREVIOUS_QUESTION;
+			foreach ( Npcink_Cloud_Workspace_Batch::turn_window( $prompt, $context ) as $message ) {
 				if ( ! method_exists( $message, 'getRole' ) ) { self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) ); }
 				$is_user = $message->getRole()->isUser();
 				$parts = array();
 				foreach ( $message->getParts() as $part ) {
+					if ( ! is_object( $part ) ) { self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) ); }
 					$type = method_exists( $part, 'getType' ) ? $part->getType() : null;
 					if ( null !== $part->getText() ) { $parts[] = array( 'type' => 'text', 'text' => $part->getText() ); continue; }
-					if ( null !== $type && $type->isFunctionCall() ) { $call = $part->getFunctionCall(); $id = (string) $call->getId(); $name = (string) $call->getName(); if ( '' === $id || ! isset( $declared[ $name ] ) || $is_user || isset( $call_names[ $id ] ) || count( $ids ) >= 2 ) { self::throw_user_facing( __( 'Workspace function call is invalid.', 'npcink-cloud-addon' ) ); } $args = is_array( $call->getArgs() ) ? $call->getArgs() : array(); if ( array() === $args ) { $args = (object) array(); } $ids[ $id ] = (array) $args; $call_names[ $id ] = $name; $parts[] = array( 'type' => 'function_call', 'id' => $id, 'name' => $name, 'arguments' => $args ); continue; }
-					if ( null !== $type && $type->isFunctionResponse() ) { $response = $part->getFunctionResponse(); $id = (string) $response->getId(); $name = (string) $response->getName(); if ( '' === $id || ! $is_user || ! isset( $ids[ $id ] ) || ! isset( $call_names[ $id ] ) || $name !== $call_names[ $id ] ) { self::throw_user_facing( __( 'Workspace function response is invalid.', 'npcink-cloud-addon' ) ); }
+					if ( is_object( $part ) && null !== $type && $type->isFunctionCall() ) { $call = $part->getFunctionCall(); $id = (string) $call->getId(); $name = (string) $call->getName(); if ( '' === $id || ! isset( $declared[ $name ] ) || $is_user || isset( $call_names[ $id ] ) || count( $ids ) >= 2 ) { self::throw_user_facing( __( 'Workspace function call is invalid.', 'npcink-cloud-addon' ) ); } $args = is_array( $call->getArgs() ) ? $call->getArgs() : array(); if ( array() === $args ) { $args = (object) array(); } $ids[ $id ] = (array) $args; $call_names[ $id ] = $name; $parts[] = array( 'type' => 'function_call', 'id' => $id, 'name' => $name, 'arguments' => $args ); continue; }
+					if ( is_object( $part ) && null !== $type && $type->isFunctionResponse() ) { $response = $part->getFunctionResponse(); $id = (string) $response->getId(); $name = (string) $response->getName(); if ( '' === $id || ! $is_user || ! isset( $ids[ $id ] ) || ! isset( $call_names[ $id ] ) || $name !== $call_names[ $id ] ) { self::throw_user_facing( __( 'Workspace function response is invalid.', 'npcink-cloud-addon' ) ); }
 						$projected = Npcink_Cloud_Workspace_Batch::project( $declared[ $name ], $response->getResponse(), $ids[ $id ] );
 						if ( null === $projected ) {
 							self::throw_user_facing( __( 'Workspace function response is invalid.', 'npcink-cloud-addon' ) );
@@ -284,7 +308,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				if ( array() === $parts ) { self::throw_user_facing( __( 'Workspace history contains an empty message.', 'npcink-cloud-addon' ) ); }
 				$messages[] = array( 'role' => $is_user ? 'user' : 'model', 'parts' => $parts );
 			}
-			if ( $ids || ! $tools ) {
+			if ( ! $messages || $ids || ! $tools ) {
 				self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) );
 			}
 			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get();

@@ -4,9 +4,9 @@
 
 **当前试用合同：默认四项，公开读取另行开启。** 本地模型只检查联通，效果用 DeepSeek Flash；[评估及历史记录](wordpress-ai-workspace-flash-evaluation.md)。保留 Smart Ask 对照。以下旧挂载记录不是当前外发许可。
 
-- 默认范围：`ai/get-site-info` 仅版本号，Toolkit 的 `list-posts`、`check-post`、`list-terms` 需站点启用。后台页面发现、写入和任意工具不开放。
+- 默认范围：`ai/get-site-info` 仅有效时区和获准读取的版本号，Toolkit 的 `list-posts`、`check-post`、`list-terms` 需站点启用。后台页面发现、写入和任意工具不开放。
 - 在 local 管理员试用中，除 Addon 本机连接开关外，同时开启 `NPCINK_WORKSPACE_READONLY_PILOT` 和 `NPCINK_WORKSPACE_PUBLIC_READS`，并由 Toolkit 提供 `npcink_workspace_public_read_policy`，才允许额外声明 `ai/search-content` 与 `ai/read-content-bodies`。关掉公开读取开关即可撤回这两项。
-- 搜索仅限公开、无密码文章和页面，每次最多五条 ID、标题和链接。正文只读本次提问中查到的 ID，每次最多两篇，每篇最多 3000 字静态纯文本，标明是否截断。权限和重新核实公开性归 WordPress；不直接转发原生渲染正文。新问题不重放旧原生读取链，追问请带关键词以便重新搜索。
+- 搜索仅限公开、无密码文章和页面，每次最多五条 ID、标题和链接。正文只读本次提问中查到的 ID，每次最多两篇，每篇最多 3000 字静态纯文本，标明是否截断。权限和重新核实公开性归 WordPress；不直接转发原生渲染正文。新问题不重放旧回答、正文或工具链。默认只发当前轮；显式启用 `NPCINK_WORKSPACE_PREVIOUS_QUESTION` 后，最多附上一个旧问题（上一条用户单段文本，不超过 1024 字节）。宿主需只对已获授权的新对话提供足够回放窗口。不会从更早的问题补位；上轮引用失效，按需重新检索。指代不清时请带关键词。
 - 公开不代表无个人信息。请新开会话，只提交适合外发的内容。`no_store` 不阻止 WordPress 本地保存聊天和工具结果。回退时先关闭本机试用，再恢复配套插件；旧挂载不可直连外部模型。
 
 **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 见 Toolbox `docs/platform/README.md` 的 AI 入口优先原则。优先让用户留在原工作区；新增独立界面要有真实任务差异作为依据。
