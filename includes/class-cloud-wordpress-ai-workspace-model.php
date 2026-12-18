@@ -41,6 +41,15 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			unset( $properties['ids']['description'] );
 			$description = 'Read public plain text for one or two IDs returned by search-content in this user turn. Check truncated before summarizing.';
 		}
+		$required = $schema['required'] ?? array();
+		if ( ! is_array( $required ) ) {
+			return null;
+		}
+		foreach ( $required as $field ) {
+			if ( ! is_string( $field ) || ! isset( $properties[ $field ] ) ) {
+				return null;
+			}
+		}
 		$schema['properties'] = $properties;
 		return array( $description, $schema );
 	}
@@ -132,6 +141,9 @@ final class Npcink_Cloud_Workspace_Batch {
 				}
 			}
 		} elseif ( in_array( $ability, array( 'npcink-workspace/list-posts', 'npcink-workspace/list-terms' ), true ) && is_array( $data['items'] ?? null ) ) {
+			if ( count( $data['items'] ) > 20 ) {
+				return null;
+			}
 			$out['items'] = array();
 			foreach ( array( 'page', 'total', 'truncated' ) as $field ) {
 				$value = $data[ $field ] ?? null;
@@ -147,7 +159,7 @@ final class Npcink_Cloud_Workspace_Batch {
 				$item = array();
 				foreach ( $fields as $field ) {
 					$value = $row[ $field ] ?? null;
-					if ( 'count' === $field ? ! is_int( $value ) : ! is_string( $value ) ) {
+					if ( 'count' === $field ? ! is_int( $value ) : ( ! is_string( $value ) || strlen( $value ) > 2048 ) ) {
 						return null;
 					}
 					$item[ $field ] = $value;

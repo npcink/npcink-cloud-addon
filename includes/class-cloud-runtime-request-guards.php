@@ -1588,17 +1588,17 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		 * @param mixed $value Raw request value.
 		 * @return string
 		 */
-		private static function find_forbidden_wordpress_ai_connector_key( $value, bool $workspace = false ): string {
+		private static function find_forbidden_wordpress_ai_connector_key( $value, bool $workspace = false, array $path = array() ): string {
 			if ( ! is_array( $value ) ) {
 				return '';
 			}
 
 			foreach ( $value as $key => $item ) {
 				$normalized_key = sanitize_key( str_replace( '-', '_', (string) $key ) );
-				if ( in_array( $normalized_key, self::WP_AI_CONNECTOR_FORBIDDEN_KEYS, true ) && ! ( $workspace && in_array( $normalized_key, array( 'messages', 'tools' ), true ) ) ) {
+				if ( in_array( $normalized_key, self::WP_AI_CONNECTOR_FORBIDDEN_KEYS, true ) && ! ( $workspace && array( 'operation_contract', 'request' ) === $path && in_array( $key, array( 'messages', 'tools' ), true ) ) ) {
 					return $normalized_key;
 				}
-				$nested = self::find_forbidden_wordpress_ai_connector_key( $item, $workspace );
+				$nested = self::find_forbidden_wordpress_ai_connector_key( $item, $workspace, $workspace ? array_merge( $path, array( $key ) ) : array() );
 				if ( '' !== $nested ) {
 					return $nested;
 				}

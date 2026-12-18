@@ -94,6 +94,12 @@ $workspace_scene = array(
 	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
 	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
 );
+foreach ( array( 'messages', 'tools' ) as $nested_key ) {
+	$nested_scene = $workspace_scene;
+	$nested_scene['tools'][0]['parameters'][ $nested_key ] = array();
+	$invalid = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( maca_wordpress_operation_request( 'workspace_readonly', $nested_scene ), 'site_test', 'https://wordpress.example.test', '0.1.3-test' );
+	maca_assert( is_wp_error( $invalid ) && 'cloud_wp_ai_connector_chat_shape_not_allowed' === $invalid->get_error_code(), 'Workspace exemptions do not recurse.' );
+}
 foreach ( array( null, true, false, '512', 1.5, array( 1 ), -1, 0, 1, 16384, 16385 ) as $limit ) {
 	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
 		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + array( 'max_tokens' => $limit ) ),
@@ -1472,6 +1478,12 @@ $policy = new class {
 };
 $provide_policy = static fn() => $policy;
 add_filter( 'npcink_workspace_public_read_policy', $provide_policy );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema + array( 'required' => array( 'status' ) ) ), 'Never declare an impossible editor-only requirement.' );
+foreach ( array( array_fill( 0, 21, array( 'name' => 'tag', 'count' => 1 ) ), array( array( 'name' => str_repeat( 'x', 2049 ), 'count' => 1 ) ) ) as $oversized ) {
+	$terms = 'npcink-workspace/list-terms';
+	$payload = array( 'wp_tool_result' => array( 'ability' => $terms, 'status' => 'success', 'data' => array( 'items' => $oversized ) ) );
+	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $terms, $payload ), 'Reject oversized Workspace lists and labels.' );
+}
 $public_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema )[1]['properties'];
 maca_assert( ! isset( $public_schema['status'] ) && 5 === $public_schema['per_page']['maximum'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
 $body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];
