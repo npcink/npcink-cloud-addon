@@ -1,6 +1,8 @@
 # WordPress AI 1.6.0 工作区：函数调用与只读验证
 
-## 当前状态：仅本机只读试用（2026-12-18）
+## 当前状态：仅本机只读试用
+
+**验收分层（2026-12-19）**：本地模型只验证联通。效果测试用 DeepSeek Flash；[首轮合成任务与阻塞项](wordpress-ai-workspace-flash-evaluation.md)不能替代两端真实验收。站点未切换到 Flash。
 
 **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 见 Toolbox `docs/platform/README.md` 的 AI 入口优先原则。优先让用户留在原工作区；新增独立界面要有真实任务差异作为依据。
 
@@ -9,7 +11,7 @@
 - 仅限 `local` 环境、显式开关和本机回环配置。独立 `workspace_readonly` 合同不改变标准文本合同。只取官方声明与 `ai/get-site-info`、`ai/search-content`、`ai/read-content-bodies`、`ai/find-admin-screens` 的交集。只有前两项有本次浏览器调用证据。未接入 Toolkit，未测试写入。
 - Cloud 推理不等于授权。权限检查和执行归 WordPress；`no_store` 约束推理结果，不代表 WordPress 不保存会话或 Cloud 不记录用量。不要向本机试用会话提交敏感资料。若模型不可用，检查挂载路径、本地开关、服务与模型缓存，不要改官方检测结果。
 
-### 同题浏览器对照（一次连续会话，另开新会话复核搜索）
+### 本机联通记录（不参与效果、速度或产品优劣判断）
 
 | 按顺序输入 | AI 工作区 | Smart Ask |
 | --- | --- | --- |

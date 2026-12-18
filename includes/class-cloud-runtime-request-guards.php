@@ -213,8 +213,8 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					return new WP_Error( 'cloud_wp_ai_connector_system_instruction_invalid', __( 'WordPress AI system_instruction must be a string.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 				}
 				$scene_request['system_instruction'] = trim( $instruction );
-				$scene_request['max_tokens'] = absint( $scene_request['max_tokens'] ?? 16384 );
-				if ( $scene_request['max_tokens'] < 1 || $scene_request['max_tokens'] > 16384 ) {
+				$scene_request['max_tokens'] = array_key_exists( 'max_tokens', $scene_request ) ? $scene_request['max_tokens'] : 16384;
+				if ( ! is_int( $scene_request['max_tokens'] ) || $scene_request['max_tokens'] < 1 || $scene_request['max_tokens'] > 16384 ) {
 					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'WordPress AI max_tokens is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 				}
 			}

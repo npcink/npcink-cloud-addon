@@ -63,6 +63,20 @@ $workspace_scene = array(
 	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
 	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
 );
+foreach ( array( null, true, false, '512', 1.5, array( 1 ), -1, 0, 1, 16384, 16385 ) as $limit ) {
+	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + array( 'max_tokens' => $limit ) ),
+		'site_test',
+		'https://wordpress.example.test',
+		'0.1.3-test'
+	);
+	maca_assert(
+		in_array( $limit, array( 1, 16384 ), true )
+			? ! is_wp_error( $normalized ) && $limit === ( $normalized['input']['operation_contract']['request']['max_tokens'] ?? null )
+			: is_wp_error( $normalized ) && 'cloud_wp_ai_workspace_contract_invalid' === $normalized->get_error_code(),
+		'Workspace accepts only integer token limits in range: ' . json_encode( $limit )
+	);
+}
 foreach ( array(
 	'absent'  => array( array(), '' ),
 	'padded'  => array( array( 'system_instruction' => '  Use the read-only tool.  ' ), 'Use the read-only tool.' ),
