@@ -501,6 +501,10 @@ semantics live only in the nested `wordpress_operation.v1` contract. Text tasks
 use `execution_kind=text`; the bounded alt-text scene uses
 `execution_kind=vision`.
 
+For `text_generation` and `editorial_notes`, an omitted or blank `profile_id`
+defaults to `text.ai`. Explicit IDs (including `text.balanced`) are preserved.
+This default does not apply to `alt_text_suggest` or `image_editing`.
+
 Native `text_generation` sends the actual AI Client user message as
 `source_text`, with optional `system_instruction` and native output schema.
 Embedded content tags remain opaque source text. A
