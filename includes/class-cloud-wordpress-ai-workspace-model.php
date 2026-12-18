@@ -1,0 +1,72 @@
+<?php
+/** Bounded WordPress AI 1.6 read-only Workspace model. */
+declare(strict_types=1);
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInterface' ) && interface_exists( 'WordPress\AiClient\Providers\Models\TextGeneration\Contracts\TextGenerationModelInterface' ) && ! class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Model' ) ) {
+	final class Npcink_Cloud_WordPress_AI_Workspace_Model extends Npcink_Cloud_WordPress_AI_Scene_Model implements \WordPress\AiClient\Providers\Models\Contracts\ModelInterface, \WordPress\AiClient\Providers\Models\TextGeneration\Contracts\TextGenerationModelInterface {
+		private const ALLOWED = array( 'ai/search-content', 'ai/read-content-bodies', 'ai/get-site-info', 'ai/find-admin-screens' );
+
+		/**
+		 * Returns metadata for the opt-in read-only Workspace connector.
+		 *
+		 * @return \WordPress\AiClient\Providers\Models\DTO\ModelMetadata
+		 */
+		public static function build_metadata(): \WordPress\AiClient\Providers\Models\DTO\ModelMetadata {
+			return new \WordPress\AiClient\Providers\Models\DTO\ModelMetadata(
+				Npcink_Cloud_WordPress_AI_Connector::WORKSPACE_MODEL_ID,
+				'Npcink Cloud Workspace Read-only',
+				array( \WordPress\AiClient\Providers\Models\Enums\CapabilityEnum::textGeneration(), \WordPress\AiClient\Providers\Models\Enums\CapabilityEnum::chatHistory() ),
+				array(
+					new \WordPress\AiClient\Providers\Models\DTO\SupportedOption( \WordPress\AiClient\Providers\Models\Enums\OptionEnum::inputModalities(), array( array( \WordPress\AiClient\Messages\Enums\ModalityEnum::text() ) ) ),
+					new \WordPress\AiClient\Providers\Models\DTO\SupportedOption( \WordPress\AiClient\Providers\Models\Enums\OptionEnum::outputModalities(), array( array( \WordPress\AiClient\Messages\Enums\ModalityEnum::text() ) ) ),
+					new \WordPress\AiClient\Providers\Models\DTO\SupportedOption( \WordPress\AiClient\Providers\Models\Enums\OptionEnum::functionDeclarations() ),
+					new \WordPress\AiClient\Providers\Models\DTO\SupportedOption( \WordPress\AiClient\Providers\Models\Enums\OptionEnum::systemInstruction() ),
+					new \WordPress\AiClient\Providers\Models\DTO\SupportedOption( \WordPress\AiClient\Providers\Models\Enums\OptionEnum::maxTokens() ),
+				)
+			);
+		}
+		public function generateTextResult( array $prompt ): \WordPress\AiClient\Results\DTO\GenerativeAiResult {
+			Npcink_Cloud_WordPress_AI_Connector::record_cloud_run_id( '' );
+			Npcink_Cloud_WordPress_AI_Connector::reset_runtime_failure_evidence();
+			self::assert_connector_approved();
+			if ( null !== $this->config->getWebSearch() || count( $prompt ) < 1 || count( $prompt ) > 24 ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
+			$declared = array(); $tools = array();
+			foreach ( (array) $this->config->getFunctionDeclarations() as $declaration ) {
+				$name = (string) $declaration->getName();
+				if ( 0 !== strpos( $name, 'wpab__' ) ) { continue; }
+				$ability = str_replace( '__', '/', substr( $name, 6 ) );
+				if ( ! in_array( $ability, self::ALLOWED, true ) || isset( $declared[ $name ] ) ) { continue; }
+				$declared[ $name ] = true;
+				$tools[] = array( 'type' => 'function', 'name' => $name, 'description' => (string) $declaration->getDescription(), 'parameters' => $declaration->getParameters(), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) );
+			}
+			$messages = array(); $ids = array(); $call_names = array();
+			foreach ( $prompt as $message ) {
+				if ( ! method_exists( $message, 'getRole' ) ) { self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) ); }
+				$is_user = $message->getRole()->isUser();
+				$parts = array();
+				foreach ( $message->getParts() as $part ) {
+					$type = method_exists( $part, 'getType' ) ? $part->getType() : null;
+					if ( null !== $part->getText() ) { $parts[] = array( 'type' => 'text', 'text' => $part->getText() ); continue; }
+					if ( null !== $type && $type->isFunctionCall() ) { $call = $part->getFunctionCall(); $id = (string) $call->getId(); $name = (string) $call->getName(); if ( '' === $id || ! isset( $declared[ $name ] ) || isset( $ids[ $id ] ) ) { self::throw_user_facing( __( 'Workspace function call is invalid.', 'npcink-cloud-addon' ) ); } $args = is_array( $call->getArgs() ) ? $call->getArgs() : array(); if ( array() === $args ) { $args = (object) array(); } $ids[ $id ] = true; $call_names[ $id ] = $name; $parts[] = array( 'type' => 'function_call', 'id' => $id, 'name' => $name, 'arguments' => $args ); continue; }
+					if ( null !== $type && $type->isFunctionResponse() ) { $response = $part->getFunctionResponse(); $id = (string) $response->getId(); $name = (string) $response->getName(); if ( '' === $id || ! isset( $ids[ $id ] ) || ! isset( $call_names[ $id ] ) || $name !== $call_names[ $id ] ) { self::throw_user_facing( __( 'Workspace function response is invalid.', 'npcink-cloud-addon' ) ); } unset( $ids[ $id ] ); $parts[] = array( 'type' => 'function_response', 'id' => $id, 'name' => $name, 'response' => is_array( $response->getResponse() ) ? $response->getResponse() : array( 'value' => $response->getResponse() ) ); continue; }
+					self::throw_user_facing( __( 'Workspace history contains unsupported output.', 'npcink-cloud-addon' ) );
+				}
+				if ( array() === $parts ) { self::throw_user_facing( __( 'Workspace history contains an empty message.', 'npcink-cloud-addon' ) ); }
+				$messages[] = array( 'role' => $is_user ? 'user' : 'model', 'parts' => $parts );
+			}
+			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get();
+			if ( null === $config ) { self::throw_user_facing( __( 'Workspace local opt-in is not enabled.', 'npcink-cloud-addon' ) ); }
+			$client = new Npcink_Cloud_Runtime_Client( $config );
+			$response = $client->execute_wordpress_ai_connector_runtime( array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?: 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
+			if ( is_wp_error( $response ) ) { self::throw_user_facing( $response->get_error_message() ); }
+			$result = is_array( $response['data']['result'] ?? null ) ? $response['data']['result'] : array(); $output = is_array( $result['output'] ?? null ) ? $result['output'] : array(); $calls = is_array( $output['function_calls'] ?? null ) ? $output['function_calls'] : array(); $text = $output['output_text'] ?? null;
+			$parts = array();
+			if ( is_string( $text ) && '' !== trim( $text ) ) { $parts[] = new \WordPress\AiClient\Messages\DTO\MessagePart( trim( $text ) ); }
+			foreach ( $calls as $call ) { if ( ! is_array( $call ) || ! isset( $declared[ (string) ( $call['name'] ?? '' ) ], $call['id'] ) ) { self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) ); } $parts[] = new \WordPress\AiClient\Messages\DTO\MessagePart( new \WordPress\AiClient\Tools\DTO\FunctionCall( (string) $call['id'], (string) $call['name'], is_array( $call['arguments'] ?? null ) ? $call['arguments'] : array() ) ); }
+			if ( count( $parts ) !== 1 ) { self::throw_user_facing( __( 'Workspace response must contain one text or tool-call result.', 'npcink-cloud-addon' ) ); }
+			Npcink_Cloud_WordPress_AI_Connector::record_cloud_run_id( (string) ( $response['data']['run_id'] ?? $response['run_id'] ?? '' ) );
+			$reason = $calls ? \WordPress\AiClient\Results\Enums\FinishReasonEnum::toolCalls() : \WordPress\AiClient\Results\Enums\FinishReasonEnum::stop();
+			return new \WordPress\AiClient\Results\DTO\GenerativeAiResult( wp_generate_uuid4(), array( new \WordPress\AiClient\Results\DTO\Candidate( new \WordPress\AiClient\Messages\DTO\ModelMessage( $parts ), $reason ) ), new \WordPress\AiClient\Results\DTO\TokenUsage( 0, 0, 0 ), $this->provider_metadata, $this->metadata );
+		}
+	}
+}

@@ -59,6 +59,30 @@ function maca_wordpress_operation_request( string $task, array $scene_request, a
 	);
 }
 
+$workspace_scene = array(
+	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
+	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
+);
+foreach ( array(
+	'absent'  => array( array(), '' ),
+	'padded'  => array( array( 'system_instruction' => '  Use the read-only tool.  ' ), 'Use the read-only tool.' ),
+	'array'   => array( array( 'system_instruction' => array() ), null ),
+	'null'    => array( array( 'system_instruction' => null ), null ),
+) as $case => list( $instruction_request, $expected_instruction ) ) {
+	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + $instruction_request ),
+		'site_test',
+		'https://wordpress.example.test',
+		'0.1.3-test'
+	);
+	maca_assert(
+		null === $expected_instruction
+			? is_wp_error( $normalized ) && 'cloud_wp_ai_connector_system_instruction_invalid' === $normalized->get_error_code()
+			: ! is_wp_error( $normalized ) && $expected_instruction === ( $normalized['input']['operation_contract']['request']['system_instruction'] ?? null ),
+		'Workspace normalizes optional system instructions and rejects explicit non-strings: ' . $case
+	);
+}
+
 foreach ( array(
 	'text_generation' => array( 'source_text' => 'Draft' ),
 	'editorial_notes' => array( 'prompt' => 'Review this paragraph.' ),

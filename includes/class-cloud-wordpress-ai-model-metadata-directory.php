@@ -26,7 +26,7 @@ if (
 		 */
 		public function listModelMetadata(): array {
 			$models = array();
-			foreach ( array( Npcink_Cloud_WordPress_AI_Connector::MODEL_ID, Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID, Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID ) as $model_id ) {
+			foreach ( array( Npcink_Cloud_WordPress_AI_Connector::MODEL_ID, Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID, Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID, Npcink_Cloud_WordPress_AI_Connector::WORKSPACE_MODEL_ID ) as $model_id ) {
 				if ( $this->hasModelMetadata( $model_id ) ) {
 					$models[] = $this->getModelMetadata( $model_id );
 				}
@@ -55,14 +55,12 @@ if (
 				throw new \WordPress\AiClient\Common\Exception\InvalidArgumentException( esc_html__( 'Npcink Cloud model metadata not found.', 'npcink-cloud-addon' ) );
 			}
 
-			if ( Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID === $model_id ) {
-				return $this->image_model_metadata();
-			}
-			if ( Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID === $model_id ) {
-				return $this->vision_model_metadata();
-			}
-
-			return $this->text_model_metadata();
+			return match ( $model_id ) {
+				Npcink_Cloud_WordPress_AI_Connector::WORKSPACE_MODEL_ID => Npcink_Cloud_WordPress_AI_Workspace_Model::build_metadata(),
+				Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID => $this->image_model_metadata(),
+				Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID => $this->vision_model_metadata(),
+				default => $this->text_model_metadata(),
+			};
 		}
 
 		/**

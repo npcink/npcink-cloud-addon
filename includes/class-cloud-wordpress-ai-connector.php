@@ -4,9 +4,7 @@
  *
  * @package NpcinkCloudAddon
  */
-
 declare(strict_types=1);
-
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -19,6 +17,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 		public const CONNECTOR_ID = 'npcink-cloud';
 		public const CONNECTOR_NAME = 'Npcink Cloud';
 		public const MODEL_ID = 'npcink-cloud-scene-text';
+		public const WORKSPACE_MODEL_ID = 'npcink-cloud-workspace-readonly';
 		public const VISION_MODEL_ID = 'npcink-cloud-scene-vision';
 		public const IMAGE_MODEL_ID = 'npcink-cloud-scene-image';
 		public const SETTING_NAME = 'npcink_cloud_addon_wp_ai_connector_connected';
@@ -582,6 +581,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			if ( ! self::is_cloud_connector_available() || ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 				return false;
 			}
+			if ( self::WORKSPACE_MODEL_ID === $model_id ) { return null !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get(); }
 			$mapping = array( self::MODEL_ID => 'text_generation', self::VISION_MODEL_ID => 'vision', self::IMAGE_MODEL_ID => 'image_generation' );
 			if ( ! isset( $mapping[ $model_id ] ) ) {
 				return false;
