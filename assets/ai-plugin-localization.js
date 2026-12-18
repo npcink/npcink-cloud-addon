@@ -20,7 +20,7 @@
 	wp.i18n.setLocaleData( fallback, 'ai' );
 	// DataViews bundled by AI uses default-domain strings. Never register the
 	// full AI dictionary in that domain. PHP supplies only the reviewed keys
-	// and only on the AI settings, request-log, MCP access and ability explorer screens.
+	// and only on the AI settings, request-log, MCP access, workspace and ability explorer screens.
 	const bundled = config.bundledUiFallback || {};
 	if ( ! wp.hooks || ! wp.hooks.addFilter || ! Object.keys( bundled ).length ) {
 		return;
@@ -34,8 +34,7 @@
 		} );
 	wp.hooks.addFilter( 'i18n.ngettext', 'npcink/ai-bundled-ui',
 		( translation, single, plural, number, domain ) => {
-			const supported = ( single === '%d Item selected' && plural === '%d Items selected' ) ||
-				( single === '%d field needs attention' && plural === '%d fields need attention' );
+			const supported = ( single === '%d field needs attention' && plural === '%d fields need attention' );
 			return isDefault( domain ) && supported && bundled[ single ] &&
 				( translation === single || translation === plural ) ? bundled[ single ] : translation;
 		} );

@@ -346,6 +346,7 @@ function npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( string $text, ar
 		if ( ! in_array( $call['file'], array(
 			'build/routes/ai-home/content.js', 'build/routes/ai-home/content.min.js',
 			'build-scripts/admin/ai-request-logs.js',
+			'build-scripts/experiments/ai-workspace.js',
 			'build-scripts/experiments/mcp-adapter.js',
 			'build-scripts/experiments/abilities-explorer.js',
 		), true ) ) {
@@ -355,10 +356,7 @@ function npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( string $text, ar
 			'Sort by', 'Order', 'Density', 'Items per page', 'Properties', 'Add filter', 'No results', 'Actions',
 		), true ) )
 			|| ( '_x' === $call['form'] && isset( $contexts[ $text ] ) && $contexts[ $text ] === $call['context'] )
-			|| ( '_n' === $call['form'] && (
-				( '%d Item selected' === $call['single'] && '%d Items selected' === $call['plural'] )
-				|| ( '%d field needs attention' === $call['single'] && '%d fields need attention' === $call['plural'] )
-			) );
+			|| ( '_n' === $call['form'] && '%d field needs attention' === $call['single'] && '%d fields need attention' === $call['plural'] );
 		if ( ! $covered ) {
 			return false;
 		}
@@ -462,6 +460,19 @@ function npcink_cloud_addon_ai_i18n_audit_file_starts_with( array $files, array 
  * @return string
  */
 function npcink_cloud_addon_ai_i18n_audit_classify_missing( string $text, array $files ): string {
+	// These 1.6 sources are not admin/editor surfaces. Shared labels still need review.
+	if ( ( array( 'includes/Experiments/AI_Workspace/Turn_Runner.php' ) === $files
+			&& preg_match( '/^(?:You |When |Do not |The person |\(The person |Everything under "data"|This earlier result was shortened)/', $text ) )
+		|| ( array( 'includes/Experiments/AI_Workspace/Template_Writer.php' ) === $files && 0 === strpos( $text, 'To create a block template for the active theme, call ' ) )
+		|| ( array( 'includes/Experiments/AI_Workspace/REST/Proposal_Controller.php' ) === $files && 0 === strpos( $text, 'This is the authoritative outcome of the write.' ) ) ) {
+		return 'long_prompt_copy';
+	}
+	if ( 1 === count( $files ) && in_array( $files[0], array(
+		'includes/Stats/Stats_Provider_Registry.php',
+		'includes/Embeddings/Sync/Consumer_Registry.php',
+	), true ) ) {
+		return 'dynamic_ability_metadata';
+	}
 	// Reviewed registration metadata in AI 1.5: not admin labels owned by the shim.
 	if ( ( 'WebMCP' === $text && in_array( 'includes/Experiments/WebMCP/WebMCP.php', $files, true ) )
 		|| ( 'Generates speech audio from text or from a post&#8217;s content.' === $text
@@ -477,6 +488,9 @@ function npcink_cloud_addon_ai_i18n_audit_classify_missing( string $text, array 
 		$files,
 		array(
 			'build/routes/ai-home/',
+			'build-scripts/experiments/ai-workspace.js',
+			'build-scripts/experiments/editorial-notes.js',
+			'build-scripts/experiments/meta-description.js',
 			'build-scripts/experiments/content-translation.js',
 			'build-scripts/experiments/slug-generation.js',
 			'build-scripts/experiments/summarization.js',
@@ -556,6 +570,7 @@ function npcink_cloud_addon_ai_i18n_audit_classify_missing( string $text, array 
  */
 function npcink_cloud_addon_ai_i18n_audit_group_missing( array $missing, array $found ): array {
 	$groups = array(
+		'public_comment_form'      => array(),
 		'fixed_ui_candidates'      => array(),
 		'ability_error_notices'    => array(),
 		'dynamic_ability_metadata' => array(),
@@ -565,6 +580,12 @@ function npcink_cloud_addon_ai_i18n_audit_group_missing( array $missing, array $
 
 	foreach ( $missing as $text ) {
 		$files    = $found[ $text ]['files'] ?? array();
+		// The public comment form and its REST checks never load the admin shim.
+		if ( array( 'build-scripts/experiments/comment-draft-check.js' ) === $files
+			|| array( 'includes/Experiments/Comment_Moderation/Draft_Check.php' ) === $files ) {
+			$groups['public_comment_form'][] = $text;
+			continue;
+		}
 		$category = ! empty( $found[ $text ]['error_notice'] ) ? 'ability_error_notices'
 			: npcink_cloud_addon_ai_i18n_audit_classify_missing( $text, $files );
 		$groups[ $category ][] = $text;
@@ -585,7 +606,7 @@ function npcink_cloud_addon_ai_i18n_audit_print_entry( string $text, array $foun
 	$files = $found[ $text ]['files'] ?? array();
 	echo '- "' . $text . "\"\n";
 	if ( ! empty( $files ) ) {
-		echo '  files: ' . implode( ', ', array_slice( $files, 0, 3 ) ) . "\n";
+		echo '  files: ' . implode( ', ', $files ) . "\n";
 	}
 	$near = npcink_cloud_addon_ai_i18n_audit_near_matches( $text, $known );
 	if ( ! empty( $near ) ) {
