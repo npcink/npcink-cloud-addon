@@ -76,7 +76,7 @@ file_put_contents(
 (0,wp.i18n.__)("Ignored JS Label","default");
 (0,t._n)("First audit image.","First audit images.",d,"ai");
 (0,t._n)("Second audit image.","Second audit images.",d,"ai");
-(0,t._n)("%d Item selected","%d Items selected",d);
+(0,t._n)("%d field needs attention","%d fields need attention",d);
 (0,i._x)("Edit %s (has errors)","field");
 (0,wp.i18n.__)("Loading suggestions");
 (0,t._n)("High","High",d,"other-domain");
@@ -194,13 +194,13 @@ maca_assert(
 		&& false !== strpos( $report, 'Domain-less bundle rescue:' )
 		&& false !== strpos( $report, 'Build literal rescue:' )
 	// Domain-less bundled calls rescue their shim strings from stale_review.
-	&& false !== strpos( $domainless_region, '"%d Item selected"' )
-	&& false !== strpos( $domainless_region, '"%d Items selected"' )
+	&& false !== strpos( $domainless_region, '"%d field needs attention"' )
+	&& false !== strpos( $domainless_region, '"%d fields need attention"' )
 	&& false !== strpos( $domainless_region, '"Edit %s (has errors)"' )
 	&& false !== strpos( $domainless_region, '"Loading suggestions"' )
 	&& false !== strpos( $domainless_region, 'files: build-scripts/admin/page.js' )
-	&& false === strpos( $stale_region, '"%d Item selected"' )
-	&& false === strpos( $stale_region, '"%d Items selected"' )
+	&& false === strpos( $stale_region, '"%d field needs attention"' )
+	&& false === strpos( $stale_region, '"%d fields need attention"' )
 	&& false === strpos( $stale_region, '"Edit %s (has errors)"' )
 	&& false === strpos( $stale_region, '"Loading suggestions"' )
 	// A domain-less call in a chunk without any 'ai' substring is still collected.
@@ -221,8 +221,34 @@ maca_assert(
 	'AI plugin localization audit rescues shim strings that only survive as bundled domain-less calls or bare build literals instead of reporting them stale.'
 );
 
+$ability_label = 'Content';
+$ability_group = npcink_cloud_addon_ai_i18n_audit_classify_missing( $ability_label, array( 'includes/Abilities/Content/Read_Content_Bodies.php' ) );
+$workspace_prompt = 'You cannot write to the site yourself.';
+$workspace_file = 'includes/Experiments/AI_Workspace/Turn_Runner.php';
+$workspace_js = 'build-scripts/experiments/ai-workspace.js';
+$review_groups = npcink_cloud_addon_ai_i18n_audit_group_missing(
+	array( $workspace_prompt, 'Shared', 'Error', 'Public' ),
+	array(
+		$workspace_prompt => array( 'files' => array( $workspace_file ) ),
+		'Shared' => array( 'files' => array( $workspace_file, $workspace_js ) ),
+		'Error' => array( 'files' => array( $workspace_file ), 'error_notice' => true ),
+		'Public' => array( 'files' => array( 'build-scripts/experiments/comment-draft-check.js' ) ),
+	)
+);
+maca_assert(
+	'dynamic_ability_metadata' === $ability_group
+	&& 'fixed_ui_candidates' === npcink_cloud_addon_ai_i18n_audit_classify_missing( 'Content', array( 'includes/Abilities/Content/Read_Content_Bodies.php', $workspace_js ) )
+	&& array( $workspace_prompt ) === $review_groups['long_prompt_copy']
+	&& array( 'Shared' ) === $review_groups['fixed_ui_candidates']
+	&& array( 'Error' ) === $review_groups['ability_error_notices']
+	&& array( 'Public' ) === $review_groups['public_comment_form'],
+	'Workspace model instructions and public forms stay separate from shared admin UI and WP_Error messages.'
+);
+
 // UI copy can mention JSON/schemas or exceed the prompt length heuristic.
 $ui_audit_cases = array(
+	array( 'Current', 'build-scripts/experiments/ai-workspace.js' ),
+	array( 'The block was not reviewed because the editor changed while reviewing.', 'build-scripts/experiments/editorial-notes.js' ),
 	array( str_repeat( 'Long fixed Markdown description. ', 9 ), 'includes/Experiments/Markdown_Feeds/Markdown_Feeds.php' ),
 	array( 'The selected file is not valid JSON.', 'build/routes/ai-home/content.js' ),
 	array( 'Current Slug:', 'build-scripts/experiments/slug-generation.js' ),
@@ -255,15 +281,15 @@ maca_assert(
 	'Reviewed registration metadata stays outside the shim without excluding settings labels or unrelated UI sources.'
 );
 
-foreach ( array( 'build-scripts/experiments/mcp-adapter.js', 'build-scripts/experiments/abilities-explorer.js' ) as $bundle ) {
+foreach ( array( 'build-scripts/experiments/mcp-adapter.js', 'build-scripts/experiments/abilities-explorer.js', 'build-scripts/experiments/ai-workspace.js' ) as $bundle ) {
 	$entry = array();
-	npcink_cloud_addon_ai_i18n_audit_extract_domainless( '(0,t._x)("Filter","verb");(0,t._x)("<div>Page</div>%1$s<div>of %2$d</div>","paging");(0,t.__)("Actions");(0,t._n)("%d Item selected","%d Items selected",d);', $bundle, $entry );
+	npcink_cloud_addon_ai_i18n_audit_extract_domainless( '(0,t._x)("Filter","verb");(0,t._x)("<div>Page</div>%1$s<div>of %2$d</div>","paging");(0,t.__)("Actions");(0,t._n)("%d field needs attention","%d fields need attention",d);', $bundle, $entry );
 	maca_assert(
 		npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( 'Filter', $entry['Filter'] )
-		&& npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( '%d Item selected', $entry['%d Item selected'] )
+		&& npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( '%d field needs attention', $entry['%d field needs attention'] )
 		&& npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( 'Actions', $entry['Actions'] )
 		&& npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( '<div>Page</div>%1$s<div>of %2$d</div>', $entry['<div>Page</div>%1$s<div>of %2$d</div>'] ),
-		'AI 1.5 DataViews exception covers reviewed calls in ' . $bundle
+		'AI DataViews exception covers reviewed calls in ' . $bundle
 	);
 }
 
@@ -296,7 +322,7 @@ maca_assert( 1 === $strict_status, 'Strict UI audit fails on fixed UI gaps and u
 $strict_root = $fixture_root . '/strict';
 mkdir( $strict_root . '/build/routes/ai-home', 0777, true );
 $strict_file = $strict_root . '/build/routes/ai-home/content.js';
-file_put_contents( $strict_file, '(0,t._n)("%d Item selected","%d Items selected",d);(0,t._x)("Comfortable","Density option for DataView layout");' );
+file_put_contents( $strict_file, '(0,t._n)("%d field needs attention","%d fields need attention",d);(0,t._x)("Comfortable","Density option for DataView layout");' );
 ob_start();
 $strict_status = npcink_cloud_addon_ai_i18n_audit_main(
 	array( 'audit', '--path=' . $strict_root, '--strict-ui' ), MACA_TEST_ROOT
@@ -308,7 +334,7 @@ foreach ( array( 'mcp-adapter', 'abilities-explorer' ) as $bundle ) {
 		npcink_cloud_addon_ai_i18n_audit_bundled_call_covered( 'Filter', array( 'calls' => array( array(
 			'file' => 'build-scripts/experiments/' . $bundle . '.js', 'form' => '_x', 'context' => 'verb',
 		) ) ) ),
-		'Reviewed AI 1.5 DataViews bundle covers the exact contextual Filter call: ' . $bundle
+		'Reviewed AI DataViews bundle covers the exact contextual Filter call: ' . $bundle
 	);
 }
 maca_assert(
@@ -328,7 +354,7 @@ maca_assert( 1 === $strict_status, 'Strict UI audit rejects new domain-less stri
 foreach ( array(
 	'(0,t._x)("Comfortable","wrong context");',
 	'(0,t.__)("Comfortable");',
-	'(0,t._n)("%d Item selected","Unexpected plural",d);',
+	'(0,t._n)("%d field needs attention","Unexpected plural",d);',
 ) as $wrong_call ) {
 	file_put_contents( $strict_file, $wrong_call );
 	ob_start();

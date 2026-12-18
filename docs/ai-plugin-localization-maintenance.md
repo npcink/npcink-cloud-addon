@@ -78,12 +78,12 @@ can translate those calls. The earlier description of these calls as a build
 that "dropped" the `ai` domain was unproven; the shipped bundle identifies them
 as WordPress component code.
 
-At the user's explicit request to fix these remaining gaps, nineteen source keys
-(two plural pairs, seven contextual strings, and eight plain labels) have a bounded compatibility
+At the user's explicit request to fix these remaining gaps, seventeen source keys
+(one plural pair, seven contextual strings, and eight plain labels) have a bounded compatibility
 exception: `bundled_ui_fallback()` supplies only those keys on
 `settings_page_ai-wp-admin`, `tools_page_ai-request-logs`,
-`tools_page_ai-mcp-access` and `tools_page_ai-abilities-explorer`. The latter two
-screens also embed DataViews in AI 1.5.0. The `Actions` header and paging template were verified in the bundled table and
+`tools_page_ai-mcp-access`, `tools_page_ai-abilities-explorer` and
+`toplevel_page_ai-workspace`. The `Actions` header and paging template were verified in the bundled table and
 pagination sources on 2026-11-18. The paging template is accepted only with
 `_x` context `paging`, retaining both placeholders and HTML wrappers.
 The added `Filter` key is accepted only
@@ -94,6 +94,34 @@ when an existing translation is present. Never register the full AI dictionary
 in the default domain. Do not expand this exception to other keys or screens
 without evidence and review. Retire it when the bundled component translations
 work without the fallback.
+
+### AI 1.6.0 followthrough — 2026-12-18
+
+The installed WordPress AI plugin is 1.6.0. The strict audit now separates
+fixed admin/editor UI from Workspace model instructions, ability/schema
+metadata, and the public comment-form draft checker. The 1.6.0 shim covers
+reviewed fixed UI and user-visible admin/Workspace error copy; it does not
+translate dynamic ability metadata, model instructions, or public comment-form
+copy that is not loaded by the admin compatibility layer. The five verified
+DataViews surfaces are AI settings, request logs, MCP Access, Abilities
+Explorer, and AI Workspace. The Workspace REST path is covered only for the
+reviewed exact error codes and remains locale-, method-, route-, and
+permission-bounded.
+
+The installed 1.6 audit found 1,932 ai-domain keys and 1,579 shim entries.
+563 entries were added and 67 retired (66 stale and the bare component name
+`Text`). The 369 exclusions include 141 metadata/developer strings, 183 schema
+fields, 39 prompts and six public form strings. `Content` is a Workspace JS
+label but stays untranslated in PHP ability registration. Lowercase selection
+counts now use the ai domain, not the old DataViews plural exception.
+
+Browser verification covered AI settings, onboarding, Workspace, Abilities Explorer, MCP Access,
+request logs, the editor, media, and comments on an isolated local WordPress
+site running AI 1.6.0. The ready Workspace view used a browser-only availability
+fixture, not a connected model. An authenticated empty POST to
+`/ai/v1/workspace/messages` retained HTTP 400 and `workspace_empty_message`
+while the English message changed to Chinese. This does not verify every
+REST, streaming, or provider error.
 
 ### AI 1.5.0 followthrough — 2026-11-18
 

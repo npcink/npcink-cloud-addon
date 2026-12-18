@@ -81,17 +81,6 @@ maca_assert(
 );
 
 $settings_15_translations = array(
-	'The title, excerpt or content changed while AI was working. Your edit was kept. Generate again using the current draft.' => '生成期间标题、摘要或正文发生了变化，已保留你的修改。请按当前草稿重新生成标题。',
-	'This repeats a recent title. Edit the name and regenerate.' => '本次建议与最近标题重复。请先修改上方名称，再点击“重新生成标题”。',
-	'Open Notes' => '打开编辑建议',
-	'Applies pending editorial Notes and saves the post. Save your current edits first.' => '应用待处理的编辑建议并保存文章。请先保存当前修改。',
-	'Save your current edits and wait for saving to finish before applying Editorial Updates.' => '请先点击编辑器右上角的“保存”，等待保存完成后，再点击“应用编辑更新”。',
-	'No usable block content was returned. The original block is unchanged.' => '未返回可用的区块内容，原区块保持不变。请在“编辑建议”侧栏检查该建议后重试。',
-	'The post changed while AI was working. No updates were applied or saved. Save your edits, then try again.' => 'AI 生成期间文章发生了修改，本次结果未应用或保存。请先点击右上角“保存”，再重试。',
-	'The post save could not be confirmed. Editor content is preserved and Notes remain pending. Check the Save status before trying again.' => '无法确认文章是否保存成功。生成内容保留在编辑器中，建议仍待处理。请检查右上角的保存状态，确认保存后再处理建议。',
-	'Saved blocks: %1$d; failed blocks: %2$d. Failed Notes remain pending. Review them in the Notes sidebar before trying again. %3$s' => '已保存 %1$d 个区块，%2$d 个区块失败。失败建议仍待处理，请在“编辑建议”侧栏查看后重试。原因：%3$s',
-	'The post was saved, but %d Notes could not be marked complete. Review the saved content and resolve those Notes in the Notes sidebar.' => '文章已保存，但有 %d 条建议未能标记完成。请核对已保存内容，并在“编辑建议”侧栏中手动完成这些建议。',
-	'The complete Notes list could not be loaded. Try again before applying updates.' => '未能加载完整的编辑建议，本次未应用或保存任何结果。请刷新“编辑建议”侧栏后重试。',
 	'Turn on stable Features and early-stage Experiments. Experiments may change or be removed in any release, and some run automatically once enabled, so try them on a staging site first.' => '启用稳定功能和早期实验功能。实验功能可能在任何版本中变更或移除，部分功能启用后会自动运行，建议先在测试站点试用。',
 	'Early-stage AI tools for the block editor, including content generation and enhancement tools. Experiments may change or be removed in any release.' => '面向区块编辑器的早期 AI 工具，包括内容生成和增强工具。实验功能可能在任何版本中变更或移除。',
 	'Early-stage AI tools for the WordPress admin area, including exploration and testing tools. Experiments may change or be removed in any release.' => '面向 WordPress 后台的早期 AI 工具，包括探索和测试工具。实验功能可能在任何版本中变更或移除。',
@@ -110,7 +99,17 @@ foreach ( $settings_15_translations as $source => $expected ) {
 	);
 }
 
-$reviewed_ui_15 = array(
+maca_assert( 'Content' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext( 'Content', 'Content', 'ai' ), 'Ability metadata remains owned by the registering plugin.' );
+$reviewed_ui = array(
+	'AI Workspace' => 'AI 工作区',
+	'Access control settings saved.' => '访问控制设置已保存。',
+	'Content Gap Suggestions' => '内容缺口建议',
+	'Embedding model' => '嵌入模型',
+	'Use cases' => '使用场景',
+	'You do not have permission to generate content suggestions.' => '你无权生成内容建议。',
+	'You do not have permission to use the AI Workspace.' => '你无权使用 AI 工作区。',
+	'The assistant reached its step limit (%1$d of %2$d) and ended this turn. Ask a narrower follow-up to continue.' => '助手已达到步数上限（%1$d/%2$d），本轮对话已结束。请缩小问题范围后继续追问。',
+
 	'C2PA Content Credentials detected (not verified)' => '检测到 C2PA 内容凭证（尚未验证）',
 	'Could not check on audio generation. It may still be running in the background.' => '无法查询音频生成状态，任务可能仍在后台运行。',
 	'Choose the "Test" action from an ability\'s row actions in the list.' => '在能力列表中打开对应行的操作菜单，选择“测试”。',
@@ -122,12 +121,12 @@ $reviewed_ui_15 = array(
 	'The specified target language is not supported for translation.' => '翻译功能不支持指定的目标语言。',
 	'No translated content was generated.' => '未生成翻译内容。',
 );
-foreach ( $reviewed_ui_15 as $source => $expected ) {
+foreach ( $reviewed_ui as $source => $expected ) {
 	maca_assert(
 		$expected === Npcink_Cloud_AI_Plugin_Localization::filter_gettext( $source, $source, 'ai' )
 		&& '官方译文' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext( '官方译文', $source, 'ai' )
 		&& $source === Npcink_Cloud_AI_Plugin_Localization::filter_gettext( $source, $source, 'default' ),
-		'AI 1.5 UI preserves uncertainty, destructive scope and official/domain ownership: ' . $source
+		'AI UI preserves uncertainty, destructive scope and official/domain ownership: ' . $source
 	);
 }
 
@@ -157,9 +156,9 @@ maca_assert(
 		'Key Encryption',
 		'ai'
 	)
-	&& '使用内置 libsodium 加密静态存储的 AI 提供方 API 密钥。读取时会透明解密，写入时会重新加密。停用此实验功能或停用插件会恢复明文密钥。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Encrypts AI provider API keys at rest using bundled libsodium encryption. Keys are transparently decrypted on read and re-encrypted on write. Disabling the experiment or deactivating the plugin restores plaintext keys.',
-		'Encrypts AI provider API keys at rest using bundled libsodium encryption. Keys are transparently decrypted on read and re-encrypted on write. Disabling the experiment or deactivating the plugin restores plaintext keys.',
+	&& '使用内置 libsodium 加密静态存储的 AI 提供方 API 密钥。读取时自动解密，写入时重新加密。需要在 wp-config.php 中设置 WP_SECRETS_KEY。停用此实验功能或停用插件会恢复明文密钥。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Encrypts AI provider API keys at rest using bundled libsodium encryption. Keys are transparently decrypted on read and re-encrypted on write. Requires WP_SECRETS_KEY in wp-config.php. Disabling the experiment or deactivating the plugin restores plaintext keys.',
+		'Encrypts AI provider API keys at rest using bundled libsodium encryption. Keys are transparently decrypted on read and re-encrypted on write. Requires WP_SECRETS_KEY in wp-config.php. Disabling the experiment or deactivating the plugin restores plaintext keys.',
 		'ai'
 	),
 	'AI plugin localization translates admin experiment feature labels.'
@@ -580,9 +579,9 @@ maca_assert(
 		'Apply Editorial Updates',
 		'ai'
 	)
-	&& '正在优化区块（%1$s/%2$s）…' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Refining block (%1$s of %2$s)…',
-		'Refining block (%1$s of %2$s)…',
+	&& '正在优化区块（%1$d/%2$d）…' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Refining block (%1$d of %2$d)…',
+		'Refining block (%1$d of %2$d)…',
 		'ai'
 	),
 	'AI plugin localization translates editorial note and update editor controls.'
@@ -604,9 +603,9 @@ maca_assert(
 		'Content Translation',
 		'ai'
 	)
-	&& '将段落和标题区块翻译为其他语言。需要支持文本生成模型的 AI 连接器。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Translate paragraph and heading blocks into a different language. Requires an AI connector that includes support for text generation models.',
-		'Translate paragraph and heading blocks into a different language. Requires an AI connector that includes support for text generation models.',
+	&& '编辑和翻译' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Edit and translate',
+		'Edit and translate',
 		'ai'
 	)
 	&& '自定义能力' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
@@ -614,9 +613,9 @@ maca_assert(
 		'Custom Abilities',
 		'ai'
 	)
-	&& '注册插件的自定义 WordPress 能力，供 Abilities API 和 MCP 使用。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Register the plugin\'s custom WordPress Abilities for use via the Abilities API and MCP.',
-		'Register the plugin\'s custom WordPress Abilities for use via the Abilities API and MCP.',
+	&& '注册此插件和 wordpress/abilities 软件包中的额外 WordPress 能力，供 Abilities API 和 MCP 使用。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Register extra WordPress Abilities from the plugin and the wordpress/abilities package for use via the Abilities API and MCP.',
+		'Register extra WordPress Abilities from the plugin and the wordpress/abilities package for use via the Abilities API and MCP.',
 		'ai'
 	)
 	&& '已启用 %d 个实验功能' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
@@ -682,9 +681,9 @@ maca_assert(
 		'Translate to',
 		'ai'
 	)
-	&& '正在翻译区块…（%1$d/%2$d）' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Translating blocks… (%1$d/%2$d)',
-		'Translating blocks… (%1$d/%2$d)',
+	&& '重试' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Try again',
+		'Try again',
 		'ai'
 	)
 	&& '同时翻译标题' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
@@ -1046,9 +1045,9 @@ maca_assert(
 		'Requests',
 		'ai'
 	)
-	&& '清空所有日志' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'Purge All Logs',
-		'Purge All Logs',
+	&& '查看和筛选已记录的 AI 请求。' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'View and filter recorded AI requests.',
+		'View and filter recorded AI requests.',
 		'ai'
 	)
 	&& '请求详情' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
@@ -1137,8 +1136,8 @@ maca_assert(
 		'ai'
 	)
 	&& '已选择 %d 项' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'%d Items selected',
-		'%d Items selected',
+		'%d items selected',
+		'%d items selected',
 		'ai'
 	),
 	'AI plugin localization translates request log page labels.'
@@ -1287,9 +1286,9 @@ maca_assert(
 		'Total Abilities',
 		'ai'
 	)
-	&& '所有提供方' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
-		'All Providers',
-		'All Providers',
+	&& '选择提供方' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
+		'Choose a provider',
+		'Choose a provider',
 		'ai'
 	)
 	&& '查看' === Npcink_Cloud_AI_Plugin_Localization::filter_gettext(
@@ -1482,7 +1481,7 @@ maca_assert(
 	&& '输入预览' === ( $locale_data['Input Preview'][0] ?? '' )
 	&& '日志 ID 已复制到剪贴板。' === ( $locale_data['Log ID copied to clipboard.'][0] ?? '' )
 	&& '待处理请求' === ( $locale_data['Pending requests'][0] ?? '' )
-	&& '所有提供方' === ( $locale_data['All Providers'][0] ?? '' )
+	&& '选择提供方' === ( $locale_data['Choose a provider'][0] ?? '' )
 	&& '调用能力' === ( $locale_data['Invoke Ability'][0] ?? '' )
 	&& '无效的 JSON 输入' === ( $locale_data['Invalid JSON input'][0] ?? '' )
 	&& '建议回复' === ( $locale_data['Suggest Reply'][0] ?? '' )
@@ -1496,6 +1495,7 @@ maca_assert(
 $payload_guard = new ReflectionProperty( 'Npcink_Cloud_AI_Plugin_Localization', 'script_payload_enqueued' );
 $payload_guard->setAccessible( true );
 $payload_hook_cases = array(
+	'toplevel_page_ai-workspace' => true,
 	'settings_page_ai-wp-admin'     => true,
 	'tools_page_ai-request-logs'    => true,
 	'tools_page_ai-mcp-access' => true,
@@ -1522,9 +1522,9 @@ foreach ( $payload_hook_cases as $payload_hook_case => $payload_hook_allowed ) {
 	Npcink_Cloud_AI_Plugin_Localization::enqueue_script_locale_data( $payload_hook_case );
 	$bundled_payload = $GLOBALS['maca_localized_scripts'][0]['data']['bundledUiFallback'] ?? array();
 	maca_assert(
-		in_array( $payload_hook_case, array( 'settings_page_ai-wp-admin', 'tools_page_ai-request-logs', 'tools_page_ai-mcp-access', 'tools_page_ai-abilities-explorer' ), true )
-			? count( $bundled_payload ) === 19 : empty( $bundled_payload ),
-		'DataViews exceptions only ship on the four verified AI screens: ' . $payload_hook_case
+		in_array( $payload_hook_case, array( 'settings_page_ai-wp-admin', 'tools_page_ai-request-logs', 'tools_page_ai-mcp-access', 'tools_page_ai-abilities-explorer', 'toplevel_page_ai-workspace' ), true )
+			? count( $bundled_payload ) === 17 : empty( $bundled_payload ),
+		'DataViews exceptions only ship on the five verified AI screens: ' . $payload_hook_case
 	);
 	maca_assert(
 		( $payload_hook_allowed ? 1 : 0 ) === count( $GLOBALS['maca_enqueued_scripts'] )
@@ -1556,6 +1556,9 @@ foreach ( array(
 $rest_message = static function ( $message = 'Unsupported schema version: 999.', $code = 'unsupported_schema_version', $route = '/ai/v1/settings/import', $method = 'POST', $locale = 'zh_CN', $authorized = true ) {
 	return Npcink_Cloud_AI_Plugin_Localization::rest_ui_error_message( $message, $code, $route, $method, $locale, $authorized );
 };
+$workspace_route = '/ai/v1/workspace/messages';
+maca_assert( '请输入消息。' === $rest_message( 'A message is required.', 'workspace_empty_message', $workspace_route ), 'Workspace POST translates the empty message error.' );
+maca_assert( '追问需要关联之前的对话。' === $rest_message( 'A follow-up needs the conversation it follows.', 'workspace_follow_up_without_conversation', $workspace_route ), 'Workspace POST translates the missing conversation error.' );
 maca_assert( '不支持的结构版本：999。' === $rest_message(), 'REST settings import localizes its exact version error.' );
 maca_assert( '未生成别名建议。' === $rest_message( 'No slug suggestion was generated.', 'no_results', '/wp-abilities/v1/abilities/ai/slug-generation/run' ), 'REST slug ability localizes its fixed no-results error.' );
 foreach ( array(
@@ -1570,6 +1573,11 @@ foreach ( array(
 	maca_assert( $case[0] === $rest_message( $case[0], $case[1], $route, 'POST', 'zh_CN', false ), 'Unauthorized REST callers keep their error for ' . $case[2] );
 }
 foreach ( array(
+	array( '官方译文', 'workspace_empty_message', $workspace_route ),
+	array( 'A message is required.', 'other', $workspace_route ),
+	array( 'A message is required.', 'workspace_empty_message', $workspace_route . '/cancel' ),
+	array( 'A message is required.', 'workspace_empty_message', $workspace_route, 'GET' ),
+	array( 'A message is required.', 'workspace_empty_message', $workspace_route, 'POST', 'zh_CN', false ),
 	array( '官方译文' ),
 	array( 'Unsupported schema version: 999.', 'other_error' ),
 	array( 'Unsupported schema version: 999.', 'unsupported_schema_version', '/other/v1/settings/import' ),
