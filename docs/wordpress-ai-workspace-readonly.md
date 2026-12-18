@@ -2,11 +2,16 @@
 
 ## 当前状态：仅本机只读试用
 
-**验收分层（2026-12-19）**：本地模型只验证联通。效果测试用 DeepSeek Flash；[首轮合成任务与阻塞项](wordpress-ai-workspace-flash-evaluation.md)不能替代两端真实验收。站点未切换到 Flash。首次隔离评估支持每轮一至两个调用、七项工具；当前候选已收紧至下述四项；[双入口实测及放行条件](wordpress-ai-workspace-flash-evaluation.md#第二轮隔离-wordpress-双入口实测2026-12-19)。以下四工具记录描述原站点挂载包。
+**当前试用合同：默认四项，公开读取另行开启。** 本地模型只检查联通，效果用 DeepSeek Flash；[评估及历史记录](wordpress-ai-workspace-flash-evaluation.md)。保留 Smart Ask 对照。以下旧挂载记录不是当前外发许可。
 
-**当前候选与旧挂载的区别**：旧挂载不能直接改接外部模型。新版 Addon 工作区只声明 `ai/get-site-info`（仅数字版本号）、Toolkit 的 `list-posts`、`check-post`、`list-terms`。禁用原生搜索、正文、后台页面发现；不再传工具结果中的站点地址、请求人、角色、错误原文。Toolkit 仍负责读取权限和公开性，不以投影代替权限判断。工具字段白名单不清洗自由文本、旧对话或公开标题里的个人信息，试验只允许新会话和事先核对的输入，不能当作任意内容外发许可。
+- 默认范围：`ai/get-site-info` 仅版本号，Toolkit 的 `list-posts`、`check-post`、`list-terms` 需站点启用。后台页面发现、写入和任意工具不开放。
+- 在 local 管理员试用中，除 Addon 本机连接开关外，同时开启 `NPCINK_WORKSPACE_READONLY_PILOT` 和 `NPCINK_WORKSPACE_PUBLIC_READS`，并由 Toolkit 提供 `npcink_workspace_public_read_policy`，才允许额外声明 `ai/search-content` 与 `ai/read-content-bodies`。关掉公开读取开关即可撤回这两项。
+- 搜索仅限公开、无密码文章和页面，每次最多五条 ID、标题和链接。正文只读本次提问中查到的 ID，每次最多两篇，每篇最多 3000 字静态纯文本，标明是否截断。权限和重新核实公开性归 WordPress；不直接转发原生渲染正文。新问题不重放旧原生读取链，追问请带关键词以便重新搜索。
+- 公开不代表无个人信息。请新开会话，只提交适合外发的内容。`no_store` 不阻止 WordPress 本地保存聊天和工具结果。回退时先关闭本机试用，再恢复配套插件；旧挂载不可直连外部模型。
 
 **用户习惯在哪里使用 AI，我们的能力就尽可能在哪里发挥作用。** 见 Toolbox `docs/platform/README.md` 的 AI 入口优先原则。优先让用户留在原工作区；新增独立界面要有真实任务差异作为依据。
+
+### 历史：旧挂载联通
 
 在 `magick-ai.local/wp-admin/admin.php?page=ai-workspace` 验证了官方会话 → `npcink-cloud-workspace-readonly` → 签名 `/v1/runtime/execute` → 本机 Cloud 测试实例 → Ollama `qwen2.5:3b` → WordPress 执行工具 → 回传回答。站点实际为 WordPress 7.2、AI 1.6.0，网页 PHP 8.5.13（不要用 CLI PHP 版本替代）。这是本机测试路由，不是托管模型、正式计费或发布验收。
 

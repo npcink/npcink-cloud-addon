@@ -2,6 +2,92 @@
 /** Bounded WordPress AI 1.6 read-only Workspace model. */
 declare(strict_types=1);
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+/** Transport boundary for the optional, WordPress-owned public content projection. */
+final class Npcink_Cloud_Workspace_Public_Reads {
+	public const SEARCH = 'ai/search-content';
+	public const BODY   = 'ai/read-content-bodies';
+
+	public static function native( string $name ): bool {
+		return self::SEARCH === $name || self::BODY === $name;
+	}
+
+	private static function policy(): ?object {
+		$policy = apply_filters( 'npcink_workspace_public_read_policy', null );
+		return is_object( $policy ) && is_callable( array( $policy, 'allows' ) ) && is_callable( array( $policy, 'project' ) ) ? $policy : null;
+	}
+
+	/** Narrow the upstream declaration instead of exposing editor-only options. */
+	public static function declaration( string $ability, array $schema ): ?array {
+		if ( ! self::native( $ability ) || ! self::policy() || ! is_array( $schema['properties'] ?? null ) ) {
+			return null;
+		}
+		$properties = $schema['properties'];
+		if ( self::SEARCH === $ability ) {
+			$properties = array_intersect_key( $properties, array_flip( array( 'search', 'page', 'per_page', 'orderby', 'post_type' ) ) );
+			$types = $properties['post_type']['items']['enum'] ?? null;
+			if ( ! is_array( $types ) || ! in_array( 'post', $types, true ) || ! isset( $properties['per_page'] ) ) {
+				return null;
+			}
+			$properties['post_type']['items']['enum'] = array_values( array_intersect( array( 'post', 'page' ), $types ) );
+			$properties['post_type']['minItems'] = 1;
+			$properties['per_page']['maximum'] = 5;
+			$description = 'Search published public posts and pages by keyword. Returns up to five IDs, titles and links, without excerpts. Use these IDs to read text in this turn.';
+		} else {
+			if ( ! is_array( $properties['ids'] ?? null ) ) {
+				return null;
+			}
+			$properties = array( 'ids' => $properties['ids'] );
+			$properties['ids']['maxItems'] = 2;
+			unset( $properties['ids']['description'] );
+			$description = 'Read public plain text for one or two IDs returned by search-content in this user turn. Check truncated before summarizing.';
+		}
+		$schema['properties'] = $properties;
+		return array( $description, $schema );
+	}
+
+	/** Fill safe omissions before both batch validation and Core dispatch. */
+	public static function prepare( array $calls, array $declared ): ?array {
+		foreach ( $calls as $index => $call ) {
+			if ( ! is_array( $call ) || ! is_string( $call['name'] ?? null ) || ! is_array( $call['arguments'] ?? null ) ) {
+				return null;
+			}
+			$ability = $declared[ $call['name'] ] ?? '';
+			if ( ! self::native( $ability ) ) {
+				continue;
+			}
+			$args = $call['arguments'];
+			if ( self::SEARCH === $ability ) {
+				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => 5 );
+			}
+			if ( true !== self::policy()?->allows( $ability, $args ) ) {
+				return null;
+			}
+			$calls[ $index ]['arguments'] = $args;
+		}
+		return $calls;
+	}
+
+	public static function project( string $ability, array $data ): ?array {
+		$out = self::policy()?->project( $ability, $data );
+		$key = self::SEARCH === $ability ? 'results' : 'posts';
+		$fields = self::SEARCH === $ability ? array( 'id', 'title', 'link' ) : array( 'id', 'title', 'content', 'truncated' );
+		if ( ! is_array( $out ) || ! is_array( $out[ $key ] ?? null ) || count( $out[ $key ] ) > ( self::SEARCH === $ability ? 5 : 2 ) ) {
+			return null;
+		}
+		$rows = array();
+		foreach ( $out[ $key ] as $row ) {
+			if ( ! is_array( $row ) || ! is_int( $row['id'] ?? null ) || ! is_string( $row['title'] ?? null ) ) {
+				return null;
+			}
+			if ( self::SEARCH === $ability ? ! is_string( $row['link'] ?? null ) : ( ! is_string( $row['content'] ?? null ) || ! is_bool( $row['truncated'] ?? null ) ) ) {
+				return null;
+			}
+			$rows[] = array_intersect_key( $row, array_flip( $fields ) );
+		}
+		return array( $key => $rows );
+	}
+}
+
 /** Validate the entire reply before the WordPress resolver can see any call. */
 final class Npcink_Cloud_Workspace_Batch {
 	public const TOOLS = array(
@@ -20,7 +106,9 @@ final class Npcink_Cloud_Workspace_Batch {
 			return null;
 		}
 		$out = array();
-		if ( 'ai/get-site-info' === $ability ) {
+		if ( Npcink_Cloud_Workspace_Public_Reads::native( $ability ) ) {
+			$out = Npcink_Cloud_Workspace_Public_Reads::project( $ability, $data );
+		} elseif ( 'ai/get-site-info' === $ability ) {
 			foreach ( array( 'wp_version', 'php_version' ) as $field ) {
 				if ( is_string( $data[ $field ] ?? null ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $data[ $field ] ) ) {
 					$out[ $field ] = $data[ $field ];
@@ -122,12 +210,36 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				$name = (string) $declaration->getName();
 				if ( 0 !== strpos( $name, 'wpab__' ) ) { continue; }
 				$ability = str_replace( '__', '/', substr( $name, 6 ) );
-				if ( ! in_array( $ability, Npcink_Cloud_Workspace_Batch::TOOLS, true ) || isset( $declared[ $name ] ) ) { continue; }
+				if ( isset( $declared[ $name ] ) ) { continue; }
+				$parameters = $declaration->getParameters();
+				$description = (string) $declaration->getDescription();
+				if ( ! in_array( $ability, Npcink_Cloud_Workspace_Batch::TOOLS, true ) ) {
+					$projected = is_array( $parameters ) ? Npcink_Cloud_Workspace_Public_Reads::declaration( $ability, $parameters ) : null;
+					if ( ! $projected ) { continue; }
+					list( $description, $parameters ) = $projected;
+				}
 				$declared[ $name ] = $ability;
-				$tools[] = array( 'type' => 'function', 'name' => $name, 'description' => (string) $declaration->getDescription(), 'parameters' => $declaration->getParameters(), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) );
+				$tools[] = array( 'type' => 'function', 'name' => $name, 'description' => $description, 'parameters' => $parameters, 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) );
+			}
+			// Never replay prior native reads: their post visibility and references may have changed.
+			$prior_read = false;
+			$offset = 0;
+			foreach ( array_values( $prompt ) as $index => $entry ) {
+				if ( ! is_callable( array( $entry, 'getParts' ) ) || ! is_callable( array( $entry, 'getRole' ) ) ) {
+					self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) );
+				}
+				foreach ( $entry->getParts() as $part ) {
+					if ( $prior_read && $entry->getRole()->isUser() && null !== $part->getText() ) {
+						$offset = $index;
+						$prior_read = false;
+					}
+					if ( $part->getType()->isFunctionCall() && in_array( $part->getFunctionCall()->getName(), array( 'wpab__ai__search-content', 'wpab__ai__read-content-bodies' ), true ) ) {
+						$prior_read = true;
+					}
+				}
 			}
 			$messages = array(); $ids = array(); $call_names = array();
-			foreach ( $prompt as $message ) {
+			foreach ( array_slice( $prompt, $offset ) as $message ) {
 				if ( ! method_exists( $message, 'getRole' ) ) { self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) ); }
 				$is_user = $message->getRole()->isUser();
 				$parts = array();
@@ -165,6 +277,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$calls  = $output['function_calls'] ?? array();
 			$text   = $output['output_text'] ?? null;
 			if ( array_key_exists( 'function_calls', $output ) ) {
+				$calls = is_array( $calls ) ? Npcink_Cloud_Workspace_Public_Reads::prepare( $calls, $declared ) : null;
 				if ( null !== $text || ! is_array( $calls ) || ! Npcink_Cloud_Workspace_Batch::valid( $calls, $declared, $call_names, 'wp_get_ability' ) ) {
 					self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
 				}

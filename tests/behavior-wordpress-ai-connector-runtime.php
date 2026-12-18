@@ -1451,3 +1451,41 @@ foreach ( array( null, 'bad', 42, new stdClass() ) as $malformed ) {
 		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $bad_result ), 'Malformed Workspace history fails closed.' );
 	}
 }
+
+$native_search = 'ai/search-content';
+$native_body = 'ai/read-content-bodies';
+$schema = array( 'properties' => array(
+	'status' => array(), 'per_page' => array( 'maximum' => 20 ),
+	'post_type' => array( 'items' => array( 'enum' => array( 'post', 'page', 'attachment' ) ) ),
+) );
+$search_call = array( 'name' => 'wpab__ai__search-content', 'arguments' => array(), 'id' => 's1' );
+$declared_native = array( $search_call['name'] => $native_search );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema ), 'No policy means no native declarations.' );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native ), 'No native call without policy.' );
+$policy = new class {
+	public function allows( $ability, $args ) {
+		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && 5 === $args['per_page'] && array( 'post', 'page' ) === $args['post_type'];
+	}
+	public function project( $ability, $data ) {
+		return $data;
+	}
+};
+$provide_policy = static fn() => $policy;
+add_filter( 'npcink_workspace_public_read_policy', $provide_policy );
+$public_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema )[1]['properties'];
+maca_assert( ! isset( $public_schema['status'] ) && 5 === $public_schema['per_page']['maximum'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
+$body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];
+maca_assert( ! isset( $body_schema['raw'] ) && 2 === $body_schema['ids']['maxItems'], 'Never advertise raw post markup.' );
+$normalized = Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native );
+maca_assert( 5 === $normalized[0]['arguments']['per_page'], 'Safe defaults reach Core.' );
+$bad_call = $search_call;
+$bad_call['arguments']['status'] = array( 'draft' );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call, $bad_call ), $declared_native ), 'A denied search blocks both calls.' );
+foreach ( array( 'results' => $native_search, 'posts' => $native_body ) as $key => $ability ) {
+	$row = array( 'id' => 3, 'title' => 'Public', 'edit_link' => 'PRIVATE', 'content_raw' => 'PRIVATE' );
+	$row += 'results' === $key ? array( 'link' => '/post', 'excerpt' => 'PRIVATE' ) : array( 'content' => 'text', 'truncated' => false );
+	$wrapper = array( 'wp_tool_result' => array( 'ability' => $ability, 'status' => 'success', 'provenance' => 'PRIVATE', 'data' => array( $key => array( $row ), 'total' => 'PRIVATE' ) ) );
+	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper );
+	maca_assert( 3 === $clean['wp_tool_result']['data'][ $key ][0]['id'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Native results contain only approved transport fields.' );
+}
+unset( $GLOBALS['maca_filters']['npcink_workspace_public_read_policy'] );
