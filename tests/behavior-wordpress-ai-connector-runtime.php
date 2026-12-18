@@ -59,6 +59,81 @@ function maca_wordpress_operation_request( string $task, array $scene_request, a
 	);
 }
 
+require_once dirname( __DIR__ ) . '/includes/class-cloud-wordpress-ai-workspace-model.php';
+$batch_lookup = static function ( $name ) {
+	return new class {
+		public function prepare_input( $args ) {
+			return isset( $args['bad'] ) ? new WP_Error( 'invalid', 'invalid' ) : $args;
+		}
+		public function check_permissions( $args ) {
+			return ! isset( $args['denied'] );
+		}
+	};
+};
+$first_call = array( 'name' => 'wpab__ai__get-site-info', 'id' => 'first', 'arguments' => array() );
+$next_call  = array( 'name' => 'wpab__npcink-workspace__list-posts', 'id' => 'second', 'arguments' => array( 'post_type' => 'post' ) );
+$batch_valid = static function ( array $batch ) use ( $first_call, $next_call, $batch_lookup ) {
+	return Npcink_Cloud_Workspace_Batch::valid(
+		$batch,
+		array( $first_call['name'] => 'ai/get-site-info', $next_call['name'] => 'npcink-workspace/list-posts' ),
+		array( 'earlier' => true ),
+		$batch_lookup
+	);
+};
+maca_assert( $batch_valid( array( $first_call ) ) && $batch_valid( array( $first_call, $next_call ) ), 'One or two approved calls pass preflight.' );
+maca_assert( ! $batch_valid( array() ) && ! $batch_valid( array( $first_call, $next_call, array( 'id' => 'third' ) + $next_call ) ), 'Reject empty or oversized batches.' );
+foreach ( array(
+	array( 'id' => 'first' ), array( 'id' => 'earlier' ), array( 'id' => '' ), array( 'id' => 5 ),
+	array( 'name' => 'wpab__npcink-abilities-toolkit__list-posts' ), array( 'arguments' => 'bad' ),
+	array( 'arguments' => array( 'bad' => true ) ), array( 'arguments' => array( 'denied' => true ) ),
+) as $invalid_call ) {
+	maca_assert( ! $batch_valid( array( $first_call, $invalid_call + $next_call ) ), 'Invalid second call prevents dispatch of the whole batch.' );
+}
+
+$workspace_scene = array(
+	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
+	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
+);
+foreach ( array( 'messages', 'tools' ) as $nested_key ) {
+	$nested_scene = $workspace_scene;
+	$nested_scene['tools'][0]['parameters'][ $nested_key ] = array();
+	$invalid = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( maca_wordpress_operation_request( 'workspace_readonly', $nested_scene ), 'site_test', 'https://wordpress.example.test', '0.1.3-test' );
+	maca_assert( is_wp_error( $invalid ) && 'cloud_wp_ai_connector_chat_shape_not_allowed' === $invalid->get_error_code(), 'Workspace exemptions do not recurse.' );
+}
+foreach ( array( null, true, false, '512', 1.5, array( 1 ), -1, 0, 1, 16384, 16385 ) as $limit ) {
+	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + array( 'max_tokens' => $limit ) ),
+		'site_test',
+		'https://wordpress.example.test',
+		'0.1.3-test'
+	);
+	maca_assert(
+		in_array( $limit, array( 1, 16384 ), true )
+			? ! is_wp_error( $normalized ) && $limit === ( $normalized['input']['operation_contract']['request']['max_tokens'] ?? null )
+			: is_wp_error( $normalized ) && 'cloud_wp_ai_workspace_contract_invalid' === $normalized->get_error_code(),
+		'Workspace accepts only integer token limits in range: ' . json_encode( $limit )
+	);
+}
+foreach ( array(
+	'absent'  => array( array(), '' ),
+	'padded'  => array( array( 'system_instruction' => '  Use the read-only tool.  ' ), 'Use the read-only tool.' ),
+	'array'   => array( array( 'system_instruction' => array() ), null ),
+	'null'    => array( array( 'system_instruction' => null ), null ),
+) as $case => list( $instruction_request, $expected_instruction ) ) {
+	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + $instruction_request ),
+		'site_test',
+		'https://wordpress.example.test',
+		'0.1.3-test'
+	);
+	maca_assert(
+		null === $expected_instruction
+			? is_wp_error( $normalized ) && 'cloud_wp_ai_connector_system_instruction_invalid' === $normalized->get_error_code()
+			: ! is_wp_error( $normalized ) && $expected_instruction === ( $normalized['input']['operation_contract']['request']['system_instruction'] ?? null ),
+		'Workspace normalizes optional system instructions and rejects explicit non-strings: ' . $case
+	);
+}
+
 foreach ( array(
 	'text_generation' => array( 'source_text' => 'Draft' ),
 	'editorial_notes' => array( 'prompt' => 'Review this paragraph.' ),
@@ -1353,3 +1428,80 @@ foreach ( array( '文', '😀' ) as $character ) {
     $rejected = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( $request, 'site_test', 'https://wordpress.example.test', '0.1.3-test' );
     maca_assert( is_wp_error( $rejected ) && 'cloud_wp_ai_connector_prompt_too_large' === $rejected->get_error_code(), 'Other text tasks retain their character cap after the envelope correction.' );
 }
+
+// The native resolver includes site/user provenance even on otherwise public results.
+foreach ( array(
+	'ai/get-site-info' => array( 'wp_version' => '7.2', 'php_version' => '8.5.13' ),
+	'npcink-workspace/check-post' => array( 'excerpt' => array( 'present' => false ) ),
+	'npcink-workspace/list-terms' => array( 'items' => array( array( 'name' => 'News', 'count' => 0 ) ) ),
+	'npcink-workspace/list-posts' => array( 'items' => array( array( 'reference' => 'post_123456789', 'title' => 'Public', 'published' => '2026-01-01', 'modified' => '2026-01-02' ) ) ),
+) as $ability => $expected ) {
+	$dirty = $expected + array( 'home_url' => 'PRIVATE', 'body' => 'PRIVATE', 'user' => 'PRIVATE' );
+	if ( isset( $dirty['items'] ) ) {
+		$dirty['items'][0]['author'] = 'PRIVATE';
+	}
+	$wrapper = array( 'wp_tool_result' => array( 'ability' => $ability, 'status' => 'success', 'provenance' => array( 'requested_by' => 'PRIVATE' ), 'data' => $dirty ) );
+	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper );
+	maca_assert( $expected === $clean['wp_tool_result']['data'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Only projected response fields leave WordPress.' );
+	$wrapper['wp_tool_result']['status'] = 'error';
+	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper ), 'Never forward raw tool errors.' );
+}
+foreach ( array( 'ai/search-content', 'ai/read-content-bodies', 'ai/find-admin-screens' ) as $blocked ) {
+	maca_assert( ! in_array( $blocked, Npcink_Cloud_Workspace_Batch::TOOLS, true ), 'No unprojected native reads.' );
+}
+foreach ( array( null, 'bad', 42, new stdClass() ) as $malformed ) {
+	maca_assert( ! $batch_valid( array( $first_call, $malformed ) ), 'Malformed call cannot pass batch validation.' );
+	$ability = 'npcink-workspace/list-posts';
+	$invalid_row = array( 'ability' => $ability, 'status' => 'success', 'data' => array( 'items' => array( $malformed ) ) );
+	foreach ( array( $malformed, array( 'wp_tool_result' => $malformed ), array( 'wp_tool_result' => $invalid_row ) ) as $bad_result ) {
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $bad_result ), 'Malformed Workspace history fails closed.' );
+	}
+}
+
+$native_search = 'ai/search-content';
+$native_body = 'ai/read-content-bodies';
+$schema = array( 'properties' => array(
+	'status' => array(), 'per_page' => array( 'maximum' => 20 ),
+	'post_type' => array( 'items' => array( 'enum' => array( 'post', 'page', 'attachment' ) ) ),
+) );
+$search_call = array( 'name' => 'wpab__ai__search-content', 'arguments' => array(), 'id' => 's1' );
+$declared_native = array( $search_call['name'] => $native_search );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema ), 'No policy means no native declarations.' );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native ), 'No native call without policy.' );
+$policy = new class {
+	public function allows( $ability, $args ) {
+		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && 5 === $args['per_page'] && array( 'post', 'page' ) === $args['post_type'];
+	}
+	public function project( $ability, $data ) {
+		return $data;
+	}
+};
+$provide_policy = static fn() => $policy;
+add_filter( 'npcink_workspace_public_read_policy', $provide_policy );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema + array( 'required' => array( 'status' ) ) ), 'Never declare an impossible editor-only requirement.' );
+foreach ( array( array_fill( 0, 21, array( 'name' => 'tag', 'count' => 1 ) ), array( array( 'name' => str_repeat( 'x', 2049 ), 'count' => 1 ) ) ) as $oversized ) {
+	$terms = 'npcink-workspace/list-terms';
+	$payload = array( 'wp_tool_result' => array( 'ability' => $terms, 'status' => 'success', 'data' => array( 'items' => $oversized ) ) );
+	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $terms, $payload ), 'Reject oversized Workspace lists and labels.' );
+}
+$public_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema )[1]['properties'];
+maca_assert( ! isset( $public_schema['status'] ) && 5 === $public_schema['per_page']['maximum'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
+$body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];
+maca_assert( ! isset( $body_schema['raw'] ) && 2 === $body_schema['ids']['maxItems'], 'Never advertise raw post markup.' );
+$normalized = Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native );
+maca_assert( 5 === $normalized[0]['arguments']['per_page'], 'Safe defaults reach Core.' );
+$bad_call = $search_call;
+$bad_call['arguments']['status'] = array( 'draft' );
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call, $bad_call ), $declared_native ), 'A denied search blocks both calls.' );
+foreach ( array( 'results' => $native_search, 'posts' => $native_body ) as $key => $ability ) {
+	$row = array( 'id' => 3, 'title' => 'Public', 'edit_link' => 'PRIVATE', 'content_raw' => 'PRIVATE' );
+	$row += 'results' === $key ? array( 'link' => '/post', 'excerpt' => 'PRIVATE' ) : array( 'content' => 'text', 'truncated' => false );
+	$wrapper = array( 'wp_tool_result' => array( 'ability' => $ability, 'status' => 'success', 'provenance' => 'PRIVATE', 'data' => array( $key => array( $row ), 'total' => 'PRIVATE' ) ) );
+	if ( $native_body === $ability ) {
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper, array( 'ids' => array( 4 ) ) ), 'Reject a different public post returned for the same call.' );
+		maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper ), 'Body result requires its matching request.' );
+	}
+	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper, array( 'ids' => array( 3 ) ) );
+	maca_assert( 3 === $clean['wp_tool_result']['data'][ $key ][0]['id'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Native results contain only approved transport fields.' );
+}
+unset( $GLOBALS['maca_filters']['npcink_workspace_public_read_policy'] );

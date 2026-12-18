@@ -123,7 +123,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			'write_control',
 			'write_controls',
 		);
-		private const WP_AI_CONNECTOR_ALLOWED_TASKS = array( 'alt_text_suggest', 'text_generation', 'editorial_notes', 'image_editing' );
+		private const WP_AI_CONNECTOR_ALLOWED_TASKS = array( 'alt_text_suggest', 'text_generation', 'editorial_notes', 'image_editing', 'workspace_readonly' );
 		private const RETIRED_NATIVE_TEXT_TASKS = array(
 			'audio_summary_script', 'block_container_label_generation', 'comment_moderation', 'comment_reply_suggest',
 			'content_translation', 'content_classification', 'content_rewrite', 'content_summary', 'editorial_updates',
@@ -200,6 +200,24 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 
 			$task          = sanitize_key( (string) ( $operation_contract['task'] ?? '' ) );
 			$scene_request = $operation_contract['request'];
+			if ( 'workspace_readonly' === $task ) {
+				$allowed = array( 'messages', 'tools', 'system_instruction', 'max_tokens' );
+				if ( array_diff( array_keys( $scene_request ), $allowed ) || ! is_array( $scene_request['messages'] ?? null ) || ! is_array( $scene_request['tools'] ?? null ) ) {
+					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'Workspace read-only requests require bounded messages and tools.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				}
+				if ( count( $scene_request['messages'] ) > 24 || count( $scene_request['tools'] ) > 7 ) {
+					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'Workspace read-only history or tool count exceeds the transport limit.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
+				}
+				$instruction = array_key_exists( 'system_instruction', $scene_request ) ? $scene_request['system_instruction'] : '';
+				if ( ! is_string( $instruction ) ) {
+					return new WP_Error( 'cloud_wp_ai_connector_system_instruction_invalid', __( 'WordPress AI system_instruction must be a string.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				}
+				$scene_request['system_instruction'] = trim( $instruction );
+				$scene_request['max_tokens'] = array_key_exists( 'max_tokens', $scene_request ) ? $scene_request['max_tokens'] : 16384;
+				if ( ! is_int( $scene_request['max_tokens'] ) || $scene_request['max_tokens'] < 1 || $scene_request['max_tokens'] > 16384 ) {
+					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'WordPress AI max_tokens is outside the runtime limit.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+				}
+			}
 			if ( 'text_generation' === $task && array_diff( array_keys( $scene_request ), array( 'source_text', 'system_instruction', 'output_schema', 'output_mime_type', 'max_tokens', 'temperature' ) ) ) {
 				return new WP_Error( 'cloud_wp_ai_connector_text_fields_forbidden', __( 'WordPress AI text generation accepts only text, output format and model settings.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
@@ -237,7 +255,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				);
 			}
 
-			$forbidden_key = self::find_forbidden_wordpress_ai_connector_key( $request );
+			$forbidden_key = self::find_forbidden_wordpress_ai_connector_key( $request, 'workspace_readonly' === $task );
 			if ( '' !== $forbidden_key ) {
 				return new WP_Error(
 					'cloud_wp_ai_connector_chat_shape_not_allowed',
@@ -415,10 +433,10 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					),
 				),
 				'data_classification' => $contains_pii ? 'pii' : 'internal',
-				'storage_mode'        => $contains_pii ? 'no_store' : 'result_only',
-				'retention_ttl'       => $contains_pii ? 0 : min( self::WP_AI_CONNECTOR_MAX_RETENTION_TTL, max( 0, $retention_ttl ) ),
+				'storage_mode'        => 'workspace_readonly' === $task || $contains_pii ? 'no_store' : 'result_only',
+				'retention_ttl'       => 'workspace_readonly' === $task || $contains_pii ? 0 : min( self::WP_AI_CONNECTOR_MAX_RETENTION_TTL, max( 0, $retention_ttl ) ),
 				'timeout_seconds'     => min( self::WP_AI_CONNECTOR_MAX_TIMEOUT_SECONDS, max( 1, $timeout_seconds ) ),
-				'retry_max'           => min( 1, $retry_max ),
+				'retry_max'           => 'workspace_readonly' === $task ? 0 : min( 1, $retry_max ),
 			);
 		}
 
@@ -1570,17 +1588,17 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		 * @param mixed $value Raw request value.
 		 * @return string
 		 */
-		private static function find_forbidden_wordpress_ai_connector_key( $value ): string {
+		private static function find_forbidden_wordpress_ai_connector_key( $value, bool $workspace = false, array $path = array() ): string {
 			if ( ! is_array( $value ) ) {
 				return '';
 			}
 
 			foreach ( $value as $key => $item ) {
 				$normalized_key = sanitize_key( str_replace( '-', '_', (string) $key ) );
-				if ( in_array( $normalized_key, self::WP_AI_CONNECTOR_FORBIDDEN_KEYS, true ) ) {
+				if ( in_array( $normalized_key, self::WP_AI_CONNECTOR_FORBIDDEN_KEYS, true ) && ! ( $workspace && array( 'operation_contract', 'request' ) === $path && in_array( $key, array( 'messages', 'tools' ), true ) ) ) {
 					return $normalized_key;
 				}
-				$nested = self::find_forbidden_wordpress_ai_connector_key( $item );
+				$nested = self::find_forbidden_wordpress_ai_connector_key( $item, $workspace, $workspace ? array_merge( $path, array( $key ) ) : array() );
 				if ( '' !== $nested ) {
 					return $nested;
 				}

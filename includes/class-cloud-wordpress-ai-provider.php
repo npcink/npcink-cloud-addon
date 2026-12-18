@@ -32,14 +32,12 @@ if (
 			\WordPress\AiClient\Providers\Models\DTO\ModelMetadata $model_metadata,
 			\WordPress\AiClient\Providers\DTO\ProviderMetadata $provider_metadata
 		): \WordPress\AiClient\Providers\Models\Contracts\ModelInterface {
-			if ( Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID === $model_metadata->getId() ) {
-				return new Npcink_Cloud_WordPress_AI_Image_Model( $model_metadata, $provider_metadata );
-			}
-			if ( Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID === $model_metadata->getId() ) {
-				return new Npcink_Cloud_WordPress_AI_Vision_Text_Model( $model_metadata, $provider_metadata );
-			}
-
-			return new Npcink_Cloud_WordPress_AI_Text_Model( $model_metadata, $provider_metadata );
+			return match ( $model_metadata->getId() ) {
+				Npcink_Cloud_WordPress_AI_Connector::WORKSPACE_MODEL_ID => new Npcink_Cloud_WordPress_AI_Workspace_Model( $model_metadata, $provider_metadata ),
+				Npcink_Cloud_WordPress_AI_Connector::IMAGE_MODEL_ID => new Npcink_Cloud_WordPress_AI_Image_Model( $model_metadata, $provider_metadata ),
+				Npcink_Cloud_WordPress_AI_Connector::VISION_MODEL_ID => new Npcink_Cloud_WordPress_AI_Vision_Text_Model( $model_metadata, $provider_metadata ),
+				default => new Npcink_Cloud_WordPress_AI_Text_Model( $model_metadata, $provider_metadata ),
+			};
 		}
 
 		/**

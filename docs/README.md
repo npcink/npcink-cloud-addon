@@ -31,6 +31,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `wordpress-ai-acceptance-standard-v1.md` — WordPress AI acceptance gates.
 - `verification-evidence-standard.md` — which evidence tier each change type
   owes, when evidence expires, and the per-release non-AI evidence anchor.
+- [WordPress AI Workspace 只读验证](wordpress-ai-workspace-readonly.md) — 1.6.0 函数调用提示、探针和接入条件。
 - `ai-plugin-localization-maintenance.md` — zh_CN compatibility-string rules.
 - `public-cloud-onboarding-checklist.md` — public onboarding prerequisites.
 
@@ -74,6 +75,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 
 ## History (dated closeouts, retrospectives, handoffs)
 
+- [Workspace 与 Smart Ask 的 Flash 评估](wordpress-ai-workspace-flash-evaluation.md) — 合成任务、真实推理与验收边界。
 - [WordPress AI native image-generation acceptance](history/wordpress-ai-image-generation-native-acceptance-2026-12-10.md) — official browser preview, Cloud run and Provider receipts, DNS failure and bounded recovery.
 - [Overview recovery audit follow-up](admin-overview-recovery-followup-2026-12-03.md) —
   QA-01 through QA-06, local browser evidence, deferred items, and merge handoff.

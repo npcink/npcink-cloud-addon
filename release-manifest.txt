@@ -55,6 +55,8 @@ includes/class-cloud-wordpress-ai-provider.php
 includes/class-cloud-wordpress-ai-scene-model.php
 includes/class-cloud-wordpress-ai-text-model.php
 includes/class-cloud-wordpress-ai-vision-text-model.php
+includes/class-cloud-wordpress-ai-workspace-local-config.php
+includes/class-cloud-wordpress-ai-workspace-model.php
 languages/index.php
 languages/npcink-cloud-addon-zh_CN.mo
 languages/npcink-cloud-addon-zh_CN.po
