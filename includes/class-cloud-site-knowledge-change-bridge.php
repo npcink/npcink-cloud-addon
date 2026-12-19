@@ -60,6 +60,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		public static function register(): void {
 			add_action( 'transition_post_status', array( __CLASS__, 'handle_post_status_transition' ), 10, 3 );
+			add_action( 'post_updated', array( __CLASS__, 'handle_password_added' ), 10, 3 );
 			add_action( 'save_post', array( __CLASS__, 'handle_saved_post' ), 20, 2 );
 			add_action( 'trashed_post', array( __CLASS__, 'handle_removed_post' ), 10, 1 );
 			add_action( 'before_delete_post', array( __CLASS__, 'handle_removed_post' ), 10, 1 );
@@ -255,6 +256,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			if ( $was_public || $is_public ) {
+				self::buffer_post_ids( array( $post_id ) );
+			}
+		}
+
+		/**
+		 * Status transitions only expose the new password. Queue the formerly
+		 * public ID; flush rechecks visibility in case the change was reversed.
+		 *
+		 * @param int     $post_id Post ID.
+		 * @param WP_Post $after   Updated post.
+		 * @param WP_Post $before  Previous post.
+		 */
+		public static function handle_password_added( int $post_id, $after, $before ): void {
+			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
+				&& '' !== (string) ( $after->post_password ?? '' ) && self::is_public_post( $before ) ) {
 				self::buffer_post_ids( array( $post_id ) );
 			}
 		}

@@ -1678,6 +1678,38 @@ maca_assert(
 	'Behavior: a failed manual-delete cursor release retries local cleanup without starting a rebuild or another Cloud request.'
 );
 
+// A password-only edit leaves both statuses published. No pending save is required.
+foreach ( array( 'protected', 'restored', 'already_protected', 'draft', 'disabled' ) as $scenario ) {
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( 'disabled' !== $scenario );
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
+	$hook = $GLOBALS['maca_actions']['post_updated'][10][0];
+	maca_assert( 3 === $hook['accepted_args'], 'Password edit: receive both post snapshots.' );
+	maca_add_public_post_fixture( 899 );
+	$after  = $GLOBALS['maca_posts'][899];
+	$before = clone $after;
+	if ( 'already_protected' === $scenario ) { $before->post_password = 'existing'; }
+	if ( 'draft' === $scenario ) { $before->post_status = 'draft'; }
+	$after->post_password = '0';
+	$after->post_content  = 'protected-example-sentinel';
+	$hook['callback']( 899, $after, $before );
+	$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
+	if ( ! in_array( $scenario, array( 'protected', 'restored' ), true ) ) {
+		maca_assert( empty( $buffer['post_ids'] ), 'Password edit: no unrelated withdrawal for ' . $scenario );
+		continue;
+	}
+	maca_assert( array( 899 ) === $buffer['post_ids'] && false === strpos( wp_json_encode( $buffer ), 'protected-example-sentinel' ), 'Password edit: only public source identity buffered.' );
+	if ( 'restored' === $scenario ) { $GLOBALS['maca_posts'][899] = $before; }
+	maca_queue_site_knowledge_inline_success();
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
+	$wire = $GLOBALS['maca_http_requests'][0]['args']['body'];
+	$input = json_decode( $wire, true )['input'];
+	maca_assert( false === strpos( $wire, 'protected-example-sentinel' ), 'Password edit: never send protected content.' );
+	maca_assert( 'restored' === $scenario
+		? array() === $input['withdrawn_post_ids'] && 899 === $input['documents'][0]['post_id']
+		: array( 899 ) === $input['withdrawn_post_ids'] && array() === $input['documents'], 'Password edit: latest visibility wins for ' . $scenario );
+}
+
 // Refresh never uses omitted content as implicit withdrawal.
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
