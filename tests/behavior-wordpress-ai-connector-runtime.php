@@ -1469,6 +1469,7 @@ $declared_native = array( $search_call['name'] => $native_search );
 maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema ), 'No policy means no native declarations.' );
 maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native ), 'No native call without policy.' );
 $policy = new class {
+	public function max_posts(): int { return 5; }
 	public function allows( $ability, $args ) {
 		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && 5 === $args['per_page'] && array( 'post', 'page' ) === $args['post_type'];
 	}
@@ -1487,7 +1488,9 @@ foreach ( array( array_fill( 0, 21, array( 'name' => 'tag', 'count' => 1 ) ), ar
 $public_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema )[1]['properties'];
 maca_assert( ! isset( $public_schema['status'] ) && 5 === $public_schema['per_page']['maximum'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
 $body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];
-maca_assert( ! isset( $body_schema['raw'] ) && 2 === $body_schema['ids']['maxItems'], 'Never advertise raw post markup.' );
+maca_assert( ! isset( $body_schema['raw'] ) && 5 === $body_schema['ids']['maxItems'], 'Never advertise raw post markup.' );
+$smaller = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'ids' => array( 'maxItems' => 3 ) ) ) );
+maca_assert( 3 === $smaller[1]['properties']['ids']['maxItems'], 'Never expand a tighter upstream schema.' );
 $normalized = Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native );
 maca_assert( 5 === $normalized[0]['arguments']['per_page'], 'Safe defaults reach Core.' );
 $bad_call = $search_call;
@@ -1504,6 +1507,47 @@ foreach ( array( 'results' => $native_search, 'posts' => $native_body ) as $key 
 	$clean = Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper, array( 'ids' => array( 3 ) ) );
 	maca_assert( 3 === $clean['wp_tool_result']['data'][ $key ][0]['id'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Native results contain only approved transport fields.' );
 }
+$posts = array();
+foreach ( range( 1, 6 ) as $id ) {
+	$posts[] = array( 'id' => $id, 'title' => 'public', 'content' => str_repeat( '好', 4000 ) . '尾', 'truncated' => false );
+}
+maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::project( $native_body, array( 'posts' => $posts ) ), 'Oversized projection rejected.' );
+array_pop( $posts );
+$projected_posts = Npcink_Cloud_Workspace_Public_Reads::project( $native_body, array( 'posts' => $posts ) );
+maca_assert( $posts === $projected_posts['posts'], 'Five complete long public posts pass projection.' );
+$body_request = static function ( $rows ) use ( $native_body, $workspace_scene ) {
+	$scene = $workspace_scene;
+	$result = array( 'ability' => $native_body, 'status' => 'success', 'data' => array( 'posts' => $rows ) );
+	$part = array( 'type' => 'function_response', 'response' => array( 'wp_tool_result' => $result ) );
+	$scene['messages'][] = array( 'role' => 'user', 'parts' => array( $part ) );
+	return maca_wordpress_operation_request( 'workspace_readonly', $scene );
+};
+$fits = $body_request( $posts );
+maca_assert( $fits === Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $fits ), 'Fitting bodies remain byte-for-byte unchanged.' );
+$posts[1]['content'] = str_repeat( '中😀"/', 11000 );
+$posts[2]['content'] = str_repeat( 'a', 100000 );
+$posts[4]['truncated'] = true;
+$large = $body_request( $posts );
+$trimmed = Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $large );
+$bounded = $trimmed['operation_contract']['request']['messages'][1]['parts'][0]['response']['wp_tool_result']['data']['posts'];
+foreach ( array( 1, 2 ) as $index ) {
+	maca_assert( $bounded[ $index ]['truncated'] && '' !== $bounded[ $index ]['content'] && 0 === strpos( $posts[ $index ]['content'], $bounded[ $index ]['content'] ), 'Fair UTF-8 prefix for each oversized body.' );
+}
+maca_assert( $bounded[0] === $posts[0] && $bounded[4] === $posts[4], 'Short text and existing partial markers preserved.' );
+$wire = json_encode( $trimmed, JSON_UNESCAPED_UNICODE );
+maca_assert( is_string( $wire ) && strlen( $wire ) <= 131072 && strlen( $wire ) > 131050, 'Actual encoded size includes escaped characters and overhead.' );
+$history = $large;
+$history['operation_contract']['request']['messages'][] = $large['operation_contract']['request']['messages'][1];
+$history = Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $history );
+maca_assert( strlen( json_encode( $history, JSON_UNESCAPED_UNICODE ) ) <= 131072, 'All body responses share one request budget.' );
+foreach ( array( 1, 2 ) as $index ) {
+	$row = $history['operation_contract']['request']['messages'][ $index ]['parts'][0]['response']['wp_tool_result']['data']['posts'][1];
+	maca_assert( true === $row['truncated'] && '' !== $row['content'], 'Both history and current results retain marked prefixes.' );
+}
+$large['operation_contract']['request']['messages'][0]['parts'][0]['text'] = str_repeat( 'q', 131073 );
+$overflow = Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $large );
+$failure = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request( $overflow, 'site_test', 'https://wordpress.example.test', '1.0' );
+maca_assert( is_wp_error( $failure ) && 'cloud_wp_ai_connector_request_too_large' === $failure->get_error_code(), 'Never truncate user input or bypass the final guard.' );
 unset( $GLOBALS['maca_filters']['npcink_workspace_public_read_policy'] );
 
 foreach ( array( 'UTC' => true, '+05:30' => true, '-03:00' => true, '+14:01' => false, 'private/path' => false, "UTC\n" => false ) as $zone => $valid_zone ) {

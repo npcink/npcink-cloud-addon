@@ -29,6 +29,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		private const CLOUD_CONNECTOR_RUNTIME_CONTRACT = 'cloud_connector_runtime.v1';
 		private const WORDPRESS_OPERATION_CONTRACT = 'wordpress_operation.v1';
 		private const WP_AI_CONNECTOR_MAX_REQUEST_BYTES = 524288;
+		public const WP_AI_SCENE_MAX_REQUEST_BYTES = 131072;
 		private const WP_AI_CONNECTOR_MAX_SOURCE_TEXT_CHARS = 50000;
 		private const WP_AI_CONNECTOR_MAX_SCENE_TEXT_CHARS = 12000;
 		private const WP_AI_CONNECTOR_MAX_RETENTION_TTL = 86400;
@@ -275,7 +276,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 					array( 'status' => 400 )
 				);
 			}
-			if ( strlen( $encoded_request ) > ( 'text_generation' === $task ? self::WP_AI_CONNECTOR_MAX_REQUEST_BYTES : ( 'alt_text_suggest' === $task ? 24000 : 131072 ) ) ) {
+			if ( strlen( $encoded_request ) > ( 'text_generation' === $task ? self::WP_AI_CONNECTOR_MAX_REQUEST_BYTES : ( 'alt_text_suggest' === $task ? 24000 : self::WP_AI_SCENE_MAX_REQUEST_BYTES ) ) ) {
 				return new WP_Error(
 					'cloud_wp_ai_connector_request_too_large',
 					__( 'WordPress AI connector request exceeds the scene runtime size limit.', 'npcink-cloud-addon' ),
