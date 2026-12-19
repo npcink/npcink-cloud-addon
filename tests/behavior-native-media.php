@@ -16,10 +16,37 @@ function get_attached_file( $id, $raw ) {
 	return $GLOBALS['test_file'];
 }
 function maybe_serialize( $value ) { return is_array( $value ) ? serialize( $value ) : $value; }
+function add_option( $name, $value = '', $deprecated = '', $autoload = null ) {
+	if ( ! empty( $GLOBALS['fail_fence'] ) && str_starts_with( $name, 'npcink_cloud_native_media_revoked_' ) ) {
+		return false;
+	}
+	return false === get_option( $name ) && update_option( $name, $value, (bool) $autoload );
+}
+function wp_cache_delete( $key, $group ) { $GLOBALS['evicted'][] = array( $key, $group ); }
+function do_action( $hook, ...$args ) { $GLOBALS['fired'][] = array( $hook, $args ); }
 // Independent durable view allows simulation of stale request-local option caches.
 $wpdb = new class {
 	public $options = 'wp_options';
-	public function prepare( $query, ...$names ) { return $names; }
+	public function prepare( $query, ...$names ) {
+		if ( str_starts_with( $query, 'UPDATE' ) ) {
+			maca_assert( str_contains( $query, 'HEX(option_value) = HEX(%s)' ), 'Fallback requires a byte-exact manifest match.' );
+		}
+		return $names;
+	}
+	public function query( $args ) {
+		[ $table, $after, $name, $before ] = $args;
+		if ( ! empty( $GLOBALS['read_only'] ) ) {
+			return false;
+		}
+		if ( isset( $GLOBALS['concurrent'] ) ) {
+			update_option( $name, $GLOBALS['concurrent'] );
+		}
+		if ( maybe_serialize( get_option( $name ) ) !== $before ) {
+			return 0;
+		}
+		update_option( $name, unserialize( $after, array( 'allowed_classes' => false ) ) );
+		return 1;
+	}
 	public function get_results( $names ) {
 		$rows = array();
 		foreach ( $names as $name ) {
@@ -231,5 +258,50 @@ maca_assert( true === Media::deliver( 7, true, 'explicit123' ) && 'latest' === g
 update_option( 'npcink_cloud_native_media_scope', $next );
 $n = count( $maca_http_requests );
 maca_assert( is_wp_error( Media::deliver( 7, false, 'explicit456' ) ) && $n === count( $maca_http_requests ), 'Explicit withdrawal blocks replay of old grant.' );
+// Simulate a fresh PHP request by dropping only the request-local deny set.
+$reset_request = Closure::bind( static function () { Media::$withdrawn = array(); }, null, Media::class );
+$fail_fence = true;
+$manifest = 'npcink_cloud_native_media_scope';
+$grant['generation'] = 'insert_failed';
+update_option( $manifest, $grant );
+$media_posts[7]->post_status = 'trash';
+$n = count( $maca_http_requests );
+$maca_http_response_queue[] = receipt( 'withdraw', array() );
+Media::changed( 7 );
+$media_posts[7]->post_status = 'inherit';
+maca_assert( $n + 1 === count( $maca_http_requests ) && ! $maca_http_response_queue && array( 'npcink_cloud_native_media_withdraw_failed', array( 7 ) ) === end( $fired ), 'Failed fence reports failure despite successful automatic remote withdrawal.' );
+$blocked = get_option( $manifest );
+maca_assert( $blocked === $grant + array( 'upload_blocked_generation' => 'insert_failed' ) && in_array( array( $manifest, 'options' ), $evicted, true ), 'Fallback preserves host inventory and invalidates option cache.' );
+$n = count( $maca_http_requests );
+foreach ( array( 'current', 'fresh' ) as $request ) {
+	if ( 'fresh' === $request ) {
+		$reset_request();
+	}
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'afterfailure' ) ) && $n === count( $maca_http_requests ), 'No replay after failed insert: ' . $request );
+}
+if ( 'placeholder' !== $jpeg ) {
+	maca_assert( $grant['items'][7] === Media::fingerprint( 7 ), 'CAS preserves host fingerprint.' );
+	$blocked['generation'] = 'renewed';
+	update_option( $manifest, $blocked );
+	$maca_http_response_queue[] = $upload;
+	$maca_http_response_queue[] = receipt( 'index', array( $row ) );
+	maca_assert( true === Media::deliver( 7, false, 'renewed123' ), 'New generation works even if host carries the old block field.' );
+}
+$grant['generation'] = 'read_only';
+update_option( $manifest, $grant );
+$read_only = true;
+$maca_http_response_queue[] = static function () {
+	$n = count( $GLOBALS['maca_http_requests'] );
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'reentrant' ) ) && $n === count( $GLOBALS['maca_http_requests'] ), 'Read-only storage: reentrant delivery blocked before remote receipt.' );
+	return receipt( 'withdraw', array() );
+};
+maca_assert( is_wp_error( Media::deliver( 7, true, 'readonly123' ) ) && $grant === get_option( $manifest ) && ! $maca_http_response_queue, 'Read-only storage: successful remote removal cannot mask local failure.' );
+$n = count( $maca_http_requests );
+maca_assert( is_wp_error( Media::deliver( 7, false, 'readonly456' ) ) && $n === count( $maca_http_requests ), 'Read-only storage: request-local deny survives withdrawal.' );
+unset( $read_only );
+$concurrent = $grant;
+$concurrent['generation'] = 'READ_ONLY';
+maca_assert( is_wp_error( Media::deliver( 7, true, 'rotate123' ) ) && $concurrent === get_option( $manifest ) && $n === count( $maca_http_requests ), 'Concurrent case-only generation change survives failed insert and CAS.' );
+unset( $concurrent, $fail_fence );
 $maca_wp_environment_type = 'production';
 maca_assert( is_wp_error( Media::search( 'snow' ) ), 'No production access.' );

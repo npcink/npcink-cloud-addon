@@ -221,10 +221,34 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return 'npcink_cloud_native_media_revoked_' . hash( 'sha256', $scope . '|' . $generation );
 	}
 
-	/** One immutable deny marker per generation. Never write back a host manifest. */
+	/** Block reentrant delivery even when both durable writes fail. */
+	private static array $withdrawn = array();
+
+	/** Preserve host inventory. Never replace a concurrently changed manifest. */
+	private static function stop_generation( $grant, string $scope, string $generation ): void {
+		global $wpdb;
+		if ( ! is_array( $grant ) || ( $grant['scope'] ?? null ) !== $scope || ( $grant['generation'] ?? null ) !== $generation ) {
+			return;
+		}
+		$name = 'npcink_cloud_native_media_scope';
+		$before = maybe_serialize( $grant );
+		$grant['upload_blocked_generation'] = $generation;
+		$wpdb->query( $wpdb->prepare(
+			'UPDATE %i SET option_value = %s WHERE option_name = %s AND HEX(option_value) = HEX(%s)',
+			$wpdb->options, maybe_serialize( $grant ), $name, $before
+		) );
+		wp_cache_delete( $name, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+	}
+
 	private static function withdraw( string $scope, string $generation, array $items, string $operation ) {
 		$key = self::fence( $scope, $generation );
+		self::$withdrawn[ $key ] = true;
+		$grant = get_option( 'npcink_cloud_native_media_scope' );
 		$recorded = add_option( $key, '1', '', false ) || '1' === get_option( $key );
+		if ( ! $recorded ) {
+			self::stop_generation( $grant, $scope, $generation );
+		}
 		$pins = self::pins( $current_generation, $current_scope );
 		if ( $scope !== $current_scope || $generation !== $current_generation ) {
 			return new WP_Error( 'cloud_media_authorization_changed' );
@@ -261,7 +285,9 @@ final class Npcink_Cloud_Native_Media_Transport {
 			$name, $manifest, self::fence( $scope, $generation )
 		) );
 		$stored = array_column( $rows ?? array(), 'option_value', 'option_name' );
-		return 2 === count( $stored ) && ( $stored[ $name ] ?? null ) === maybe_serialize( $connection )
+		return ! isset( self::$withdrawn[ self::fence( $scope, $generation ) ] )
+			&& ( $grant['upload_blocked_generation'] ?? null ) !== $generation
+			&& 2 === count( $stored ) && ( $stored[ $name ] ?? null ) === maybe_serialize( $connection )
 			&& ( $stored[ $manifest ] ?? null ) === maybe_serialize( $grant );
 	}
 
