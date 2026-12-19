@@ -16,6 +16,15 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 		return is_object( $policy ) && is_callable( array( $policy, 'allows' ) ) && is_callable( array( $policy, 'project' ) ) ? $policy : null;
 	}
 
+	/** Older public-read policies accept only two bodies. */
+	private static function limit( string $ability ): int {
+		$policy = self::policy();
+		if ( is_callable( array( $policy, 'max_posts' ) ) ) {
+			return $policy->max_posts();
+		}
+		return self::SEARCH === $ability ? 5 : 2;
+	}
+
 	/** Narrow the upstream declaration instead of exposing editor-only options. */
 	public static function declaration( string $ability, array $schema ): ?array {
 		if ( ! self::native( $ability ) || ! self::policy() || ! is_array( $schema['properties'] ?? null ) ) {
@@ -30,16 +39,16 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			}
 			$properties['post_type']['items']['enum'] = array_values( array_intersect( array( 'post', 'page' ), $types ) );
 			$properties['post_type']['minItems'] = 1;
-			$properties['per_page']['maximum'] = 5;
-			$description = 'Search published public posts and pages by keyword. Returns up to five IDs, titles and links, without excerpts. Use these IDs to read text in this turn.';
+			$properties['per_page']['maximum'] = min( $properties['per_page']['maximum'] ?? PHP_INT_MAX, self::limit( $ability ) );
+			$description = 'Search published public posts and pages by keyword. Returns IDs, titles and links, without excerpts. Use these IDs to read text in this turn.';
 		} else {
 			if ( ! is_array( $properties['ids'] ?? null ) ) {
 				return null;
 			}
 			$properties = array( 'ids' => $properties['ids'] );
-			$properties['ids']['maxItems'] = 2;
+			$properties['ids']['maxItems'] = min( $properties['ids']['maxItems'] ?? PHP_INT_MAX, self::limit( $ability ) );
 			unset( $properties['ids']['description'] );
-			$description = 'Read public plain text for one or two IDs returned by search-content in this user turn. Check truncated before summarizing.';
+			$description = 'Read public plain text for distinct IDs returned by search-content in this user turn. Check truncated before summarizing.';
 		}
 		$required = $schema['required'] ?? array();
 		if ( ! is_array( $required ) ) {
@@ -66,7 +75,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			}
 			$args = $call['arguments'];
 			if ( self::SEARCH === $ability ) {
-				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => 5 );
+				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => self::limit( $ability ) );
 			}
 			if ( true !== self::policy()?->allows( $ability, $args ) ) {
 				return null;
@@ -80,7 +89,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 		$out = self::policy()?->project( $ability, $data );
 		$key = self::SEARCH === $ability ? 'results' : 'posts';
 		$fields = self::SEARCH === $ability ? array( 'id', 'title', 'link' ) : array( 'id', 'title', 'content', 'truncated' );
-		if ( ! is_array( $out ) || ! is_array( $out[ $key ] ?? null ) || count( $out[ $key ] ) > ( self::SEARCH === $ability ? 5 : 2 ) ) {
+		if ( ! is_array( $out ) || ! is_array( $out[ $key ] ?? null ) || count( $out[ $key ] ) > self::limit( $ability ) ) {
 			return null;
 		}
 		$rows = array();
@@ -95,6 +104,67 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 		}
 		return array( $key => $rows );
 	}
+
+	/** Fit only projected bodies into the existing connector envelope, including history. */
+	public static function fit_bodies( array $request ): array {
+		$encoded = wp_json_encode( $request, JSON_UNESCAPED_UNICODE );
+		$limit = Npcink_Cloud_Runtime_Request_Guards::WP_AI_SCENE_MAX_REQUEST_BYTES;
+		if ( ! is_string( $encoded ) || strlen( $encoded ) <= $limit ) {
+			return $request;
+		}
+		$messages = $request['operation_contract']['request']['messages'];
+		$sizes = array();
+		foreach ( $messages as $m => $message ) {
+			foreach ( $message['parts'] as $p => $part ) {
+				$result = $part['response']['wp_tool_result'] ?? null;
+				if ( self::BODY !== ( $result['ability'] ?? null ) ) {
+					continue;
+				}
+				foreach ( $result['data']['posts'] as $i => $post ) {
+					$sizes[] = array( strlen( wp_json_encode( $post['content'], JSON_UNESCAPED_UNICODE ) ) - 2, $m, $p, $i );
+				}
+			}
+		}
+		// Short posts keep their full text; divide the rest among the remaining posts.
+		sort( $sizes );
+		$remaining = $limit - strlen( $encoded ) + array_sum( array_column( $sizes, 0 ) );
+		foreach ( $sizes as $index => list( $size, $m, $p, $i ) ) {
+			$budget = intdiv( max( 0, $remaining ), count( $sizes ) - $index );
+			$remaining -= min( $size, $budget );
+			if ( $size <= $budget ) {
+				continue;
+			}
+			$post = &$messages[ $m ]['parts'][ $p ]['response']['wp_tool_result']['data']['posts'][ $i ];
+			$post['content'] = self::prefix( $post['content'], $budget );
+			$post['truncated'] = true;
+			unset( $post );
+		}
+		$request['operation_contract']['request']['messages'] = $messages;
+		return $request;
+	}
+
+	/** Measure JSON escaping as well as UTF-8 bytes. Never split a code point. */
+	private static function prefix( string $text, int $budget ): string {
+		$low = 0;
+		$high = min( $budget, strlen( $text ) );
+		while ( $low < $high ) {
+			$mid = intdiv( $low + $high + 1, 2 );
+			$end = $mid;
+			while ( $end > 0 && isset( $text[ $end ] ) && ( ord( $text[ $end ] ) & 0xc0 ) === 0x80 ) {
+				--$end;
+			}
+			if ( strlen( wp_json_encode( substr( $text, 0, $end ), JSON_UNESCAPED_UNICODE ) ) - 2 <= $budget ) {
+				$low = $mid;
+			} else {
+				$high = $mid - 1;
+			}
+		}
+		while ( $low > 0 && isset( $text[ $low ] ) && ( ord( $text[ $low ] ) & 0xc0 ) === 0x80 ) {
+			--$low;
+		}
+		return substr( $text, 0, $low );
+	}
+
 }
 
 /** Validate the entire reply before the WordPress resolver can see any call. */
@@ -321,7 +391,8 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get();
 			if ( null === $config ) { self::throw_user_facing( __( 'Workspace local opt-in is not enabled.', 'npcink-cloud-addon' ) ); }
 			$client = new Npcink_Cloud_Runtime_Client( $config );
-			$response = $client->execute_wordpress_ai_connector_runtime( array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
+			$request = array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 );
+			$response = $client->execute_wordpress_ai_connector_runtime( Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $request ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) { self::throw_user_facing( $response->get_error_message() ); }
 			if ( ! is_array( $response['data'] ?? null ) || ! is_array( $response['data']['result'] ?? null ) || ! is_array( $response['data']['result']['output'] ?? null ) ) {
 				self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
