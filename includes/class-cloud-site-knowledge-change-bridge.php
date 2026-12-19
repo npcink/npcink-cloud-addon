@@ -373,7 +373,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			self::schedule_articles( self::RETRY_SECONDS );
 			if ( is_wp_error( self::recover_dispatch_receipt() ) ) { return; }
 			// Pending removals before uploads; no model retries after terminal failure.
-			uasort( $ready, static fn( $a, $b ) => $b['withdraw'] <=> $a['withdraw'] );
+			// Prioritize only NEW removals. Previously polled items rotate to the tail.
+			$urgent = static fn( $m ) => $m['withdraw'] && 0 === $m['polls'];
+			uasort( $ready, static fn( $a, $b ) => $urgent( $b ) <=> $urgent( $a ) );
 			foreach ( array_slice( $ready, 0, 3, true ) as $id => $marker ) {
 				if ( ! self::articles_enabled() ) { return; }
 				$scope = self::article_scope();
@@ -470,6 +472,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$text = $dom->textContent;
 			$pattern = '~\[\s*(/?)\s*(content_hide|ssecret|reply|pwd_protected_post|wppay|wxcaptcha|hide|hidden|pay|vip|member|login|private|restrict|b2_hide|zrz_hide|password|paywall|download_hide|members_only|zrz_file|b2_file|b2_coupon)\b[^\]]*(?:\]|$)~i';
 			if ( false === preg_match_all( $pattern, $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) { return null; }
+			$paired = array();
+			foreach ( $tags as $tag ) {
+				if ( '/' === $tag[1][0] ) { $paired[ strtolower( $tag[2][0] ) ] = true; }
+			}
 			$stack = array();
 			$visible = '';
 			$start = 0;
@@ -477,7 +483,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $stack ) { $visible .= substr( $text, $start, $tag[0][1] - $start ) . ' '; }
 				$start = $tag[0][1] + strlen( $tag[0][0] );
 				$name = strtolower( $tag[2][0] );
-				if ( in_array( $name, array( 'zrz_file', 'b2_file', 'b2_coupon' ), true ) ) { continue; }
+				if ( ! isset( $paired[ $name ] ) && in_array( $name, array( 'zrz_file', 'b2_file', 'b2_coupon' ), true ) ) { continue; }
 				if ( '' === $tag[1][0] ) { $stack[] = $name; }
 				elseif ( array_pop( $stack ) !== $name ) { return null; }
 			}

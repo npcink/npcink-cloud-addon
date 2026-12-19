@@ -1955,6 +1955,27 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$flush_article();
 	$gone['source_revision'] = $article_marker()['revision'];
 	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
+	$project = new ReflectionMethod( $bridge, 'article_text' );
+	$project->setAccessible( true );
+	foreach ( array( 'b2_file', 'zrz_file', 'b2_coupon' ) as $tag ) {
+		$text = "before [{$tag}]not public[/{$tag}] after";
+		maca_assert( 'before after' === $project->invoke( null, $text, 500 ), 'Native: remove the body of paired file and coupon tags.' );
+	}
+	// Three persistent withdrawal failures cannot monopolize every batch.
+	foreach ( array( 81003, 81004, 81005 ) as $id ) {
+		maca_add_public_post_fixture( $id );
+		$bridge::handle_deleted_article( $id, $GLOBALS['maca_posts'][ $id ] );
+		unset( $GLOBALS['maca_posts'][ $id ] );
+		$queue( array(), 429 );
+	}
+	$flush_article();
+	maca_add_public_post_fixture( 81006 );
+	$bridge::handle_saved_post( 81006, $GLOBALS['maca_posts'][81006] );
+	$GLOBALS['maca_article_reply'] = $reply( array_merge( $row, array( 'id' => 81006 ) ) );
+	foreach ( range( 1, 6 ) as $n ) { $queue( array(), 429 ); }
+	$flush_article();
+	$flush_article();
+	maca_assert( $article_state()['articles'][81006]['polls'] > 0, 'Native: a public edit gets a turn despite persistent withdrawals.' );
 	unset( $GLOBALS['maca_article_reads'], $GLOBALS['maca_article_reply'] );
 } )();
 
