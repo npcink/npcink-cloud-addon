@@ -1471,7 +1471,7 @@ maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $sear
 $policy = new class {
 	public function max_posts( $ability ): int { return 'ai/search-content' === $ability ? 20 : 5; }
 	public function allows( $ability, $args ) {
-		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && 5 === $args['per_page'] && array( 'post', 'page' ) === $args['post_type'];
+		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && in_array( $args['per_page'], array( 3, 5 ), true ) && array( 'post', 'page' ) === $args['post_type'];
 	}
 	public function project( $ability, $data ) {
 		return $data;
@@ -1491,6 +1491,8 @@ $tight_search = $schema;
 $tight_search['properties']['per_page']['maximum'] = 3;
 $tight_page = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $tight_search )[1]['properties']['per_page'];
 maca_assert( 3 === $tight_page['maximum'] && 3 === $tight_page['default'], 'Search never advertises more than upstream permits.' );
+$tight_call = Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native, $tight_page['default'] );
+maca_assert( 3 === $tight_call[0]['arguments']['per_page'], 'Omitted page size uses the final declaration default.' );
 $search_rows = array_fill( 0, 20, array( 'id' => 3, 'title' => 'public', 'link' => 'https://example.test/' ) );
 maca_assert( 20 === count( Npcink_Cloud_Workspace_Public_Reads::project( $native_search, array( 'results' => $search_rows ) )['results'] ), 'Transport supports twenty search hits independently of bodies.' );
 $body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];

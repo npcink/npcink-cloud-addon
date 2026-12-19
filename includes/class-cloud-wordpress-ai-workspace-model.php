@@ -65,7 +65,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 	}
 
 	/** Fill safe omissions before both batch validation and Core dispatch. */
-	public static function prepare( array $calls, array $declared ): ?array {
+	public static function prepare( array $calls, array $declared, int $search_default = 5 ): ?array {
 		foreach ( $calls as $index => $call ) {
 			if ( ! is_array( $call ) || ! is_string( $call['name'] ?? null ) || ! is_array( $call['arguments'] ?? null ) ) {
 				return null;
@@ -76,7 +76,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			}
 			$args = $call['arguments'];
 			if ( self::SEARCH === $ability ) {
-				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => min( 5, self::limit( $ability ) ) );
+				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => $search_default );
 			}
 			if ( true !== self::policy()?->allows( $ability, $args ) ) {
 				return null;
@@ -342,7 +342,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			Npcink_Cloud_WordPress_AI_Connector::reset_runtime_failure_evidence();
 			self::assert_connector_approved();
 			if ( null !== $this->config->getWebSearch() || count( $prompt ) < 1 || count( $prompt ) > 24 ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
-			$declared = array(); $tools = array();
+			$declared = array(); $tools = array(); $search_default = 5;
 			foreach ( (array) $this->config->getFunctionDeclarations() as $declaration ) {
 				$name = (string) $declaration->getName();
 				if ( 0 !== strpos( $name, 'wpab__' ) ) { continue; }
@@ -357,6 +357,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 					$projected = is_array( $parameters ) ? Npcink_Cloud_Workspace_Public_Reads::declaration( $ability, $parameters ) : null;
 					if ( ! $projected ) { continue; }
 					list( $description, $parameters ) = $projected;
+					if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability ) { $search_default = $parameters['properties']['per_page']['default']; }
 				}
 				$declared[ $name ] = $ability;
 				$tools[] = array( 'type' => 'function', 'name' => $name, 'description' => $description, 'parameters' => $parameters, 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) );
@@ -403,7 +404,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$calls  = $output['function_calls'] ?? array();
 			$text   = $output['output_text'] ?? null;
 			if ( array_key_exists( 'function_calls', $output ) ) {
-				$calls = is_array( $calls ) ? Npcink_Cloud_Workspace_Public_Reads::prepare( $calls, $declared ) : null;
+				$calls = is_array( $calls ) ? Npcink_Cloud_Workspace_Public_Reads::prepare( $calls, $declared, $search_default ) : null;
 				if ( null !== $text || ! is_array( $calls ) || ! Npcink_Cloud_Workspace_Batch::valid( $calls, $declared, $call_names, 'wp_get_ability' ) ) {
 					self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
 				}

@@ -3547,38 +3547,38 @@ msgstr "只读工作区历史记录或工具数量超过传输限制。"
 msgid "Workspace read-only request is not supported."
 msgstr "不支持此只读工作区请求。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:367
-#: includes/class-cloud-wordpress-ai-workspace-model.php:371
-#: includes/class-cloud-wordpress-ai-workspace-model.php:390
+#: includes/class-cloud-wordpress-ai-workspace-model.php:368
+#: includes/class-cloud-wordpress-ai-workspace-model.php:372
+#: includes/class-cloud-wordpress-ai-workspace-model.php:391
 msgid "Workspace history is invalid."
 msgstr "工作区历史记录无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:374
+#: includes/class-cloud-wordpress-ai-workspace-model.php:375
 msgid "Workspace function call is invalid."
 msgstr "工作区工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:375
-#: includes/class-cloud-wordpress-ai-workspace-model.php:378
+#: includes/class-cloud-wordpress-ai-workspace-model.php:376
+#: includes/class-cloud-wordpress-ai-workspace-model.php:379
 msgid "Workspace function response is invalid."
 msgstr "工作区工具返回结果无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:384
+#: includes/class-cloud-wordpress-ai-workspace-model.php:385
 msgid "Workspace history contains unsupported output."
 msgstr "工作区历史记录包含不支持的输出。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:386
+#: includes/class-cloud-wordpress-ai-workspace-model.php:387
 msgid "Workspace history contains an empty message."
 msgstr "工作区历史记录包含空消息。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:393
+#: includes/class-cloud-wordpress-ai-workspace-model.php:394
 msgid "Workspace local opt-in is not enabled."
 msgstr "未启用本机工作区试用。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:399
-#: includes/class-cloud-wordpress-ai-workspace-model.php:408
+#: includes/class-cloud-wordpress-ai-workspace-model.php:400
+#: includes/class-cloud-wordpress-ai-workspace-model.php:409
 msgid "Workspace function call response is invalid."
 msgstr "工作区返回的工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:418
+#: includes/class-cloud-wordpress-ai-workspace-model.php:419
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
