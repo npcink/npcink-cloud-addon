@@ -7,7 +7,30 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php'
 use Npcink_Cloud_Native_Media_Transport as Media;
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['denied'] ?? '' ) && ! ( 15 === $id && $cap === ( $GLOBALS['parent_denied'] ?? '' ) ); }
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
-function get_attached_file( $id, $raw ) { return $GLOBALS['test_file']; }
+function get_attached_file( $id, $raw ) {
+	if ( isset( $GLOBALS['on_file'] ) ) {
+		$callback = $GLOBALS['on_file'];
+		unset( $GLOBALS['on_file'] );
+		$callback();
+	}
+	return $GLOBALS['test_file'];
+}
+function maybe_serialize( $value ) { return is_array( $value ) ? serialize( $value ) : $value; }
+// Independent durable view allows simulation of stale request-local option caches.
+$wpdb = new class {
+	public $options = 'wp_options';
+	public function prepare( $query, ...$names ) { return $names; }
+	public function get_results( $names ) {
+		$rows = array();
+		foreach ( $names as $name ) {
+			$value = $GLOBALS['durable'][ $name ] ?? get_option( $name );
+			if ( false !== $value ) {
+				$rows[] = (object) array( 'option_name' => $name, 'option_value' => maybe_serialize( $value ) );
+			}
+		}
+		return $rows;
+	}
+};
 function wp_get_upload_dir() { return array( 'basedir' => dirname( $GLOBALS['test_file'] ) ); }
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
 function get_post_mime_type( $id ) { return 'image/png'; }
@@ -102,12 +125,58 @@ foreach ( array( 'private', 'trash', 'publish' ) as $status ) {
 	$d = json_decode( end( $maca_http_requests )['args']['body'], true )['input'];
 	maca_assert( ++$before === count( $maca_http_requests ) && 'withdraw' === $d['action'] && 'g1' === $d['generation'] && array( 7 => $hash, 8 => $hash ) === $d['items'] && 6 === count( $d ), 'One bounded metadata-only withdrawal: ' . $status );
 }
+$media_posts[15]->post_status = 'draft';
+$media_posts[15]->post_password = '';
+foreach ( array( 7, 8 ) as $id ) {
+	maca_assert( is_wp_error( Media::deliver( $id, false, 'restored123' ) ) && $before === count( $maca_http_requests ), 'Restoring visibility cannot undo batch withdrawal: ' . $id );
+}
+if ( 'placeholder' !== $jpeg ) {
+	maca_assert( $grant['items'][7] === Media::fingerprint( 7 ), 'Withdrawn generation still allows local inventory.' );
+}
+$grant['generation'] = 'fresh';
 unset( $grant['items'][8] );
 update_option( 'npcink_cloud_native_media_scope', $grant );
 $media_posts[7]->post_parent = 0;
 if ( 'placeholder' !== $jpeg ) {
 	$artifact = array( 'artifact_id' => 'art_' . str_repeat( 'a', 32 ), 'media_kind' => 'image', 'status' => 'available', 'content_type' => 'image/jpeg', 'format' => 'jpeg', 'width' => 128, 'height' => 128, 'filesize_bytes' => strlen( $jpeg ), 'checksum' => 'sha256:' . $hash, 'expires_at' => gmdate( 'c', time() + 1800 ), 'purged_at' => null );
-	$maca_http_response_queue[] = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $artifact ) );
+	$upload = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $artifact ) );
+	foreach ( array( 'generation', 'connection', 'durable' ) as $change ) {
+		$rotate = static function () use ( $change, $grant ) {
+			if ( 'connection' === $change ) {
+				maca_seed_settings( true, 'https://other.example.test' );
+				$grant['scope'] = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+			} else {
+				$grant['generation'] = 'rotated';
+			}
+			if ( 'durable' === $change ) {
+				$GLOBALS['durable']['npcink_cloud_native_media_scope'] = $grant;
+			} else {
+				update_option( 'npcink_cloud_native_media_scope', $grant );
+			}
+		};
+		foreach ( array( 0, 1 ) as $requests ) {
+			$before = count( $maca_http_requests );
+			if ( 0 === $requests ) {
+				$on_file = $rotate;
+			} else {
+				$maca_http_response_queue[] = static function () use ( $rotate, $upload ) { $rotate(); return $upload; };
+			}
+			maca_assert( is_wp_error( Media::deliver( 7, false, 'race_' . $change . $requests ) ) && $before + $requests === count( $maca_http_requests ), 'Same pin rotation stops next request: ' . $change . '/' . $requests );
+			unset( $durable );
+			maca_seed_settings( true );
+			update_option( 'npcink_cloud_native_media_scope', $grant );
+		}
+	}
+	$before = count( $maca_http_requests );
+	$maca_http_response_queue[] = static function () use ( $upload ) {
+		maca_assert( true === Media::deliver( 7, true, 'withdrawmid' ), 'Withdrawal during upload succeeds.' );
+		return $upload;
+	};
+	$maca_http_response_queue[] = receipt( 'withdraw', array() );
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'midflight' ) ) && $before + 2 === count( $maca_http_requests ), 'Concurrent withdrawal prevents index submission.' );
+	$grant['generation'] = 'restored';
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	$maca_http_response_queue[] = $upload;
 	$maca_http_response_queue[] = receipt( 'index', array( $row ) );
 	maca_assert( true === Media::deliver( 7, false, 'operation123' ), 'Thumbnail uploaded, artifact indexed.' );
 	$index = json_decode( end( $maca_http_requests )['args']['body'], true );
@@ -122,6 +191,7 @@ foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) a
 Media::check_files();
 maca_assert( $before === count( $maca_http_requests ), 'Unchanged image metadata does not withdraw or reindex.' );
 Media::file_meta_changed( 1, 7, '_wp_attached_file' );
+$original = file_get_contents( $test_file );
 file_put_contents( $test_file, 'replacement' );
 $next = $grant;
 $next['generation'] = 'g2';
@@ -148,5 +218,18 @@ $n = count( $maca_http_requests );
 maca_assert( is_wp_error( Media::deliver( 7, false, 'operation456' ) ) && $n === count( $maca_http_requests ), 'Changed files not uploaded.' );
 $maca_http_response_queue[] = receipt( 'withdraw', array() );
 maca_assert( true === Media::deliver( 7, true, 'operation789' ), 'Withdrawal needs no source.' );
+file_put_contents( $test_file, $original );
+$n = count( $maca_http_requests );
+maca_assert( is_wp_error( Media::deliver( 7, false, 'restored456' ) ) && $n === count( $maca_http_requests ), 'Restored bytes do not revive the replaced generation.' );
+update_option( 'npcink_cloud_native_media_scope', $next );
+$maca_http_response_queue[] = static function () use ( $grant ) {
+	$grant['generation'] = 'latest';
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	return receipt( 'withdraw', array() );
+};
+maca_assert( true === Media::deliver( 7, true, 'explicit123' ) && 'latest' === get_option( 'npcink_cloud_native_media_scope' )['generation'], 'Explicit withdrawal cannot overwrite a concurrent host rotation.' );
+update_option( 'npcink_cloud_native_media_scope', $next );
+$n = count( $maca_http_requests );
+maca_assert( is_wp_error( Media::deliver( 7, false, 'explicit456' ) ) && $n === count( $maca_http_requests ), 'Explicit withdrawal blocks replay of old grant.' );
 $maca_wp_environment_type = 'production';
 maca_assert( is_wp_error( Media::search( 'snow' ) ), 'No production access.' );

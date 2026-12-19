@@ -8,7 +8,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 	private const SURFACE = 'wordpress_native_media_v1';
 
 	/** The host supplies a site-bound manifest, never a request parameter. */
-	private static function pins( ?string &$generation = null ): array {
+	private static function pins( ?string &$generation = null, ?string &$scope = null ): array {
 		if ( ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
 			|| ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' )
 			|| ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) {
@@ -30,6 +30,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 				}
 			}
 		}
+		$scope = $grant['scope'];
 		$generation = $grant['generation'];
 		return $grant['items'];
 	}
@@ -56,9 +57,9 @@ final class Npcink_Cloud_Native_Media_Transport {
 		if ( ! in_array( $key, array( '_wp_attached_file', '_wp_attachment_metadata' ), true ) ) {
 			return;
 		}
-		$pin = self::pins( $generation )[ $id ] ?? null;
+		$pin = self::pins( $generation, $scope )[ $id ] ?? null;
 		if ( $pin && current_user_can( 'edit_post', $id ) ) {
-			self::$file_checks[ $id ] = array( Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope(), $generation, $pin );
+			self::$file_checks[ $id ] = array( $scope, $generation, $pin );
 			add_action( 'shutdown', array( __CLASS__, 'check_files' ) );
 		}
 	}
@@ -68,12 +69,12 @@ final class Npcink_Cloud_Native_Media_Transport {
 		$checks = self::$file_checks;
 		self::$file_checks = array();
 		foreach ( $checks as $id => $expected ) {
-			$pin = self::pins( $generation )[ $id ] ?? null;
-			if ( ! $pin || $expected !== array( Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope(), $generation, $pin ) || ! get_post( $id )
+			$pin = self::pins( $generation, $scope )[ $id ] ?? null;
+			if ( ! $pin || $expected !== array( $scope, $generation, $pin ) || ! get_post( $id )
 				|| ! current_user_can( 'edit_post', $id ) || ! current_user_can( 'read_post', $id ) ) {
 				continue;
 			}
-			if ( '' === self::pinned_file( $id, $pin ) && is_wp_error( self::deliver( $id, true, wp_generate_uuid4() ) ) ) {
+			if ( '' === self::pinned_file( $id, $pin ) && is_wp_error( self::withdraw( $scope, $generation, array( $id => $pin['sha256'] ), wp_generate_uuid4() ) ) ) {
 				do_action( 'npcink_cloud_native_media_withdraw_failed', $id );
 			}
 		}
@@ -103,7 +104,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 
 	/** One signed removal per change, no file reads, upload, buffer or retries. */
 	public static function removed( int $id ): void {
-		$pins = self::pins( $generation );
+		$pins = self::pins( $generation, $scope );
 		$items = array();
 		foreach ( $pins as $aid => $pin ) {
 			if ( $aid === $id || (int) ( get_post( $aid )->post_parent ?? 0 ) === $id ) {
@@ -111,7 +112,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 				$items[ $aid ] = $pin['sha256'];
 			}
 		}
-		if ( $items && null !== $generation && is_wp_error( self::send( 'withdraw', compact( 'generation', 'items' ), wp_generate_uuid4() ) ) ) {
+		if ( $items && null !== $generation && is_wp_error( self::withdraw( $scope, $generation, $items, wp_generate_uuid4() ) ) ) {
 			do_action( 'npcink_cloud_native_media_withdraw_failed', $id );
 		}
 	}
@@ -216,33 +217,82 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return is_string( $jpeg ) && strlen( $jpeg ) <= 1048576 ? $jpeg : '';
 	}
 
+	private static function fence( string $scope, string $generation ): string {
+		return 'npcink_cloud_native_media_revoked_' . hash( 'sha256', $scope . '|' . $generation );
+	}
+
+	/** One immutable deny marker per generation. Never write back a host manifest. */
+	private static function withdraw( string $scope, string $generation, array $items, string $operation ) {
+		$key = self::fence( $scope, $generation );
+		$recorded = add_option( $key, '1', '', false ) || '1' === get_option( $key );
+		$pins = self::pins( $current_generation, $current_scope );
+		if ( $scope !== $current_scope || $generation !== $current_generation ) {
+			return new WP_Error( 'cloud_media_authorization_changed' );
+		}
+		foreach ( $items as $id => $digest ) {
+			if ( ( $pins[ $id ]['sha256'] ?? null ) !== $digest ) {
+				return new WP_Error( 'cloud_media_authorization_changed' );
+			}
+		}
+		// Still attempt remote removal when local storage fails, but never report success.
+		$rows = self::send( 'withdraw', compact( 'generation', 'items' ), $operation );
+		return $recorded ? $rows : new WP_Error( 'cloud_media_withdraw_not_recorded' );
+	}
+
+	/**
+	 * Recheck both the validated WP view and durable state (request caches can be stale).
+	 *
+	 * @phpstan-impure
+	 */
+	private static function can_send( int $id, array $pin, string $scope, string $generation, array $settings ): bool {
+		global $wpdb;
+		$name = Npcink_Cloud_Addon_Settings::option_name();
+		$manifest = 'npcink_cloud_native_media_scope';
+		$connection = get_option( $name );
+		$grant = get_option( $manifest );
+		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
+		$current = self::pins( $current_generation, $current_scope );
+		if ( $scope !== $current_scope || $generation !== $current_generation || ( $current[ $id ] ?? null ) !== $pin
+			|| $settings !== Npcink_Cloud_Addon_Settings::get_settings() ) {
+			return false;
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name IN (%s, %s, %s)",
+			$name, $manifest, self::fence( $scope, $generation )
+		) );
+		$stored = array_column( $rows ?? array(), 'option_value', 'option_name' );
+		return 2 === count( $stored ) && ( $stored[ $name ] ?? null ) === maybe_serialize( $connection )
+			&& ( $stored[ $manifest ] ?? null ) === maybe_serialize( $grant );
+	}
+
 	/** @return true|WP_Error Explicit host delivery only; never grant a changed file. */
 	public static function deliver( int $id, bool $withdraw, string $operation ) {
-		$pin = self::pins( $generation )[ $id ] ?? null;
+		$pin = self::pins( $generation, $scope )[ $id ] ?? null;
 		if ( ! $pin || ! preg_match( '/^[a-zA-Z0-9_-]{8,64}$/D', $operation ) ) {
 			return new WP_Error( 'cloud_media_delivery_denied' );
 		}
-		$input = $withdraw ? array( 'generation' => $generation, 'items' => array( $id => $pin['sha256'] ) ) : array( 'attachment_id' => $id, 'sha256' => $pin['sha256'] );
-		if ( ! $withdraw ) {
-			$bytes = self::source( $id, $pin );
-			$jpeg = self::thumbnail( $id, $bytes );
-			if ( ! $jpeg || strlen( $jpeg ) > 1048576 || hash( 'sha256', $jpeg ) !== $pin['sha256'] || ( self::pins()[ $id ] ?? null ) !== $pin ) {
-				return new WP_Error( 'cloud_media_source_changed' );
-			}
-			$client = new Npcink_Cloud_Runtime_Client( Npcink_Cloud_Addon_Settings::get_settings() );
-			$artifact = $client->upload_media_artifact( array( 'contents' => $jpeg, 'filename' => 'thumbnail.jpg', 'mime_type' => 'image/jpeg' ), '', 'pixels_upload_' . $operation );
-			if ( is_wp_error( $artifact ) || ( self::pins()[ $id ] ?? null ) !== $pin || '' === self::source( $id, $pin ) ) {
-				return new WP_Error( 'cloud_media_upload_unavailable' );
-			}
-			$input['source_artifact_id'] = $artifact['artifact_id'];
+		if ( $withdraw ) {
+			$rows = self::withdraw( $scope, $generation, array( $id => $pin['sha256'] ), $operation );
+			return is_wp_error( $rows ) ? $rows : true;
 		}
-		$rows = self::send( $withdraw ? 'withdraw' : 'index', $input, $operation );
+		$settings = Npcink_Cloud_Addon_Settings::get_settings();
+		$jpeg = self::thumbnail( $id, self::source( $id, $pin ) );
+		if ( ! $jpeg || hash( 'sha256', $jpeg ) !== $pin['sha256'] || ! self::can_send( $id, $pin, $scope, $generation, $settings ) ) {
+			return new WP_Error( 'cloud_media_source_changed' );
+		}
+		$client = new Npcink_Cloud_Runtime_Client( $settings );
+		$artifact = $client->upload_media_artifact( array( 'contents' => $jpeg, 'filename' => 'thumbnail.jpg', 'mime_type' => 'image/jpeg' ), '', 'pixels_upload_' . $operation );
+		if ( is_wp_error( $artifact ) || '' === self::source( $id, $pin ) || ! self::can_send( $id, $pin, $scope, $generation, $settings ) ) {
+			return new WP_Error( 'cloud_media_upload_unavailable' );
+		}
+		$input = array( 'attachment_id' => $id, 'sha256' => $pin['sha256'], 'source_artifact_id' => $artifact['artifact_id'] );
+		$rows = self::send( 'index', $input, $operation, $settings );
 		return is_wp_error( $rows ) ? $rows : true;
 	}
 
 	/** @return array|WP_Error */
-	private static function send( string $action, array $input, string $operation ) {
-		$settings = Npcink_Cloud_Addon_Settings::get_settings();
+	private static function send( string $action, array $input, string $operation, ?array $settings = null ) {
+		$settings ??= Npcink_Cloud_Addon_Settings::get_settings();
 		$client = new Npcink_Cloud_Runtime_Client( $settings );
 		$kind = 'search' === $action ? 'search' : 'sync';
 		$payload = array(
