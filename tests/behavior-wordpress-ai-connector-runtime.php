@@ -1519,9 +1519,14 @@ $entry = static function ( $user, $text ) {
 		public function getText() { return $this->text; }
 	};
 };
+$mixed = new class {
+	public function getRole() { return $this; }
+	public function isUser() { return true; }
+	public function getParts() { return array( new class { public function getText() { return 'tool result plus note'; } }, new class { public function getText() { return null; } } ); }
+};
 $previous = $entry( true, 'Search public posts' );
 $current = array( $entry( true, 'Which has a thumbnail?' ), $entry( false, null ), $entry( true, null ) );
-$history = array_merge( array( $entry( true, 'older' ), $previous, $entry( false, null ), $entry( true, null ), $entry( false, 'old answer' ) ), $current );
+$history = array_merge( array( $entry( true, 'older' ), $previous, $entry( false, null ), $mixed, $entry( false, 'old answer' ) ), $current );
 maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, false ), 'No previous question by default.' );
 maca_assert( array_merge( array( $previous ), $current ) === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Only previous question and intact current calls.' );
 $history[1] = $entry( true, str_repeat( 'x', 1025 ) );

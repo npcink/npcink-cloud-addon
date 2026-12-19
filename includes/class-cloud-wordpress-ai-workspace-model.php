@@ -121,10 +121,10 @@ final class Npcink_Cloud_Workspace_Batch {
 				if ( ! is_object( $part ) || ! is_callable( array( $part, 'getText' ) ) ) {
 					return array();
 				}
-				if ( null !== $part->getText() ) {
+				if ( null !== $part->getText() && 1 === count( $parts ) ) {
 					$current = $index;
 					$previous = $question;
-					$question = 1 === count( $parts ) && strlen( $part->getText() ) <= 1024 ? $entry : null;
+					$question = strlen( $part->getText() ) <= 1024 ? $entry : null;
 					break;
 				}
 			}
