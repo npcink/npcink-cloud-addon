@@ -483,7 +483,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $stack ) { $visible .= substr( $text, $start, $tag[0][1] - $start ) . ' '; }
 				$start = $tag[0][1] + strlen( $tag[0][0] );
 				$name = strtolower( $tag[2][0] );
-				if ( ! isset( $paired[ $name ] ) && in_array( $name, array( 'zrz_file', 'b2_file', 'b2_coupon' ), true ) ) { continue; }
+				if ( in_array( $name, array( 'zrz_file', 'b2_file', 'b2_coupon' ), true )
+					&& ( ! isset( $paired[ $name ] ) || preg_match( '~/\s*\]$~', $tag[0][0] ) ) ) { continue; }
 				if ( '' === $tag[1][0] ) { $stack[] = $name; }
 				elseif ( array_pop( $stack ) !== $name ) { return null; }
 			}

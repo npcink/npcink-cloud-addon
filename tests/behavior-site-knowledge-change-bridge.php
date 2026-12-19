@@ -1958,8 +1958,8 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$project = new ReflectionMethod( $bridge, 'article_text' );
 	$project->setAccessible( true );
 	foreach ( array( 'b2_file', 'zrz_file', 'b2_coupon' ) as $tag ) {
-		$text = "before [{$tag}]not public[/{$tag}] after";
-		maca_assert( 'before after' === $project->invoke( null, $text, 500 ), 'Native: remove the body of paired file and coupon tags.' );
+		$text = "before [{$tag} id=3 /] visible [{$tag}]not public[/{$tag}] after";
+		maca_assert( 'before visible after' === $project->invoke( null, $text, 500 ), 'Native: remove the body of paired file and coupon tags.' );
 	}
 	// Three persistent withdrawal failures cannot monopolize every batch.
 	foreach ( array( 81003, 81004, 81005 ) as $id ) {
