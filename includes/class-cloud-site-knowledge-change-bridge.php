@@ -348,6 +348,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				unset( $scope['articles'][ $id ] );
 				if ( null !== $marker ) {
 					if ( count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) { return false; }
+					// Allocate with the marker CAS, not at delivery. An HTTP retry keeps its revision.
+					if ( $old !== $marker['key'] ) {
+						$scope['article_revision'] = max( (int) ( microtime( true ) * 1000000 ), ( $scope['article_revision'] ?? 0 ) + 1 );
+						$marker['revision'] = $scope['article_revision'];
+					}
 					$scope['articles'][ $id ] = $marker;
 				}
 				if ( empty( $scope['articles'] ) ) { unset( $scope['articles'] ); }
@@ -392,7 +397,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$document = $withdraw ? null : self::anonymous_article( $id );
 				if ( ! $withdraw && ( ! $document || ! self::is_public_post( get_post( $id ) ) ) ) { return $marker; }
 				$payload = self::operation_payload( array(
-					'index_surface' => 'wordpress_native_articles_v1', 'sync_mode' => 'refresh', 'post_ids' => array( $id ),
+					'index_surface' => 'wordpress_native_articles_v1', 'source_revision' => $marker['revision'], 'sync_mode' => 'refresh', 'post_ids' => array( $id ),
 					'documents' => $withdraw ? array() : array( $document ), 'withdrawn_post_ids' => $withdraw ? array( $id ) : array(),
 				) );
 				$payload['input']['contract_version'] = self::ARTICLE_CHANGE;
@@ -2201,6 +2206,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$id = $payload['input']['post_ids'][0] ?? 0;
 				$marker = $scope['articles'][ $id ] ?? array();
 				if ( 'article' !== $purpose || ! self::articles_enabled() || ! $marker || $key !== $marker['key']
+					|| $marker['revision'] !== ( $payload['input']['source_revision'] ?? null )
 					|| $marker['withdraw'] !== empty( $payload['input']['documents'] )
 					|| ( ! $marker['withdraw'] && isset( $scope['sources'][ 'post:' . $id ] ) ) ) {
 					return self::lifecycle_error( 'article_changed' );

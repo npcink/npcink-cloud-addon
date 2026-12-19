@@ -10,7 +10,8 @@ Toolbox 查询后实时检查文章公开状态、密码及对象权限。不要
 
 - 公开无密码 post 新增、编辑或恢复公开：延迟约 30 秒安排，实际取决于 WP-Cron。只取匿名 REST `context=view` 的已渲染标题（最多 500 字符）和正文（最多 49,500 字符），清理隐藏区块、文件短码和敏感信息。读取失败不改用数据库原文，也不推断为删除。
 - 转私密、草稿、加密、回收、永久删除：优先安排，发送 ID 而非正文，不调用模型。`post_updated` 使用前后快照，避免新密码遮蔽旧公开状态。发送时以最新状态为准。
-- 现有 `site_knowledge_sync.v1` 外层，`whole_run_offload`、`public_site_content`、`result_only`、`retry_max=0`、禁用 fallback。内层仅 `contract_version=native_article_change.v1`、`index_surface=wordpress_native_articles_v1`、`sync_mode=refresh`、单一 `post_ids`、`documents`、`withdrawn_post_ids`、`write_posture=suggestion_only`、`direct_wordpress_write=false`。更新与撤回互斥。禁止指定索引、混入评论或媒体。
+- 现有 `site_knowledge_sync.v1` 外层，`whole_run_offload`、`public_site_content`、`result_only`、`retry_max=0`、禁用 fallback。内层仅 `contract_version=native_article_change.v1`、`index_surface=wordpress_native_articles_v1`、`sync_mode=refresh`、`source_revision`、单一 `post_ids`、`documents`、`withdrawn_post_ids`、`write_posture=suggestion_only`、`direct_wordpress_write=false`。更新与撤回互斥。禁止指定索引、混入评论或媒体。
+- 变更标记与递增版本号在同一个 WordPress 原子更新中保存。网络重试复用版本号和幂等键。Cloud 按文章保留已接收的最高版本，防止晚到的公开快照覆盖撤回。不可单独回滚站点计数器或索引。
 - queued 不是成功。按幂等键、站点、run_id、终态及计数确认；同内容不重算。撤回失败继续尝试，已失败的付费刷新不盲目自动重发。最多保留 500 个待处理文章标记，每轮最多 3 篇；刷新最多轮询 120 次。批量导入、缓冲满或长期中断后需核对遗漏，不保证实时删除。独立通道使用原 flush hook 的 `native_article_change.v1` 参数，勿手动执行通用缓冲代替。
 
 验证：`php tests/behavior-site-knowledge-change-bridge.php`、`composer run test:all`、`composer run stan`；Cloud 对应 `tests/api/test_native_article_embedding.py`。上线前用合成文章核对发布、重复、编辑、加密、删除和重新公开的 ID、终态与计量。离线通过不代表站点已启用。

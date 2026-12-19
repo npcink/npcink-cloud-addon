@@ -1850,7 +1850,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$bridge::handle_saved_post( 81001, $article );
 	$key = $article_marker()['key'];
 	$generic = get_option( $bridge::BUFFER_OPTION );
-	maca_assert( $first['key'] !== $key && 1 === count( $article_state()['articles'] ) && ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'], 'Native: repeated saves coalesce with fresh revision, no save-time I/O.' );
+	maca_assert( $first['revision'] < $article_marker()['revision'] && $first['key'] !== $key && 1 === count( $article_state()['articles'] ) && ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'], 'Native: repeated saves coalesce with fresh revision, no save-time I/O.' );
 	$row = array( 'id' => 81001, 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => '标题' ),
 		'content' => array( 'protected' => false, 'rendered' => '<p>公开</p><div hidden>secret</div><div style="display: none">concealed</div><script>private</script>[hide]X[vip]Y[/vip][/hide] [b2_file id="3"] reader@example.test 13800138000 尾部 api_key=unsafe' ) );
 	foreach ( array( new WP_Error( 'tls' ), $reply( $row, 302 ), $reply( array_merge( $row, array( 'id' => 88 ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'protected' => true ) ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'rendered' => '-----BEGIN PRIVATE KEY-----' ) ) ) ) ) as $bad ) {
@@ -1864,10 +1864,10 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$payload = $last_payload();
 	list( $url, $args ) = end( $GLOBALS['maca_article_reads'] );
 	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && empty( $args['headers'] ), 'Native: bounded anonymous HTTPS view without cookies or auth.' );
-	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
+	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'source_revision' => $article_marker()['revision'], 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
 		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 [已省略] [已省略] 尾部 [已省略]' ) ),
 		'withdrawn_post_ids' => array(), 'contract_version' => 'native_article_change.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false );
-	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact eight-key input with cleaned title/body only; outer contract unchanged.' );
+	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact nine-key input with cleaned title/body only; outer contract unchanged.' );
 	maca_assert( 'article_one' === $article_state()['dispatches'][ $key ]['run_id'] && $article_marker() && $generic === get_option( $bridge::BUFFER_OPTION ), 'Native: queued is not completion; generic buffer untouched.' );
 	$terminal( 'article_one', 'unrelated' );
 	$flush_article();
@@ -1891,9 +1891,11 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$queue( array( 'code' => 'concurrent_limit' ), 429 );
 	$flush_article();
 	$gone = $expected;
+	$gone['source_revision'] = $article_marker()['revision'];
+	maca_assert( $gone['source_revision'] > $expected['source_revision'], 'Native: removal supersedes earlier delivery even after acknowledgement.' );
 	$gone['documents'] = array();
 	$gone['withdrawn_post_ids'] = array( 81001 );
-	maca_assert( $gone === $last_payload()['input'] && $withdraw_key === $article_marker()['key'], 'Native: 429 after poll limit retains the exact eight-key ID-only withdrawal.' );
+	maca_assert( $gone === $last_payload()['input'] && $withdraw_key === $article_marker()['key'], 'Native: 429 after poll limit retains the exact nine-key ID-only withdrawal.' );
 	$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'http_request_failed', 'offline' );
 	$flush_article();
 	maca_assert( 'uncertain' === $article_state()['dispatches'][ $withdraw_key ]['send_state'] && $withdraw_key === $article_marker()['key'], 'Native: network failure retains withdrawal identity.' );
@@ -1902,7 +1904,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$terminal( 'article_remove', $withdraw_key, 'failed' );
 	$flush_article();
 	$replacement_key = $article_marker()['key'];
-	maca_assert( $withdraw_key !== $replacement_key && $article_marker()['withdraw'], 'Native: terminal withdrawal failure rotates the key even at poll limit.' );
+	maca_assert( $gone['source_revision'] < $article_marker()['revision'] && $withdraw_key !== $replacement_key && $article_marker()['withdraw'], 'Native: terminal withdrawal failure rotates the key even at poll limit.' );
 	$queue( array( 'run_id' => 'article_remove2', 'status' => 'queued' ) );
 	$flush_article();
 	$terminal( 'article_remove2', $replacement_key );
@@ -1934,6 +1936,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	maca_assert( $article_marker()['withdraw'] && $requests === count( $GLOBALS['maca_http_requests'] ), 'Native: password added during anonymous read fences the old sender.' );
 	$queue( array( 'run_id' => 'article_password', 'status' => 'queued' ) );
 	$flush_article();
+	$gone['source_revision'] = $article_marker()['revision'];
 	maca_assert( $gone === $last_payload()['input'], 'Native: password only sends withdrawal ID.' );
 	$article->post_password = '';
 	$bridge::handle_saved_post( 81001, $article );
@@ -1950,6 +1953,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$bridge::handle_deleted_article( 81001, $article );
 	$queue( array( 'run_id' => 'article_deleted', 'status' => 'queued' ) );
 	$flush_article();
+	$gone['source_revision'] = $article_marker()['revision'];
 	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
 	unset( $GLOBALS['maca_article_reads'], $GLOBALS['maca_article_reply'] );
 } )();
