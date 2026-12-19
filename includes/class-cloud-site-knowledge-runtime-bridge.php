@@ -660,6 +660,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 
 		/** A terminal run may still report skipped/failed items: require every approved input. */
 		public static function read_restore_result( string $run_id, array $payload ) {
+			$input = $payload['input'];
+			$expected = count( $input['documents'] ?? array() ) + count( $input['comments'] ?? array() ) + count( $input['media_items'] ?? array() );
+			return self::read_sync_completion( $run_id, $expected, false );
+		}
+
+		public static function read_article_result( string $run_id, bool $withdraw ) {
+			return self::read_sync_completion( $run_id, $withdraw ? 0 : 1, true );
+		}
+
+		private static function read_sync_completion( string $run_id, int $expected, bool $article ) {
 			$client = new Npcink_Cloud_Runtime_Client();
 			$response = $client->get_run_result( $run_id, 'trace_site_knowledge_restore_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) || ! is_array( $response ) ) {
@@ -676,9 +686,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 					return new WP_Error( 'cloud_site_knowledge_restore_result_unknown' );
 				}
 			}
-			$input = $payload['input'];
-			$expected = count( $input['documents'] ?? array() ) + count( $input['comments'] ?? array() ) + count( $input['media_items'] ?? array() );
-			if ( $expected < 1 || $expected !== $sync['accepted_documents'] || $expected !== $sync['indexed_documents'] + $sync['unchanged_documents'] || $sync['failed_documents'] || $sync['skipped_documents'] || $sync['skipped_due_to_quota'] ) {
+			if ( $article && ( 0 !== ( $sync['truncated_documents'] ?? null ) || ( 0 === $expected && ( ! is_int( $sync['deleted_entries'] ?? null ) || $sync['deleted_entries'] < 0 ) ) ) ) {
+				return new WP_Error( 'cloud_site_knowledge_restore_incomplete' );
+			}
+			if ( ( ! $article && $expected < 1 ) || $expected !== $sync['accepted_documents'] || $expected !== $sync['indexed_documents'] + $sync['unchanged_documents'] || $sync['failed_documents'] || $sync['skipped_documents'] || $sync['skipped_due_to_quota'] ) {
 				return new WP_Error( 'cloud_site_knowledge_restore_incomplete' );
 			}
 			return true;
