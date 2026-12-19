@@ -32,6 +32,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `verification-evidence-standard.md` — which evidence tier each change type
   owes, when evidence expires, and the per-release non-AI evidence anchor.
 - [WordPress AI Workspace 只读验证](wordpress-ai-workspace-readonly.md) — 1.6.0 函数调用提示、探针和接入条件。
+- [工作区追问与公开阅读交接](wordpress-ai-workspace-followup-plan-2026-12-19.md) — 候选审查、离线复验和回退。
 - `ai-plugin-localization-maintenance.md` — zh_CN compatibility-string rules.
 - `public-cloud-onboarding-checklist.md` — public onboarding prerequisites.
 
