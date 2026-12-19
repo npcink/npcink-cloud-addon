@@ -1526,3 +1526,7 @@ maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, f
 maca_assert( array_merge( array( $previous ), $current ) === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Only previous question and intact current calls.' );
 $history[1] = $entry( true, str_repeat( 'x', 1025 ) );
 maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Do not fall back to an older question.' );
+foreach ( array( false, true ) as $allow_previous ) {
+	$tail = array( $entry( false, 'old answer' ), $entry( false, null ), $entry( true, null ) );
+	maca_assert( array() === Npcink_Cloud_Workspace_Batch::turn_window( $tail, $allow_previous ), 'Reject a truncated history without a user question.' );
+}

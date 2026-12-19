@@ -106,7 +106,7 @@ final class Npcink_Cloud_Workspace_Batch {
 
 	/** Keep the current tool chain intact. Never replay prior model output or tool results. */
 	public static function turn_window( array $prompt, bool $allow_previous ): array {
-		$current = 0;
+		$current = null;
 		$question = null;
 		$previous = null;
 		foreach ( array_values( $prompt ) as $index => $entry ) {
@@ -128,6 +128,9 @@ final class Npcink_Cloud_Workspace_Batch {
 					break;
 				}
 			}
+		}
+		if ( null === $current ) {
+			return array();
 		}
 		$window = array_slice( $prompt, $current );
 		if ( $allow_previous && null !== $previous ) {
