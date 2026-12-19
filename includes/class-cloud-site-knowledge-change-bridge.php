@@ -275,7 +275,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		public static function handle_password_added( int $post_id, $after, $before ): void {
 			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
-				&& '' !== $after->post_password && self::is_public_post( $before ) ) {
+				&& self::is_public_post( $before )
+				&& ( '' !== $after->post_password || ( 'post' === $before->post_type && 'post' !== $after->post_type ) ) ) {
 				self::mark_article( $post_id, $before, true );
 				self::buffer_post_ids( array( $post_id ) );
 			}
@@ -477,7 +478,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			if ( ! $stack ) { $visible .= substr( $text, $start ); }
 			$plain = preg_replace( '/\s+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~</?[a-z][^>]*>|-----BEGIN [A-Z ]*PRIVATE KEY|Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]\s*\S+~i', $plain ) ) { return null; }
+			if ( null === $plain || 0 !== preg_match( '~</?[a-z][^>]*>|-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			// Keep the surrounding public text; never ship credential assignments.
+			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：].*$~i', '[已省略]', $plain );
+			if ( null === $plain ) { return null; }
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
 			// Project after redaction, by Unicode character rather than byte.

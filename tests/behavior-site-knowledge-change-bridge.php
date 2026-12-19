@@ -1841,14 +1841,19 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	$bridge::handle_saved_post( 81002, $GLOBALS['maca_posts'][81002] );
 	maca_assert( empty( $article_state()['articles'] ), 'Native: production and pages excluded.' );
 	$bridge::handle_saved_post( 81001, $article );
+	$page = clone $article;
+	$page->post_type = 'page';
+	$bridge::handle_password_added( 81001, $page, $article );
+	maca_assert( true === $article_marker()['withdraw'], 'Native: a published post converted to a page leaves the article index.' );
+	$bridge::handle_saved_post( 81001, $article );
 	$first = $article_marker();
 	$bridge::handle_saved_post( 81001, $article );
 	$key = $article_marker()['key'];
 	$generic = get_option( $bridge::BUFFER_OPTION );
 	maca_assert( $first['key'] !== $key && 1 === count( $article_state()['articles'] ) && ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'], 'Native: repeated saves coalesce with fresh revision, no save-time I/O.' );
 	$row = array( 'id' => 81001, 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => '标题' ),
-		'content' => array( 'protected' => false, 'rendered' => '<p>公开</p><div hidden>secret</div><div style="display: none">concealed</div><script>private</script>[hide]X[vip]Y[/vip][/hide] [b2_file id="3"] reader@example.test 13800138000 尾部' ) );
-	foreach ( array( new WP_Error( 'tls' ), $reply( $row, 302 ), $reply( array_merge( $row, array( 'id' => 88 ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'protected' => true ) ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'rendered' => 'api_key=unsafe' ) ) ) ) ) as $bad ) {
+		'content' => array( 'protected' => false, 'rendered' => '<p>公开</p><div hidden>secret</div><div style="display: none">concealed</div><script>private</script>[hide]X[vip]Y[/vip][/hide] [b2_file id="3"] reader@example.test 13800138000 尾部 api_key=unsafe' ) );
+	foreach ( array( new WP_Error( 'tls' ), $reply( $row, 302 ), $reply( array_merge( $row, array( 'id' => 88 ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'protected' => true ) ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'rendered' => '-----BEGIN PRIVATE KEY-----' ) ) ) ) ) as $bad ) {
 		$GLOBALS['maca_article_reply'] = $bad;
 		$flush_article();
 		maca_assert( $article_marker()['key'] === $key && ! $GLOBALS['maca_http_requests'], 'Native: unsafe/unavailable anonymous projection neither discloses nor withdraws.' );
@@ -1860,7 +1865,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	list( $url, $args ) = end( $GLOBALS['maca_article_reads'] );
 	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && empty( $args['headers'] ), 'Native: bounded anonymous HTTPS view without cookies or auth.' );
 	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
-		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 [已省略] [已省略] 尾部' ) ),
+		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 [已省略] [已省略] 尾部 [已省略]' ) ),
 		'withdrawn_post_ids' => array(), 'contract_version' => 'native_article_change.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false );
 	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact eight-key input with cleaned title/body only; outer contract unchanged.' );
 	maca_assert( 'article_one' === $article_state()['dispatches'][ $key ]['run_id'] && $article_marker() && $generic === get_option( $bridge::BUFFER_OPTION ), 'Native: queued is not completion; generic buffer untouched.' );
