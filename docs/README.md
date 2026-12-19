@@ -45,6 +45,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `editor-assist-quality-correlation-v1.md` — editor assist quality seam.
 - [Editor native feedback](editor-native-feedback-v1.md) — local feedback transport contract.
 - `site-knowledge-vector-operations.md` — Site Knowledge vector operations.
+- [Native media search: development transport](native-media-search.md)
 - `site-knowledge-full-index-delivery.md` — full-index delivery flow.
 - [Native article incremental delivery](native-article-incremental-delivery.md) — opt-in development connector.
 - `site-knowledge-recommendation-connector-record-v1.md` — recommendation

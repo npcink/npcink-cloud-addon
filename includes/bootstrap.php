@@ -35,6 +35,7 @@ require_once __DIR__ . '/class-cloud-customer-journey.php';
 require_once __DIR__ . '/class-cloud-editor-assist-quality.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-change-bridge.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-runtime-bridge.php';
+require_once __DIR__ . '/class-cloud-native-media-transport.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-projection.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-actions.php';
 require_once __DIR__ . '/class-cloud-addon-localization.php';
@@ -903,6 +904,7 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		Npcink_Cloud_Customer_Journey::register();
 		Npcink_Cloud_Editor_Assist_Quality::register();
 		Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
+		Npcink_Cloud_Native_Media_Transport::register();
 		Npcink_Cloud_Site_Knowledge_Runtime_Bridge::register();
 		Npcink_Cloud_Addon_Localization::register();
 		Npcink_Cloud_AI_Plugin_Localization::register();

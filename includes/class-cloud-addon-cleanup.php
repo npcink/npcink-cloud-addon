@@ -108,6 +108,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Cleanup' ) ) {
 					'npcink_cloud_addon_customer_journey_status',
 					'npcink_cloud_addon_editor_assist_pending',
 					'npcink_cloud_native_article_scope',
+					'npcink_cloud_native_media_scope',
 					'npcink_cloud_addon_site_knowledge_change_buffer',
 					'npcink_cloud_addon_site_knowledge_change_status',
 					'npcink_cloud_addon_site_knowledge_maintenance_cursor',
