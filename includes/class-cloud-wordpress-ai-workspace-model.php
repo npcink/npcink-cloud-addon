@@ -117,17 +117,21 @@ final class Npcink_Cloud_Workspace_Batch {
 				continue;
 			}
 			$parts = $entry->getParts();
+			if ( ! is_array( $parts ) || ! $parts ) {
+				return array();
+			}
 			foreach ( $parts as $part ) {
 				if ( ! is_object( $part ) || ! is_callable( array( $part, 'getText' ) ) ) {
 					return array();
 				}
-				if ( null !== $part->getText() && 1 === count( $parts ) ) {
-					$current = $index;
-					$previous = $question;
-					$question = strlen( $part->getText() ) <= 1024 ? $entry : null;
-					break;
+				if ( null === $part->getText() ) {
+					// A response with accompanying text still belongs to its call.
+					continue 2;
 				}
 			}
+			$current = $index;
+			$previous = $question;
+			$question = 1 === count( $parts ) && strlen( reset( $parts )->getText() ) <= 1024 ? $entry : null;
 		}
 		if ( null === $current ) {
 			return array();

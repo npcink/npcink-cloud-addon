@@ -1531,10 +1531,13 @@ $two_part_question = new class {
 };
 $previous = $entry( true, 'Search public posts' );
 $current = array( $entry( true, 'Which has a thumbnail?' ), $entry( false, null ), $entry( true, null ) );
-$history = array_merge( array( $entry( true, 'older' ), $previous, $entry( false, null ), $mixed, $two_part_question, $entry( false, 'old answer' ) ), $current );
+$history = array_merge( array( $entry( true, 'older' ), $previous, $entry( false, null ), $mixed, $entry( false, 'old answer' ) ), $current );
 maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, false ), 'No previous question by default.' );
-$maca_two_part = array( $two_part_question, $entry( false, 'old answer' ), ...$current );
-maca_assert( $maca_two_part === Npcink_Cloud_Workspace_Batch::turn_window( $history, false ), 'Text-only multi-part questions remain turn boundaries.' );
+$chain = array( $previous, $entry( false, null ), $mixed );
+maca_assert( $chain === Npcink_Cloud_Workspace_Batch::turn_window( $chain, false ), 'Mixed response preserves its call.' );
+$multi = array_merge( $chain, array( $two_part_question ) );
+maca_assert( array( $two_part_question ) === Npcink_Cloud_Workspace_Batch::turn_window( $multi, false ), 'Multi-part question starts a fresh turn.' );
+maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( array_merge( $multi, $current ), true ), 'Multi-part question is not replayed or replaced by an older question.' );
 maca_assert( array_merge( array( $previous ), $current ) === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Only previous question and intact current calls.' );
 $history[1] = $entry( true, str_repeat( 'x', 1025 ) );
 maca_assert( $current === Npcink_Cloud_Workspace_Batch::turn_window( $history, true ), 'Do not fall back to an older question.' );
