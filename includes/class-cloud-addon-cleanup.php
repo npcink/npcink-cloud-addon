@@ -107,6 +107,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Cleanup' ) ) {
 					'npcink_cloud_addon_customer_journey_buffer',
 					'npcink_cloud_addon_customer_journey_status',
 					'npcink_cloud_addon_editor_assist_pending',
+					'npcink_cloud_native_article_scope',
 					'npcink_cloud_addon_site_knowledge_change_buffer',
 					'npcink_cloud_addon_site_knowledge_change_status',
 					'npcink_cloud_addon_site_knowledge_maintenance_cursor',
@@ -140,6 +141,8 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Cleanup' ) ) {
 			) {
 				wp_clear_scheduled_hook( $cron_hook );
 			}
+
+			wp_clear_scheduled_hook( 'npcink_cloud_addon_flush_site_knowledge_changes', array( 'native_article_change.v1' ) );
 
 			if ( function_exists( 'delete_metadata' ) ) {
 				delete_metadata( 'user', 0, 'npcink_cloud_addon_activation_notice_dismissed', '', true );

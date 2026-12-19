@@ -46,6 +46,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - [Editor native feedback](editor-native-feedback-v1.md) — local feedback transport contract.
 - `site-knowledge-vector-operations.md` — Site Knowledge vector operations.
 - `site-knowledge-full-index-delivery.md` — full-index delivery flow.
+- [Native article incremental delivery](native-article-incremental-delivery.md) — opt-in development connector.
 - `site-knowledge-recommendation-connector-record-v1.md` — recommendation
   connector record.
 - `adapter-integration-seam.md` — Adapter channel integration seam.

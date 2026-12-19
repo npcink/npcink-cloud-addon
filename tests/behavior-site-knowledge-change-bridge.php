@@ -1793,6 +1793,162 @@ $GLOBALS['maca_posts'][71001]->post_content = str_repeat( '汉', 18000 );
 $long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
 maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $long_source['delivery_evidence']['truncated'] && 1 === preg_match( '//u', $long_source['content_excerpt'] ), 'Full text: over-limit bodies stay valid UTF-8 and explicitly report partial delivery.' );
 
+// Native article projection: loopback and signed Cloud requests are separate, offline fixtures.
+if ( ! function_exists( 'wp_safe_remote_get' ) ) {
+	function wp_safe_remote_get( string $url, array $args ) {
+		$GLOBALS['maca_article_reads'][] = array( $url, $args );
+		$reply = $GLOBALS['maca_article_reply'];
+		return is_callable( $reply ) ? $reply() : $reply;
+	}
+}
+( static function () {
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$scope_id = $bridge::lifecycle_scope();
+	$article_state = static fn() => get_option( $bridge::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $scope_id ] ?? array();
+	$article_marker = static fn() => $article_state()['articles'][81001] ?? null;
+	$flush_article = static fn() => $bridge::flush_buffer( 'native_article_change.v1' );
+	$reply = static fn( $data, $code = 200 ) => array( 'response' => array( 'code' => $code ), 'body' => wp_json_encode( $data ) );
+	$queue = static function ( $data, $code = 200 ) use ( $reply ) {
+		$GLOBALS['maca_http_response_queue'][] = $reply( array( 'data' => $data ), $code );
+	};
+	$last_payload = static function () {
+		$request = end( $GLOBALS['maca_http_requests'] );
+		return json_decode( $request['args']['body'] ?? '{}', true );
+	};
+	$terminal = static function ( $run, $key, $status = 'succeeded' ) use ( $queue ) {
+		$queue( array( 'run_id' => $run, 'site_id' => 'site_test', 'idempotency_key' => $key, 'status' => $status,
+			'ability_name' => 'npcink-cloud/site-knowledge-sync', 'contract_version' => 'site_knowledge_sync.v1', 'execution_kind' => 'knowledge',
+			'provider_id' => 'site_knowledge', 'model_id' => 'site-knowledge-managed', 'instance_id' => 'cloud-runtime',
+			'finished_at' => gmdate( 'c' ), 'error_code' => 'failed' === $status ? 'site_knowledge.provider_failed' : '' ) );
+	};
+	$completion = static function ( $run, $count, $skipped = 0 ) use ( $queue ) {
+		$queue( array( 'run_id' => $run, 'status' => 'succeeded', 'result' => array( 'run_id' => $run, 'contract_version' => 'site_knowledge_sync.v1', 'status' => 'completed',
+			'sync' => array( 'sync_mode' => 'refresh', 'accepted_documents' => $count, 'indexed_documents' => 0, 'unchanged_documents' => $count,
+				'failed_documents' => 0, 'skipped_documents' => $skipped, 'skipped_due_to_quota' => 0, 'truncated_documents' => 0, 'deleted_entries' => 0 ) ) ) );
+	};
+	$GLOBALS['maca_article_reads'] = array();
+	maca_add_public_post_fixture( 81001 );
+	maca_add_public_post_fixture( 81002, 'page' );
+	$article = $GLOBALS['maca_posts'][81001];
+	$bridge::handle_saved_post( 81001, $article );
+	maca_assert( ! $article_marker(), 'Native: no implicit opt-in from generic delivery.' );
+	update_option( 'npcink_cloud_native_article_scope', $scope_id );
+	$GLOBALS['maca_wp_environment_type'] = 'production';
+	$bridge::handle_saved_post( 81001, $article );
+	$GLOBALS['maca_wp_environment_type'] = 'local';
+	$bridge::handle_saved_post( 81002, $GLOBALS['maca_posts'][81002] );
+	maca_assert( empty( $article_state()['articles'] ), 'Native: production and pages excluded.' );
+	$bridge::handle_saved_post( 81001, $article );
+	$first = $article_marker();
+	$bridge::handle_saved_post( 81001, $article );
+	$key = $article_marker()['key'];
+	$generic = get_option( $bridge::BUFFER_OPTION );
+	maca_assert( $first['key'] !== $key && 1 === count( $article_state()['articles'] ) && ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'], 'Native: repeated saves coalesce with fresh revision, no save-time I/O.' );
+	$row = array( 'id' => 81001, 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => '标题' ),
+		'content' => array( 'protected' => false, 'rendered' => '<p>公开</p><div hidden>secret</div><div style="display: none">concealed</div><script>private</script>[hide]X[vip]Y[/vip][/hide] [b2_file id="3"] reader@example.test 13800138000 尾部' ) );
+	foreach ( array( new WP_Error( 'tls' ), $reply( $row, 302 ), $reply( array_merge( $row, array( 'id' => 88 ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'protected' => true ) ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'rendered' => 'api_key=unsafe' ) ) ) ) ) as $bad ) {
+		$GLOBALS['maca_article_reply'] = $bad;
+		$flush_article();
+		maca_assert( $article_marker()['key'] === $key && ! $GLOBALS['maca_http_requests'], 'Native: unsafe/unavailable anonymous projection neither discloses nor withdraws.' );
+	}
+	$GLOBALS['maca_article_reply'] = $reply( $row );
+	$queue( array( 'run_id' => 'article_one', 'status' => 'queued' ) );
+	$flush_article();
+	$payload = $last_payload();
+	list( $url, $args ) = end( $GLOBALS['maca_article_reads'] );
+	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && empty( $args['headers'] ), 'Native: bounded anonymous HTTPS view without cookies or auth.' );
+	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
+		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 [已省略] [已省略] 尾部' ) ),
+		'withdrawn_post_ids' => array(), 'contract_version' => 'native_article_change.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false );
+	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact eight-key input with cleaned title/body only; outer contract unchanged.' );
+	maca_assert( 'article_one' === $article_state()['dispatches'][ $key ]['run_id'] && $article_marker() && $generic === get_option( $bridge::BUFFER_OPTION ), 'Native: queued is not completion; generic buffer untouched.' );
+	$terminal( 'article_one', 'unrelated' );
+	$flush_article();
+	maca_assert( null !== $article_marker(), 'Native: wrong idempotency key cannot clear a revision.' );
+	$terminal( 'article_one', $key );
+	$completion( 'article_one', 1, 1 );
+	$flush_article();
+	maca_assert( null !== $article_marker(), 'Native: incomplete result does not clear a revision.' );
+	$terminal( 'article_one', $key );
+	$completion( 'article_one', 1 );
+	$flush_article();
+	maca_assert( ! $article_marker(), 'Native: identity-bound terminal unchanged result confirms completion.' );
+
+	$reads = count( $GLOBALS['maca_article_reads'] );
+	$article->post_status = 'private';
+	$bridge::handle_post_status_transition( 'private', 'publish', $article );
+	$withdraw_key = $article_marker()['key'];
+	$state = get_option( $bridge::MAINTENANCE_OPTION );
+	$state['_lifecycle']['scopes'][ $scope_id ]['articles'][81001]['polls'] = 120;
+	update_option( $bridge::MAINTENANCE_OPTION, $state );
+	$queue( array( 'code' => 'concurrent_limit' ), 429 );
+	$flush_article();
+	$gone = $expected;
+	$gone['documents'] = array();
+	$gone['withdrawn_post_ids'] = array( 81001 );
+	maca_assert( $gone === $last_payload()['input'] && $withdraw_key === $article_marker()['key'], 'Native: 429 after poll limit retains the exact eight-key ID-only withdrawal.' );
+	$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'http_request_failed', 'offline' );
+	$flush_article();
+	maca_assert( 'uncertain' === $article_state()['dispatches'][ $withdraw_key ]['send_state'] && $withdraw_key === $article_marker()['key'], 'Native: network failure retains withdrawal identity.' );
+	$queue( array( 'run_id' => 'article_remove', 'status' => 'queued' ) );
+	$flush_article();
+	$terminal( 'article_remove', $withdraw_key, 'failed' );
+	$flush_article();
+	$replacement_key = $article_marker()['key'];
+	maca_assert( $withdraw_key !== $replacement_key && $article_marker()['withdraw'], 'Native: terminal withdrawal failure rotates the key even at poll limit.' );
+	$queue( array( 'run_id' => 'article_remove2', 'status' => 'queued' ) );
+	$flush_article();
+	$terminal( 'article_remove2', $replacement_key );
+	$completion( 'article_remove2', 0 );
+	$flush_article();
+	maca_assert( ! $article_marker() && empty( $article_state()['sources'] ) && count( $GLOBALS['maca_article_reads'] ) === $reads, 'Native: removal accepts verified zero remaining work, never reads content or sets permanent exclusion.' );
+	$article->post_status = 'publish';
+	$bridge::handle_post_status_transition( 'publish', 'private', $article );
+	$bridge::handle_saved_post( 81001, $article );
+	$restored_key = $article_marker()['key'];
+	$GLOBALS['maca_article_reply'] = $reply( array_replace_recursive( $row, array( 'title' => array( 'rendered' => str_repeat( '文', 501 ) ), 'content' => array( 'rendered' => str_repeat( '图', 49501 ) ) ) ) );
+	$queue( array( 'run_id' => 'article_restore', 'status' => 'queued' ) );
+	$flush_article();
+	$restored = $last_payload()['input']['documents'][0];
+	maca_assert( str_repeat( '文', 500 ) === $restored['title'] && str_repeat( '图', 49500 ) === $restored['content_excerpt'], 'Native: republish restores a document bounded to 500 + 49500 Unicode characters.' );
+	$terminal( 'article_restore', $restored_key, 'failed' );
+	$flush_article();
+	$requests = count( $GLOBALS['maca_http_requests'] );
+	$flush_article();
+	maca_assert( ! empty( $article_marker()['failed'] ) && $requests === count( $GLOBALS['maca_http_requests'] ), 'Native: failed paid refresh is retained, not retried.' );
+	$bridge::handle_saved_post( 81001, $article );
+	$GLOBALS['maca_article_reply'] = static function () use ( $article, $bridge, $reply, $row ) {
+		$before = clone $article;
+		$article->post_password = 'protected';
+		$bridge::handle_password_added( 81001, $article, $before );
+		return $reply( $row );
+	};
+	$flush_article();
+	maca_assert( $article_marker()['withdraw'] && $requests === count( $GLOBALS['maca_http_requests'] ), 'Native: password added during anonymous read fences the old sender.' );
+	$queue( array( 'run_id' => 'article_password', 'status' => 'queued' ) );
+	$flush_article();
+	maca_assert( $gone === $last_payload()['input'], 'Native: password only sends withdrawal ID.' );
+	$article->post_password = '';
+	$bridge::handle_saved_post( 81001, $article );
+	$GLOBALS['maca_article_reply'] = $reply( $row );
+	$GLOBALS['maca_http_response_queue'][] = static function () use ( $article, $bridge, $reply ) {
+		$article->post_status = 'draft';
+		$bridge::handle_post_status_transition( 'draft', 'publish', $article );
+		return $reply( array( 'data' => array( 'run_id' => 'old_in_flight', 'status' => 'queued' ) ) );
+	};
+	$flush_article();
+	maca_assert( $article_marker()['withdraw'] && empty( $article_state()['dispatches'] ), 'Native: old acceptance cannot clear a concurrent draft withdrawal.' );
+	$article->post_status = 'publish';
+	unset( $GLOBALS['maca_posts'][81001] );
+	$bridge::handle_deleted_article( 81001, $article );
+	$queue( array( 'run_id' => 'article_deleted', 'status' => 'queued' ) );
+	$flush_article();
+	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
+	unset( $GLOBALS['maca_article_reads'], $GLOBALS['maca_article_reply'] );
+} )();
+
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 for ( $id = 72001; $id <= 72025; $id++ ) {
