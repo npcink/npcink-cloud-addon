@@ -9,14 +9,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-19T16:57:04+00:00\n"
+"POT-Creation-Date: 2026-12-19T20:25:35+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:983
+#: includes/bootstrap.php:985
 #: includes/class-cloud-settings-page.php:244
 #: includes/class-cloud-settings-page.php:255
 #: includes/class-cloud-settings-page.php:256
@@ -39,29 +39,29 @@ msgstr ""
 msgid "https://cloud.npc.ink/"
 msgstr ""
 
-#: includes/bootstrap.php:156
-#: includes/bootstrap.php:213
-#: includes/bootstrap.php:243
-#: includes/bootstrap.php:326
-#: includes/bootstrap.php:357
-#: includes/bootstrap.php:388
-#: includes/bootstrap.php:419
-#: includes/bootstrap.php:446
-#: includes/bootstrap.php:473
-#: includes/bootstrap.php:496
-#: includes/bootstrap.php:512
-#: includes/bootstrap.php:534
-#: includes/bootstrap.php:621
-#: includes/bootstrap.php:645
-#: includes/bootstrap.php:669
-#: includes/bootstrap.php:677
-#: includes/bootstrap.php:685
-#: includes/bootstrap.php:693
-#: includes/bootstrap.php:701
-#: includes/bootstrap.php:709
-#: includes/bootstrap.php:717
-#: includes/bootstrap.php:733
-#: includes/bootstrap.php:741
+#: includes/bootstrap.php:157
+#: includes/bootstrap.php:214
+#: includes/bootstrap.php:244
+#: includes/bootstrap.php:327
+#: includes/bootstrap.php:358
+#: includes/bootstrap.php:389
+#: includes/bootstrap.php:420
+#: includes/bootstrap.php:447
+#: includes/bootstrap.php:474
+#: includes/bootstrap.php:497
+#: includes/bootstrap.php:513
+#: includes/bootstrap.php:535
+#: includes/bootstrap.php:622
+#: includes/bootstrap.php:646
+#: includes/bootstrap.php:670
+#: includes/bootstrap.php:678
+#: includes/bootstrap.php:686
+#: includes/bootstrap.php:694
+#: includes/bootstrap.php:702
+#: includes/bootstrap.php:710
+#: includes/bootstrap.php:718
+#: includes/bootstrap.php:734
+#: includes/bootstrap.php:742
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:1073
 #: includes/class-cloud-runtime-client.php:1195
@@ -69,45 +69,45 @@ msgstr ""
 msgid "Npcink Cloud is not configured."
 msgstr ""
 
-#: includes/bootstrap.php:573
+#: includes/bootstrap.php:574
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr ""
 
-#: includes/bootstrap.php:587
+#: includes/bootstrap.php:588
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr ""
 
-#: includes/bootstrap.php:595
+#: includes/bootstrap.php:596
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr ""
 
-#: includes/bootstrap.php:617
+#: includes/bootstrap.php:618
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:641
+#: includes/bootstrap.php:642
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:665
+#: includes/bootstrap.php:666
 msgid "Nightly Inspection requires its fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:984
+#: includes/bootstrap.php:986
 #: includes/class-cloud-settings-page.php:301
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr ""
 
-#: includes/bootstrap.php:986
+#: includes/bootstrap.php:988
 #: includes/class-cloud-settings-page.php:312
 msgid "Connect this site"
 msgstr ""
 
-#: includes/bootstrap.php:988
+#: includes/bootstrap.php:990
 msgid "Do not show again"
 msgstr ""
 
-#: includes/bootstrap.php:1014
+#: includes/bootstrap.php:1016
 msgid "Settings"
 msgstr ""
 
