@@ -1469,9 +1469,9 @@ $declared_native = array( $search_call['name'] => $native_search );
 maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema ), 'No policy means no native declarations.' );
 maca_assert( null === Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native ), 'No native call without policy.' );
 $policy = new class {
-	public function max_posts(): int { return 5; }
+	public function max_posts( $ability ): int { return 'ai/search-content' === $ability ? 20 : 5; }
 	public function allows( $ability, $args ) {
-		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && 5 === $args['per_page'] && array( 'post', 'page' ) === $args['post_type'];
+		return 'ai/search-content' === $ability && ! isset( $args['status'] ) && in_array( $args['per_page'], array( 3, 5 ), true ) && array( 'post', 'page' ) === $args['post_type'];
 	}
 	public function project( $ability, $data ) {
 		return $data;
@@ -1486,7 +1486,15 @@ foreach ( array( array_fill( 0, 21, array( 'name' => 'tag', 'count' => 1 ) ), ar
 	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $terms, $payload ), 'Reject oversized Workspace lists and labels.' );
 }
 $public_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $schema )[1]['properties'];
-maca_assert( ! isset( $public_schema['status'] ) && 5 === $public_schema['per_page']['maximum'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
+maca_assert( ! isset( $public_schema['status'] ) && 20 === $public_schema['per_page']['maximum'] && 5 === $public_schema['per_page']['default'] && array( 'post', 'page' ) === $public_schema['post_type']['items']['enum'], 'Narrow native search schema.' );
+$tight_search = $schema;
+$tight_search['properties']['per_page']['maximum'] = 3;
+$tight_page = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_search, $tight_search )[1]['properties']['per_page'];
+maca_assert( 3 === $tight_page['maximum'] && 3 === $tight_page['default'], 'Search never advertises more than upstream permits.' );
+$tight_call = Npcink_Cloud_Workspace_Public_Reads::prepare( array( $search_call ), $declared_native, $tight_page['default'] );
+maca_assert( 3 === $tight_call[0]['arguments']['per_page'], 'Omitted page size uses the final declaration default.' );
+$search_rows = array_fill( 0, 20, array( 'id' => 3, 'title' => 'public', 'link' => 'https://example.test/' ) );
+maca_assert( 20 === count( Npcink_Cloud_Workspace_Public_Reads::project( $native_search, array( 'results' => $search_rows ) )['results'] ), 'Transport supports twenty search hits independently of bodies.' );
 $body_schema = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'raw' => array(), 'ids' => array() ) ) )[1]['properties'];
 maca_assert( ! isset( $body_schema['raw'] ) && 5 === $body_schema['ids']['maxItems'], 'Never advertise raw post markup.' );
 $smaller = Npcink_Cloud_Workspace_Public_Reads::declaration( $native_body, array( 'properties' => array( 'ids' => array( 'maxItems' => 3 ) ) ) );
