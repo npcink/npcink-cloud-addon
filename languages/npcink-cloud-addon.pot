@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-19T12:04:54+00:00\n"
+"POT-Creation-Date: 2026-12-19T12:19:24+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -3544,42 +3544,42 @@ msgstr ""
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:343
+#: includes/class-cloud-wordpress-ai-workspace-model.php:344
 msgid "Workspace read-only request is not supported."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:366
-#: includes/class-cloud-wordpress-ai-workspace-model.php:370
-#: includes/class-cloud-wordpress-ai-workspace-model.php:389
+#: includes/class-cloud-wordpress-ai-workspace-model.php:367
+#: includes/class-cloud-wordpress-ai-workspace-model.php:371
+#: includes/class-cloud-wordpress-ai-workspace-model.php:390
 msgid "Workspace history is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:373
+#: includes/class-cloud-wordpress-ai-workspace-model.php:374
 msgid "Workspace function call is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:374
-#: includes/class-cloud-wordpress-ai-workspace-model.php:377
+#: includes/class-cloud-wordpress-ai-workspace-model.php:375
+#: includes/class-cloud-wordpress-ai-workspace-model.php:378
 msgid "Workspace function response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:383
+#: includes/class-cloud-wordpress-ai-workspace-model.php:384
 msgid "Workspace history contains unsupported output."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:385
+#: includes/class-cloud-wordpress-ai-workspace-model.php:386
 msgid "Workspace history contains an empty message."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:392
+#: includes/class-cloud-wordpress-ai-workspace-model.php:393
 msgid "Workspace local opt-in is not enabled."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:398
-#: includes/class-cloud-wordpress-ai-workspace-model.php:407
+#: includes/class-cloud-wordpress-ai-workspace-model.php:399
+#: includes/class-cloud-wordpress-ai-workspace-model.php:408
 msgid "Workspace function call response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:417
+#: includes/class-cloud-wordpress-ai-workspace-model.php:418
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr ""

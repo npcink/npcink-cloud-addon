@@ -20,7 +20,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 	private static function limit( string $ability ): int {
 		$policy = self::policy();
 		if ( is_callable( array( $policy, 'max_posts' ) ) ) {
-			return $policy->max_posts();
+			return $policy->max_posts( $ability );
 		}
 		return self::SEARCH === $ability ? 5 : 2;
 	}
@@ -40,6 +40,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			$properties['post_type']['items']['enum'] = array_values( array_intersect( array( 'post', 'page' ), $types ) );
 			$properties['post_type']['minItems'] = 1;
 			$properties['per_page']['maximum'] = min( $properties['per_page']['maximum'] ?? PHP_INT_MAX, self::limit( $ability ) );
+			$properties['per_page']['default'] = min( 5, $properties['per_page']['maximum'] );
 			$description = 'Search published public posts and pages by keyword. Returns IDs, titles and links, without excerpts. Use these IDs to read text in this turn.';
 		} else {
 			if ( ! is_array( $properties['ids'] ?? null ) ) {
@@ -75,7 +76,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			}
 			$args = $call['arguments'];
 			if ( self::SEARCH === $ability ) {
-				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => self::limit( $ability ) );
+				$args += array( 'post_type' => array( 'post', 'page' ), 'per_page' => min( 5, self::limit( $ability ) ) );
 			}
 			if ( true !== self::policy()?->allows( $ability, $args ) ) {
 				return null;
