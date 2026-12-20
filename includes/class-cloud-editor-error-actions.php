@@ -32,11 +32,12 @@ final class Npcink_Cloud_Editor_Error_Actions {
 		) );
 		// Keep the host's error reason. Each exact message gets its own destination;
 		// rate-limit, in-progress and input errors retain their existing wait/input steps.
+		$credit_error = __( 'There are not enough AI credits for this task.', 'npcink-cloud-addon' );
 		$families = array(
 			array( __( 'The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page.', 'npcink-cloud-addon' ), $check_label, $checks . '#npcink-cloud-checks-actions', true ),
 			array( __( 'This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again.', 'npcink-cloud-addon' ), $check_label, $checks . '#npcink-cloud-checks-actions', true ),
 			array( __( 'This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again.', 'npcink-cloud-addon' ), $check_label, $checks . '#npcink-cloud-checks-actions', true ),
-			array( __( 'Your AI credits have run out. Top up on Npcink Cloud, then try again.', 'npcink-cloud-addon' ), __( 'Open plans and credits (new tab)', 'npcink-cloud-addon' ), $billing, true ),
+			array( $credit_error, __( 'Open plans and credits (new tab)', 'npcink-cloud-addon' ), $billing, true ),
 			array( __( 'This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud.', 'npcink-cloud-addon' ), __( 'Open plans and credits (new tab)', 'npcink-cloud-addon' ), $billing, true ),
 			array( __( 'Npcink Cloud could not be reached from this site. Please try again in a moment.', 'npcink-cloud-addon' ), $troubleshoot_label, $copy, false ),
 			array( __( 'Npcink Cloud is temporarily unavailable. Try again in a few minutes.', 'npcink-cloud-addon' ), $troubleshoot_label, $copy, false ),
@@ -46,9 +47,15 @@ final class Npcink_Cloud_Editor_Error_Actions {
 			array( __( 'Npcink Cloud could not confirm delivery of the generated image. Please try again.', 'npcink-cloud-addon' ), $troubleshoot_label, $copy, false ),
 		);
 		foreach ( $families as [ $message, $label, $url, $requires_admin ] ) {
+			$notice = $message;
+			if ( ! $can_manage && $requires_admin ) {
+				$notice .= ' ' . ( $message === $credit_error
+					? __( 'Ask your site administrator to check the available AI credits.', 'npcink-cloud-addon' )
+					: __( 'Ask your site administrator to open Cloud Addon > Checks to resolve the connection or account issue.', 'npcink-cloud-addon' ) );
+			}
 			$rules[] = array(
 				'messages' => array( $message ),
-				'message' => ! $can_manage && $requires_admin ? $message . ' ' . __( 'Ask your site administrator to open Cloud Addon > Checks to resolve the connection or account issue.', 'npcink-cloud-addon' ) : $message,
+				'message' => $notice,
 				'label' => $label,
 				'url' => $can_manage ? $url : '',
 			);

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-19T20:25:35+00:00\n"
+"POT-Creation-Date: 2026-12-20T12:36:05+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -320,67 +320,71 @@ msgstr ""
 msgid "The AI request did not succeed. Try again later; if it keeps failing, copy the information on the Checks tab and contact support."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:36
+#: includes/class-cloud-editor-error-actions.php:35
+#: includes/class-cloud-wordpress-ai-connector.php:853
+msgid "There are not enough AI credits for this task."
+msgstr ""
+
+#: includes/class-cloud-editor-error-actions.php:37
 #: includes/class-cloud-wordpress-ai-connector.php:851
 msgid "The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:37
+#: includes/class-cloud-editor-error-actions.php:38
 #: includes/class-cloud-wordpress-ai-connector.php:854
 msgid "This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:38
+#: includes/class-cloud-editor-error-actions.php:39
 #: includes/class-cloud-wordpress-ai-connector.php:855
 msgid "This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:39
-#: includes/class-cloud-wordpress-ai-connector.php:853
-msgid "Your AI credits have run out. Top up on Npcink Cloud, then try again."
-msgstr ""
-
-#: includes/class-cloud-editor-error-actions.php:39
 #: includes/class-cloud-editor-error-actions.php:40
+#: includes/class-cloud-editor-error-actions.php:41
 msgid "Open plans and credits (new tab)"
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:40
+#: includes/class-cloud-editor-error-actions.php:41
 #: includes/class-cloud-wordpress-ai-connector.php:852
 msgid "This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:41
+#: includes/class-cloud-editor-error-actions.php:42
 #: includes/class-cloud-wordpress-ai-connector.php:850
 msgid "Npcink Cloud could not be reached from this site. Please try again in a moment."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:42
+#: includes/class-cloud-editor-error-actions.php:43
 #: includes/class-cloud-wordpress-ai-connector.php:857
 msgid "Npcink Cloud is temporarily unavailable. Try again in a few minutes."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:43
+#: includes/class-cloud-editor-error-actions.php:44
 #: includes/class-cloud-wordpress-ai-connector.php:837
 msgid "Npcink Cloud did not return usable output for this request. Please try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:44
+#: includes/class-cloud-editor-error-actions.php:45
 #: includes/class-cloud-wordpress-ai-connector.php:839
 msgid "Npcink Cloud returned an unexpected image result. Please try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:45
+#: includes/class-cloud-editor-error-actions.php:46
 #: includes/class-cloud-wordpress-ai-connector.php:841
 msgid "The generated image could not be verified for safe delivery. Please try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:46
+#: includes/class-cloud-editor-error-actions.php:47
 #: includes/class-cloud-wordpress-ai-connector.php:842
 msgid "Npcink Cloud could not confirm delivery of the generated image. Please try again."
 msgstr ""
 
-#: includes/class-cloud-editor-error-actions.php:51
+#: includes/class-cloud-editor-error-actions.php:53
+msgid "Ask your site administrator to check the available AI credits."
+msgstr ""
+
+#: includes/class-cloud-editor-error-actions.php:54
 msgid "Ask your site administrator to open Cloud Addon > Checks to resolve the connection or account issue."
 msgstr ""
 
