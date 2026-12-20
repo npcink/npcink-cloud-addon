@@ -1673,7 +1673,7 @@ maca_assert(
 	&& false !== strpos( $onboarding_actions_source, "self::\$authorization_flow = 'change_account';" )
 	&& false !== strpos( $onboarding_actions_source, "set_transient( self::FIRST_CONNECTION_TRANSIENT" )
 	&& false !== strpos( $onboarding_page_source, "delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT )" )
-	&& false !== strpos( $onboarding_page_source, "'Connected. You can now use AI in the post editor.'" )
+	&& false !== strpos( $onboarding_page_source, "'Connected. To try AI, open a post with content or create one and write some text first.'" )
 	&& false === strpos( $onboarding_page_source, "admin-post.php' ) ); ?>\" target=\"_blank\">" )
 	&& false !== strpos( $onboarding_page_source, "'You will go to Npcink Cloud to confirm, then come back here automatically.'" ),
 	'Behavior: first connection opens Cloud in the same tab and lands on Overview; change-account and reconnect still land on Connection.'
@@ -1773,7 +1773,7 @@ $repeat_editor_step = $render_beginner_overview();
 $beginner_dom = new DOMDocument();
 @$beginner_dom->loadHTML( $first_editor_step );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"post-new.php") and contains(@class,"button-primary")]' )->length, 'Beginner onboarding: first healthy connection offers one primary editor entry.' );
+maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"/edit.php") and contains(@class,"button-primary") and normalize-space(.)="Choose or create a post"]' )->length, 'Beginner onboarding: first connection lets the user pick a post instead of opening a blank draft.' );
 @$beginner_dom->loadHTML( $repeat_editor_step );
 $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"post-new.php") and not(contains(@class,"button-primary"))]' )->length, 'Beginner onboarding: later visits retain a quiet editor link.' );
@@ -1782,7 +1782,14 @@ $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 1 === $beginner_xpath->query( '//*[@data-npcink-overview-ready and @hidden]//a[contains(@href,"post-new.php")]' )->length, 'Beginner onboarding: a stale read retains the editor entry inside the status region that refresh reveals.' );
 maca_assert( false !== strpos( $repeat_editor_step, 'View plan details in Cloud' ), 'Beginner credits: missing cycle dates do not hide the Cloud plan entry.' );
 unset( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
-maca_assert( false === strpos( $render_beginner_overview(), 'post-new.php' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
+set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
+$missing_ai = $render_beginner_overview();
+maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'To try AI' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
+$GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] = true;
+$GLOBALS['maca_beginner_edit_posts'] = false;
+set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
+$cannot_edit = $render_beginner_overview();
+maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'To try AI' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
 $GLOBALS['_registered_pages'] = $beginner_registered_pages;
 unset( $GLOBALS['maca_beginner_edit_posts'] );
 
