@@ -414,8 +414,8 @@ second local or cloud control plane.
 
 - After verification, the header describes status, usage and knowledge settings.
   When the official AI settings page is registered and the administrator can edit
-  posts, offer the post editor as the next step. It is primary only on the first
-  healthy connection; later it is a quiet link. Respect unavailable host UI.
+  posts, offer the native Posts list on first healthy connection so users can
+  choose a post with content or create one. Later visits keep a quiet new-post link. Respect unavailable host UI.
 - Checks uses Check connection, Run detailed checks and Try AI features as
   distinct actions. Detailed checks/tests stay folded and tests disclose credit use.
   Show connection/capability facts before support-copy actions. Paused nightly
