@@ -859,6 +859,7 @@ $error_rules = end( $GLOBALS['maca_localized_scripts'] )['data']['rules'];
 maca_assert(
 	12 === count( $error_rules )
 	&& str_contains( $error_rules[1]['url'], 'tab=checks' ) && str_ends_with( $error_rules[1]['url'], '#npcink-cloud-checks-actions' )
+	&& 'There are not enough AI credits for this task.' === $error_rules[4]['message']
 	&& str_ends_with( $error_rules[4]['url'], '/portal/billing' ) && $error_rules[4]['url'] === $error_rules[5]['url']
 	&& str_ends_with( $error_rules[6]['url'], '#npcink-cloud-copy-troubleshooting' )
 	&& $before_error === get_option( Npcink_Cloud_WordPress_AI_Connector::LAST_AI_ERROR_OPTION, array() ),
@@ -870,6 +871,8 @@ $restricted_rules = end( $GLOBALS['maca_localized_scripts'] )['data']['rules'];
 unset( $GLOBALS['maca_manage_options'] );
 maca_assert(
 	array() === array_filter( $restricted_rules, static fn( $rule ) => '' !== $rule['url'] )
+	&& $error_rules[4]['messages'] === $restricted_rules[4]['messages']
+	&& $error_rules[4]['message'] . ' Ask your site administrator to check the available AI credits.' === $restricted_rules[4]['message']
 	&& str_contains( $restricted_rules[1]['message'], 'Ask your site administrator' ),
 	'Editor error actions: non-administrators get no inaccessible settings or account link and receive an explicit administrator handoff.'
 );

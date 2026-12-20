@@ -2804,8 +2804,8 @@ msgstr "AI 请求没有成功。请稍后再试，若一直失败请到「检查
 
 #: includes/class-cloud-editor-error-actions.php:39
 #: includes/class-cloud-wordpress-ai-connector.php:853
-msgid "Your AI credits have run out. Top up on Npcink Cloud, then try again."
-msgstr "AI 积分已用完。请去 Npcink Cloud 充值后再试。"
+msgid "There are not enough AI credits for this task."
+msgstr "可用 AI 积分不足以完成本次任务。"
 
 #: includes/class-cloud-editor-error-actions.php:37
 #: includes/class-cloud-wordpress-ai-connector.php:854
@@ -3582,3 +3582,6 @@ msgstr "工作区返回的工具调用无效。"
 #: includes/class-cloud-wordpress-ai-workspace-model.php:419
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
+
+msgid "Ask your site administrator to check the available AI credits."
+msgstr "请联系站点管理员查看可用积分。"

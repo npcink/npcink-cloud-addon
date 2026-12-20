@@ -850,7 +850,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 				'runtime_unreachable'           => __( 'Npcink Cloud could not be reached from this site. Please try again in a moment.', 'npcink-cloud-addon' ),
 				'runtime_unauthorized'          => __( 'The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page.', 'npcink-cloud-addon' ),
 				'runtime_limit_reached'         => __( 'This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud.', 'npcink-cloud-addon' ),
-				'plain_credits_exhausted'       => __( 'Your AI credits have run out. Top up on Npcink Cloud, then try again.', 'npcink-cloud-addon' ),
+				'plain_credits_exhausted'       => __( 'There are not enough AI credits for this task.', 'npcink-cloud-addon' ),
 				'plain_not_connected'           => __( 'This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again.', 'npcink-cloud-addon' ),
 				'plain_site_inactive'           => __( 'This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again.', 'npcink-cloud-addon' ),
 				'plain_rate_limited'            => __( 'Too many AI requests right now. Wait a minute, then try again.', 'npcink-cloud-addon' ),
