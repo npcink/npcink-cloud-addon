@@ -634,7 +634,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Npcink Cloud is temporarily unavailable. Try again in a few minutes.' => 'Npcink Cloud 暂时不可用。请过几分钟再试。',
 				'Last AI error code' => '最近一次 AI 错误代码',
 				'You will go to Npcink Cloud to confirm, then come back here automatically.' => '将前往 Npcink Cloud 确认，完成后会自动回到这里。',
-				'Connected. To try AI, open a post with content or create one and write some text first.' => '已连接。打开一篇有正文的文章，或新建文章并写好正文，再试用 AI。',
+				'Connected. Enable the features you want in Settings → AI, then try them on a post with content.' => '已连接。请先在「设置 → AI」启用所需功能，再打开有正文的文章试用。',
 				'What is sent' => '会发送哪些内容',
 				'Normal' => '正常',
 				'Reading credits' => '读取额度',

@@ -1673,7 +1673,7 @@ maca_assert(
 	&& false !== strpos( $onboarding_actions_source, "self::\$authorization_flow = 'change_account';" )
 	&& false !== strpos( $onboarding_actions_source, "set_transient( self::FIRST_CONNECTION_TRANSIENT" )
 	&& false !== strpos( $onboarding_page_source, "delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT )" )
-	&& false !== strpos( $onboarding_page_source, "'Connected. To try AI, open a post with content or create one and write some text first.'" )
+	&& false !== strpos( $onboarding_page_source, "'Connected. Enable the features you want in Settings → AI, then try them on a post with content.'" )
 	&& false === strpos( $onboarding_page_source, "admin-post.php' ) ); ?>\" target=\"_blank\">" )
 	&& false !== strpos( $onboarding_page_source, "'You will go to Npcink Cloud to confirm, then come back here automatically.'" ),
 	'Behavior: first connection opens Cloud in the same tab and lands on Overview; change-account and reconnect still land on Connection.'
@@ -1784,12 +1784,12 @@ maca_assert( false !== strpos( $repeat_editor_step, 'View plan details in Cloud'
 unset( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
 set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
 $missing_ai = $render_beginner_overview();
-maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'To try AI' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
+maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'Enable the features you want' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
 $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] = true;
 $GLOBALS['maca_beginner_edit_posts'] = false;
 set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
 $cannot_edit = $render_beginner_overview();
-maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'To try AI' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
+maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'Enable the features you want' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
 $GLOBALS['_registered_pages'] = $beginner_registered_pages;
 unset( $GLOBALS['maca_beginner_edit_posts'] );
 
