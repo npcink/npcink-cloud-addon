@@ -151,3 +151,5 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `next-session-handoff-2026-10-13.md`
 - `next-session-handoff-2026-10-16.md` — 引用会话的历史归纳、当前落点与下一阶段交接。
 - `cloud-preflight-and-release-readiness-2026-10-16.md` — live M4 quota, historical-record reconciliation, status-projection interpretation and 0.4.1 preparation gate.
+
+- [插件事件精简：保留异常与授权状态](plugin-event-retirement.md)

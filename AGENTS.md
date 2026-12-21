@@ -209,3 +209,5 @@ the configured required checks at merge time, so inspect the complete PR
 check rollup before declaring compatibility verified, even on a merged PR.
 
 Documentation may mention forbidden concepts only to describe what this addon must not own.
+
+简化遵循「先归档、再移除、后验证」：先独立保存原实现、移除依据、替代与保留范围、回退和重开条件，移除后回填验证结果。示例：[插件事件](docs/plugin-event-retirement.md)。

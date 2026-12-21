@@ -28,6 +28,11 @@ foreach ( array( false, true ) as $verified ) {
 			$listeners = $GLOBALS['maca_actions'][ $hook ][10] ?? array();
 			maca_assert( 1 === count( $listeners ), 'Behavior: producer hook has one collector: ' . $hook );
 			foreach ( $listeners as $listener ) {
+				foreach ( array( 'core.proposal.create' => 'ok', 'abilities.callback.denied' => 'error', 'core.commit.preflight' => 'warning' ) as $kind => $status ) {
+					call_user_func( $listener['callback'], array(
+						'plugin_slug' => $slug, 'event_kind' => $kind, 'status' => $status, 'event_id' => $kind,
+					) );
+				}
 				call_user_func( $listener['callback'], array(
 					'plugin_slug' => $slug, 'event_kind' => 'validation.technical_monitoring_only',
 					'event_id' => 'hook_' . $slug, 'status' => 'error',
@@ -68,9 +73,9 @@ function maca_observability_event( int $index ): array {
 		'plugin_slug'    => 'npcink-governance-core',
 		'plugin_version' => '1.0.' . $index,
 		'source'         => 'local',
-		'event_kind'     => 'core.proposal.create',
+		'event_kind'     => 'core.commit.failed',
 		'event_id'       => 'evt_' . $index,
-			'status'         => 'ok',
+			'status'         => 'failed',
 			'latency_ms'     => $index,
 			'proposal_id'    => 'proposal_' . $index,
 			'route'          => '/wp-json/npcink-governance-core/v1/' . str_repeat( 'long-route-', 40 ),
@@ -461,6 +466,7 @@ maca_reset_test_state();
 maca_seed_settings( true );
 maca_set_monitoring_enabled( true );
 $legacy_buffered_event = maca_observability_event( 2 );
+$legacy_buffered_event['status'] = 'ok';
 unset( $legacy_buffered_event['prompt'], $legacy_buffered_event['raw_request'], $legacy_buffered_event['authorization'] );
 $legacy_buffered_event['event_id'] = 'evt_legacy_' . str_repeat( 'i', 140 );
 $legacy_buffered_event['status_detail'] = str_repeat( 'y', 200 );

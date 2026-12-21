@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T12:13:12+00:00\n"
+"POT-Creation-Date: 2026-12-21T12:34:54+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -690,16 +690,16 @@ msgstr ""
 msgid "Media derivative runtime artifacts require a valid future expiry."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:201
+#: includes/class-cloud-observability-collector.php:210
 msgid "Cloud Addon settings are not verified. Monitoring uploads resume after the connection is verified again."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:239
-#: includes/class-cloud-observability-collector.php:298
+#: includes/class-cloud-observability-collector.php:248
+#: includes/class-cloud-observability-collector.php:307
 msgid "Cloud observability response did not include an accepted event count."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:274
+#: includes/class-cloud-observability-collector.php:283
 #: includes/class-cloud-settings-actions.php:410
 #: includes/class-cloud-site-knowledge-admin-actions.php:26
 #: includes/class-cloud-site-knowledge-admin-actions.php:117
@@ -709,23 +709,23 @@ msgstr ""
 msgid "Connect this site first."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:305
+#: includes/class-cloud-observability-collector.php:314
 msgid "Cloud did not accept the monitoring state projection."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:708
+#: includes/class-cloud-observability-collector.php:717
 msgid "Core"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:713
+#: includes/class-cloud-observability-collector.php:722
 msgid "Abilities"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:718
+#: includes/class-cloud-observability-collector.php:727
 msgid "Adapter"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:723
+#: includes/class-cloud-observability-collector.php:732
 #: includes/class-cloud-settings-page.php:257
 #: includes/class-cloud-settings-page.php:1541
 msgid "Cloud Addon"
