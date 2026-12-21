@@ -247,7 +247,9 @@ jobs:
       - name: Build and verify final ZIP
         run: composer run package:release && composer run package:verify
 
-      - name: Playground activation smoke
+      - name: Playground activation smoke (install final ZIP)
+        env:
+          NPCINK_PLAYGROUND_RELEASE: "1"
         run: composer run smoke:playground
 
       - name: Native MySQL reconciliation and connection commit smoke

@@ -8,6 +8,16 @@ silent reuse of stale results. This standard complements
 `cloud-addon-complexity-budget.md` (which defines the tiers) and `AGENTS.md`
 (which defines the gates). It adds no boundary and no product control.
 
+## Release ZIP activation
+
+After `composer run package:release` and `composer run package:verify`, run
+`NPCINK_PLAYGROUND_RELEASE=1 composer run smoke:playground` as in Release static
+gates. This uses the existing ZIP, not a rebuilt or mounted source directory.
+The installation and activation must pass even when the manifest hashes match:
+a missing runtime dependency can be absent from both the ZIP and its manifest.
+The default source-mounted smoke remains useful for local development, but is
+not evidence that the final ZIP activates.
+
 ## Local symlink and PHP worker identity
 
 After changing a Local site's plugin symlink, WP-CLI reflection and a successful

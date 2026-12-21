@@ -63,6 +63,15 @@ fi
 TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/npcink-cloud-addon-playground.XXXXXX")"
 SERVER_LOG="${TEMP_DIR}/server.log"
 RESULT_JSON="${TEMP_DIR}/result.json"
+PLUGIN_MOUNT="${ROOT_DIR}:/wordpress/wp-content/plugins/npcink-cloud-addon"
+if [ "${NPCINK_PLAYGROUND_RELEASE:-0}" = 1 ]; then
+	# No source tree is visible to the plugin: a missing release file must fail activation.
+	php "${ROOT_DIR}/scripts/verify-release.php"
+	mkdir "${TEMP_DIR}/release"
+	cp "${ROOT_DIR}/build/npcink-cloud-addon.zip" "${TEMP_DIR}/release/"
+	PLUGIN_MOUNT="${TEMP_DIR}/release:/npcink-release"
+	BLUEPRINT="${ROOT_DIR}/tests/playground/release.json"
+fi
 
 if [[ "${PLAYGROUND_WP_VERSION}" == https://* ]]; then
 	PLAYGROUND_CACHE_ROOT="$(node -p 'require("os").homedir() + "/.wordpress-playground"')"
@@ -93,7 +102,7 @@ for attempt in 1 2; do
 		--site-url="http://127.0.0.1:${PLAYGROUND_PORT}" \
 		--wp="${PLAYGROUND_WP_VERSION}" \
 		--php="${PLAYGROUND_PHP_VERSION}" \
-		--mount-before-install="${ROOT_DIR}:/wordpress/wp-content/plugins/npcink-cloud-addon" \
+		--mount-before-install="${PLUGIN_MOUNT}" \
 		--mount-before-install="${MU_PLUGIN_DIR}:/wordpress/wp-content/mu-plugins" \
 		--blueprint="${BLUEPRINT}" \
 		--verbosity=normal >"${SERVER_LOG}" 2>&1 &

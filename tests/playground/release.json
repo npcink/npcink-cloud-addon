@@ -1,0 +1,10 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "vfs", "path": "/npcink-release/npcink-cloud-addon.zip" },
+      "options": { "activate": true }
+    }
+  ]
+}
