@@ -1064,7 +1064,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function render_diagnostic_checks( array $settings, array $state, array $entitlement, bool $is_verified ): void {
 			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 			$credentials_ok = ! empty( $state['configured'] );
-			$activation_inactive = 'inactive' === sanitize_key( (string) ( $state['activation_state'] ?? '' ) );
+			$activation_inactive = 'inactive' === sanitize_key( (string) ( $state['activation_state'] ?? '' ) )
+				|| 'inactive' === ( $settings['activation_state'] ?? '' );
 			$connection_ok = ! empty( $state['verified'] ) && ! $activation_inactive;
 			$site_knowledge_needs_attention = ! empty( $site_knowledge['wp_cron_disabled'] )
 				|| ! empty( $site_knowledge['reconcile_overdue'] )
@@ -1075,7 +1076,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$portal_status_url = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
 			$portal_support_url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal_status_url . '/support' );
 			$entitlement_state = sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
-			$entitlement_needs_attention = ! empty( $entitlement['stale'] ) || in_array( $entitlement_state, array( 'unavailable', 'refreshing' ), true );
+			// Legacy readiness has no site ID: warn only, never use it to change connection state.
+			$probe = Npcink_Cloud_Settings_Actions::get_manual_readiness_result();
+			$tested = strtotime( (string) ( $probe['tested_at'] ?? '' ) );
+			$activation_warning = 'activate_site' === ( $probe['next_action'] ?? '' )
+				&& ( $probe['support_facts']['base_url_host'] ?? '' ) === wp_parse_url( $portal_status_url, PHP_URL_HOST )
+				&& $tested && $tested <= time() && $tested > time() - 600
+				&& $tested >= strtotime( (string) ( $settings['verified_at'] ?? '' ) );
+			$entitlement_needs_attention = $activation_warning || ! empty( $entitlement['stale'] ) || in_array( $entitlement_state, array( 'unavailable', 'refreshing', 'stale' ), true );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
 				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
@@ -1098,7 +1106,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php self::render_status_line( $message, $tone ); ?>
 				<p class="description"><?php echo esc_html( $hint ); ?></p>
 				<div class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start" id="npcink-cloud-checks-actions">
-					<?php if ( ! $credentials_ok ) : ?>
+					<?php if ( $connection_ok && self::is_media_removal_blocked( $site_knowledge ) ) : ?>
+						<?php self::render_media_removal_support( $settings ); ?>
+					<?php elseif ( ! $credentials_ok ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></a>
 					<?php elseif ( ! $connection_ok ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Reconnect', 'npcink-cloud-addon' ); ?></a>
@@ -1107,9 +1117,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<?php endif; ?>
 				</div>
 			</div>
-			<?php if ( $site_knowledge_needs_attention && self::is_media_removal_blocked( $site_knowledge ) ) : ?>
-				<?php self::render_media_removal_support( $settings ); ?>
-			<?php endif; ?>
 			<?php
 		}
 

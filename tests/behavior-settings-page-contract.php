@@ -1632,13 +1632,38 @@ $inactive_check = Npcink_Cloud_Runtime_Diagnostics::build_readiness_result(
 set_transient( 'npcink_cloud_readiness_1', $inactive_check, 600 );
 $inactive_checks_html = $render_diagnostic_fixture();
 maca_assert(
-	false !== strpos( $inactive_checks_html, 'npcink-cloud-checks-simple' )
+	false !== strpos( $inactive_checks_html, 'Something needs attention.' )
+	&& ! str_contains( $inactive_checks_html, 'Everything looks connected.' )
 	&& false !== strpos( $inactive_checks_html, 'Send feedback to support' )
 	&& false === strpos( $inactive_checks_html, 'Technical details' )
 	&& false === strpos( $inactive_checks_html, 'cloud_runtime_' ),
 	'Checks: inactive Cloud evidence stays in the bounded feedback surface without raw activation diagnostics.'
 );
+foreach ( array( 'expired', 'other_host' ) as $case ) {
+	$ignored = $inactive_check;
+	if ( 'expired' === $case ) {
+		$ignored['tested_at'] = gmdate( 'c', time() - 700 );
+	} else {
+		$ignored['support_facts']['base_url_host'] = 'other.example.test';
+	}
+	set_transient( 'npcink_cloud_readiness_1', $ignored, 600 );
+	maca_assert( str_contains( $render_diagnostic_fixture(), 'Everything looks connected.' ), 'Checks ignore inactive evidence: ' . $case );
+}
 delete_transient( 'npcink_cloud_readiness_1' );
+foreach ( array( 'inactive', 'stale' ) as $case ) {
+	$config = Npcink_Cloud_Addon_Settings::get_settings();
+	if ( 'inactive' === $case ) { $config['activation_state'] = 'inactive'; }
+	ob_start();
+	$checks_renderer->invoke( null, $config, Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => $case ), true );
+	maca_assert( ! str_contains( (string) ob_get_clean(), 'Everything looks connected.' ), 'Checks reject settings-only inactive or state-only stale: ' . $case );
+}
+$status_key = Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION;
+foreach ( array( '', 'Article failed' ) as $failure ) {
+	update_option( $status_key, array( 'media_reconcile_error' => 'media_withdrawal_blocked', 'last_delivery_error' => $failure ), false );
+	$html = $render_diagnostic_fixture();
+	maca_assert( 1 === substr_count( $html, '/portal/support?' ) && str_contains( $html, 'image update needs support review' ) && ! str_contains( $html, 'Everything looks connected.' ), 'Checks: one support action for blocked media, alone or with delivery failure.' );
+}
+delete_option( $status_key );
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => $diagnostic_capabilities ) ) );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_ok' => true, 'last_uploaded_at' => gmdate( 'c' ), 'buffer_count' => 200 ), false );
 $diagnostic_requests = count( $GLOBALS['maca_http_requests'] );
