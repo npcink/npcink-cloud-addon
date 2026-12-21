@@ -626,10 +626,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $plain ) { return null; }
 			// Resume only after a complete value. Quoted values can span blocks;
 			// ambiguous syntax and unterminated quotes retain the conservative tail mask.
-			$field = '(?:password|authorization|api[_\s-]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
+			$field = '(?:password|(authorization)|api[_\s-]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
 			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
-			$bare = '(?!(?:Bearer|Basic|Digest|Token)[ ]*\n)(?![^\n]*[:=：][ ]*\n)[^\s"\x27\x5c“‘`\[{|>][^\n"\x27\x5c“‘`]*';
-			$plain = preg_replace( '~' . $field . '\s*+(?:(?:' . $quoted . '|' . $bare . ')[ ]*(?=\n|$)|.*$)~isu', '[已省略]', $plain );
+			// Do not consume a second assignment inside a bare value. An unquoted
+			// Authorization header requires both a scheme and data in the same block.
+			$bare = '(?!Bearer[ ]*\n)[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
+			$complete = '(?:' . $quoted . '|(?(1)[a-z][a-z0-9._-]*[ ]+)' . $bare . ')[ ]*(?=\n|$)';
+			$plain = preg_replace( '~' . $field . '\s*+(?:' . $complete . '|.*$)~isu', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }

@@ -1996,6 +1996,9 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( '开头 [已省略] 中间 [已省略] 结尾' === $project->invoke( null, '<p>开头 token=FIRST</p><p>中间</p><p hidden>隐藏</p><p>密码：SECOND</p><p>结尾</p>', 49500 ), 'Native: recheck subsequent paragraphs and retain visibility exclusions.' );
 	maca_assert( null === $project->invoke( null, '<p>-----BEGIN RSA</p><p>PRIVATE KEY-----</p>', 49500 ), 'Native: paragraph breaks cannot bypass a private key header.' );
 	foreach ( array(
+		'<p>token=one<br>Authorization: Bearer</p><p>SYNTHETIC_ONLY</p>',
+		'<p>Authorization: ApiKey</p><p>SYNTHETIC_ONLY</p>',
+		'<p>Authorization: UnknownScheme</p><p>SYNTHETIC_ONLY</p>',
 		'<p>authorization: Basic</p><p>SYNTHETIC_ONLY</p>',
 		'<p>token=“first</p><p>SYNTHETIC_ONLY”</p>',
 		'<p>authorization: Bearer</p><p>SYNTHETIC_ONLY</p>',
@@ -2005,7 +2008,9 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 		'<p>api</p><p>key=SYNTHETIC_ONLY</p>',
 		'<p>token=one\\</p><p>SYNTHETIC_ONLY</p>',
 	) as $ambiguous ) {
-		maca_assert( ! str_contains( (string) $project->invoke( null, $ambiguous, 49500 ), 'SYNTHETIC_ONLY' ), 'Native: do not resume inside an incomplete assignment.' );
+		foreach ( array( 500, 49500 ) as $limit ) {
+			maca_assert( ! str_contains( (string) $project->invoke( null, $ambiguous, $limit ), 'SYNTHETIC_ONLY' ), 'Native: do not resume inside an incomplete assignment.' );
+		}
 	}
 	maca_assert( 'a b c' === $project->invoke( null, '<p>a</p><pre>b</pre><p>c</p>', 49500 ), 'Native: unchanged public text keeps its original spacing.' );
 	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
