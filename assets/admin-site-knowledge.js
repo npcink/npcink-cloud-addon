@@ -30,19 +30,11 @@
 		}
 	};
 
-	const showReadFailure = ( message, code = '' ) => {
+	const showReadFailure = ( message ) => {
 		const status = document.querySelector( '[data-npcink-site-knowledge-read-status]' );
-		const diagnostics = document.querySelector( '[data-npcink-site-knowledge-read-diagnostics]' );
 		if ( status ) {
 			status.textContent = message;
 			status.hidden = ! message;
-		}
-		if ( diagnostics ) {
-			diagnostics.querySelector( 'code' ).textContent = code;
-			diagnostics.hidden = ! code;
-			if ( ! code ) {
-				diagnostics.open = false;
-			}
 		}
 		if ( retry ) {
 			retry.hidden = ! message;
@@ -136,7 +128,6 @@
 				const errorMessage = payload && payload.data && payload.data.message ? payload.data.message : '';
 				const serverError = new Error( errorMessage || 'site_knowledge_usage_refresh_failed' );
 				serverError.fromServer = true;
-				serverError.code = payload?.data?.error_code || '';
 				throw serverError;
 			}
 
@@ -186,7 +177,7 @@
 			// error text must fall back to the translated config labels below.
 			const actionableMessage = error && error.fromServer && error.message && 'site_knowledge_usage_refresh_failed' !== error.message ? error.message : '';
 			const fallbackLabel = config.failedLabel || 'Site Knowledge usage is temporarily unavailable.';
-			showReadFailure( actionableMessage || fallbackLabel, error?.fromServer ? error.code : '' );
+			showReadFailure( actionableMessage || fallbackLabel );
 			// The English literals below are a last-resort fallback for a broken
 			// server injection; normal rendering always uses config labels.
 			if ( valueLabel ) {

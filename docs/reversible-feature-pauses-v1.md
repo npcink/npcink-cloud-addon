@@ -1,6 +1,6 @@
 # Reversible Cloud Feature Pauses v1
 
-> Historical pause design. See [current Addon boundaries](../README.md#removed-execution-paths) before using any restoration instructions.
+> Historical pause design. The Addon-owned WordPress AI generation-test surface was removed on 2026-12-21, not merely paused. See `admin-simplification-removal-2026-12-21.md` and [current Addon boundaries](../README.md#removed-execution-paths) before using any restoration instructions.
 
 Status: active inventory + cross-repo对照 + restore roadmap, 2026-10-20.
 No plugin distribution or production deployment is implied by this document.
@@ -20,7 +20,7 @@ Class: `Npcink_Cloud_Discoverability_Pause`
 | `ACTIVE` (const, default `true`) | Master switch for every pause below. `false` clears **all** pauses at once — do not use for single-feature restore. |
 | `is_task_paused( $task )` | Inline list of **10** SEO/AEO/GEO task ids (not a named `$paused_specialist_tasks` property — that name does not exist in Addon). |
 | `$paused_runtime_features` | Map keys `cloud_inspection`, `audio_generation`, `advanced_media` → ability/contract/profile markers. |
-| `$paused_admin_surfaces` | Admin entry hide list. `wordpress_ai_generation_tests` was cleared 2026-10-20 (P0); array may be empty while `ACTIVE` stays true. |
+| `$paused_admin_surfaces` | **Retired 2026-12-21.** Addon-owned generation tests are removed; do not restore them as an admin pause surface. |
 | Host filters (when `ACTIVE`) | `wpai_feature_meta-description_enabled`, `wpai_default_feature_classes`, fixed `gettext_ai` SEO copy. |
 
 **Naming rule:** never document Addon as having `$paused_specialist_tasks`.
@@ -69,7 +69,7 @@ Verified smoke baselines (Asia/Shanghai 2026-10-20, read-only, no unpause):
 | Item | Notes |
 | --- | --- |
 | Operations Advisor | Cloud-only (`OPERATIONS_ADVISOR_PAUSED`); Addon/Toolbox have no matching key |
-| `wordpress_ai_generation_tests` | Addon `$paused_admin_surfaces` cleared (P0 restored 2026-10-20); unrelated to SEO pause |
+| `wordpress_ai_generation_tests` | **Retired 2026-12-21**, not eligible for pause-only restoration; use native WordPress AI surfaces instead. |
 | Toolbox specialist granularity | `contains_specialist_action` field set is narrower than Cloud’s 10 task ids; whole-surface `DISCOVERABILITY_PAUSED` closes the gap |
 | Error codes (do not cross-search) | Cloud task: `wordpress_operation.feature_paused` **400**; Cloud runtime: `runtime.feature_paused` **409**; Addon: `cloud_feature_paused` **409**; Toolbox: `npcink_toolbox_feature_paused` **409** |
 
@@ -121,20 +121,19 @@ media backup restore.
 | **`advanced_media`** | runtime feature markers | Ability/合约/profile media derivative / governance / batch plan markers；`Media_Derivative_Transport`；`Media_Plan_Projection`；`Runtime_Client` 预签名 | ① 从 `$paused_runtime_features` 去掉本键 ② Cloud + Toolbox 媒体批处理入口可用 ③ 回归含「暂停时零 HTTP」对偶 | **P3** |
 | **`audio_generation`** | runtime feature markers | `generate-audio` / `audio_generation*` / `audio.narration.default` 等 | ① 移出 paused markers ② Cloud 音频可用 ③ 窄回归 | **P2** |
 | **`cloud_inspection`** | runtime feature markers + 权益投影 | Nightly / site-ops markers；权益 Hosted Runtime=`paused`；Overview 隐藏 Runtime allowance | ① 移出 paused markers ② Cloud 巡检可用 ③ 权益与 Overview 回归 | **P2** |
-| **`wordpress_ai_generation_tests`** | admin surface | **已于 2026-10-20 P0 恢复** | 已完成 | **P0 已恢复** |
+| **`wordpress_ai_generation_tests`** | admin surface | **已于 2026-12-21 移除** | 不恢复为 Addon surface；使用原生 WordPress AI | **Retired** |
 
 失败契约（Addon）：`WP_Error` code `cloud_feature_paused`，HTTP **409**，
 `retryable=false`。调用方不得改走其他付费生成路径重试。
 
 ## 恢复路线图（可转述）
 
-1. **P0 — 生成测试入口（已完成 2026-10-20）**  
-   已从 `$paused_admin_surfaces` 去掉 `wordpress_ai_generation_tests`（保持
-   `ACTIVE=true`）→ Checks 露出测试入口。
+1. **生成测试入口（已于 2026-12-21 移除）**
+   不再通过 `$paused_admin_surfaces` 管理，也不恢复为 Addon 入口。真实生成测试使用原生 WordPress AI surface；如未来有新失败证据，先按 `admin-simplification-removal-2026-12-21.md` 的重开条件重新评估。
 
-2. **P1 — SEO/AEO/GEO 专项**  
+2. **P1 — SEO/AEO/GEO 专项**
    仅在产品明确要求时做。按本对照表 + [seo-specialist-pause-v1.md](seo-specialist-pause-v1.md)
-   三仓同开同关 → 恢复任务列表与 Meta Description host filter → 负向：SEO 别名零出站；正向：通用 headline/editorial。  
+   三仓同开同关 → 恢复任务列表与 Meta Description host filter → 负向：SEO 别名零出站；正向：通用 headline/editorial。
    *默认继续暂停；禁止只改 Addon 一边。*
 
 3. **P2a — 音频** / **P2b — 夜间巡检** — 去掉对应 runtime 键；Cloud→Addon→Toolbox。

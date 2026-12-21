@@ -43,12 +43,6 @@ if ( 0 !== $alt_text_handoff_status ) {
 	exit( $alt_text_handoff_status );
 }
 
-$site_knowledge_admin_actions_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-site-knowledge-admin-actions.php' );
-passthru( $site_knowledge_admin_actions_command, $site_knowledge_admin_actions_status );
-if ( 0 !== $site_knowledge_admin_actions_status ) {
-	exit( $site_knowledge_admin_actions_status );
-}
-
 $cleanup_custom_option_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-cleanup-custom-option.php' );
 passthru( $cleanup_custom_option_command, $cleanup_custom_option_status );
 if ( 0 !== $cleanup_custom_option_status ) {
@@ -91,7 +85,6 @@ require __DIR__ . '/behavior-image-context-evidence.php';
 require __DIR__ . '/behavior-agent-feedback.php';
 require __DIR__ . '/behavior-observability-collector.php';
 require __DIR__ . '/behavior-site-knowledge-change-bridge.php';
-require __DIR__ . '/behavior-site-knowledge-source-selection.php';
 require __DIR__ . '/behavior-site-knowledge-runtime-bridge.php';
 
 require __DIR__ . '/behavior-wordpress-ai-provider-acceptance.php';

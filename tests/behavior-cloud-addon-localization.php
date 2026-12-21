@@ -237,36 +237,6 @@ maca_assert(
 		'Cloud Addon',
 		'Cloud Addon',
 		'npcink-cloud-addon'
-	)
-	&& '可能消耗额度，模型由云端选择。' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'May use credits. Cloud picks the model.',
-		'May use credits. Cloud picks the model.',
-		'npcink-cloud-addon'
-	)
-	&& '测文本' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Test text',
-		'Test text',
-		'npcink-cloud-addon'
-	)
-	&& '高级：打开能力浏览器' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Advanced: Open Ability Explorer',
-		'Advanced: Open Ability Explorer',
-		'npcink-cloud-addon'
-	)
-	&& '已生成' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Generated',
-		'Generated',
-		'npcink-cloud-addon'
-	)
-	&& '查看原始响应' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'View raw response',
-		'View raw response',
-		'npcink-cloud-addon'
-	)
-	&& '从媒体库选择' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Select from media library',
-		'Select from media library',
-		'npcink-cloud-addon'
 	),
 	'Addon localization fallback covers the connected summary, troubleshooting, readiness, monitoring-consent, and hosted model ownership surfaces.'
 );
@@ -321,11 +291,6 @@ maca_assert(
 			'Knowledge base delivery',
 		'npcink-cloud-addon'
 	)
-	&& '手动刷新命令' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Manual flush command',
-		'Manual flush command',
-		'npcink-cloud-addon'
-	)
 	&& 'AI 积分' === Npcink_Cloud_Addon_Localization::filter_gettext(
 		'AI credits',
 		'AI credits',
@@ -374,11 +339,6 @@ maca_assert(
 		&& '重新更新' === Npcink_Cloud_Addon_Localization::filter_gettext(
 			'Update again',
 			'Update again',
-			'npcink-cloud-addon'
-		)
-		&& '查看检查' === Npcink_Cloud_Addon_Localization::filter_gettext(
-			'View checks',
-			'View checks',
 			'npcink-cloud-addon'
 		)
 	&& '%d 条变更记录已不在本地投递缓冲区。请刷新公开内容以重新核对。' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -541,11 +501,6 @@ maca_assert(
 	&& '查看上传详情' === Npcink_Cloud_Addon_Localization::filter_gettext(
 		'',
 		'View upload detail',
-		'npcink-cloud-addon'
-	)
-	&& '查看站点知识库状态' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'',
-		'View Site Knowledge status',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback covers the 2026-10-11 admin copy, connection recovery, and in-progress run strings in zh_CN.'

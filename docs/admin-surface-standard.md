@@ -3,6 +3,31 @@
 Status: active for `Npcink AI -> Cloud Addon` when Toolbox is active, with
 `Settings -> Npcink Cloud Addon` as the standalone fallback.
 
+> **Current baseline (2026-12-21).** This section supersedes older examples in
+> this document that describe customer-facing monitoring panels, technical
+> troubleshooting, manual Site Knowledge refresh, or content exclusion
+> management. The Addon is in internal development and should prefer deletion
+> over compatibility UI when a surface has no current consumer.
+>
+> - **Overview** keeps only connection state, current-period usage, and the
+>   Site Knowledge enablement/automatic-delivery status.
+> - **Content visibility has one owner:** WordPress native public/private,
+>   draft, password, and trash states determine whether content is delivered.
+>   The Addon must not provide search, selection, exclusion, restore, or other
+>   manual content-management controls.
+> - **Automatic delivery is quiet.** Existing public-content delivery,
+>   withdrawal, media cleanup, reconciliation, and the one-time initial index
+>   bootstrap remain implementation/lifecycle behavior. Do not add a routine
+>   “Update knowledge base” or manual resend button.
+> - **Checks and failure states are feedback-first.** Explain the user impact
+>   in plain language and offer one support/feedback action. Do not ask the
+>   administrator to run commands, copy diagnostics, interpret error codes, or
+>   perform multi-step recovery. Keep technical facts in internal logs and
+>   support tooling only.
+> - **Low-frequency connection/check pages** may remain reachable by secondary
+>   navigation or stable deep links, but they are not a second product control
+>   plane. Healthy automatic behavior stays quiet.
+
 ## Purpose
 
 The Cloud Addon admin page is a thin connector surface. It opens the Cloud
@@ -51,18 +76,18 @@ See `docs/connect-ui-and-zh-cn-localization-closeout-2026-07-09.md` for the
 closeout rationale behind the folded endpoint entry, new-tab authorization
 behavior, and zh_CN fixed-string maintenance boundary.
 
-When verified, the default page should prioritize:
+When verified, the default page should prioritize one compact Overview surface,
+showing plan/entitlement plus attention-only monitoring rows, embedded Site
+Knowledge status (sync / recovery actions), and the single immediate-save
+`Enable Site Knowledge` feature choice for public-content delivery. Connector
+state is not presented as another permission, and native AI text does not look
+up site style. Metadata-only monitoring consent stays folded under `Privacy
+settings`.
 
-- `Overview` as the first working tab, showing plan/entitlement plus
-  attention-only monitoring rows, embedded Site Knowledge status (sync /
-  recovery actions), and the single immediate-save `Enable Site Knowledge`
-  feature choice for public-content delivery. Connector state is not presented
-  as another permission, and native AI text does not look up site style.
-  Metadata-only monitoring consent stays folded under `Privacy settings`;
-- top-level `Checks` and `Connection` entries for connection checks and
-  connection management; compact entitlement / monitoring detail stays on
-  Overview;
-- a clear path to update/re-verify settings.
+Low-frequency `Checks` and `Connection` pages remain available through a
+secondary `More settings` disclosure and through stable deep links. They must
+not render as peer primary tabs. A clear path to update/re-verify settings must
+remain available when a real failure requires it.
 
 Toolbox no longer owns Cloud Checks or Troubleshooting Checks for basic AI
 connection, Hosted Runtime, Cloud search, Cloud image/source, quota,
@@ -71,34 +96,31 @@ cover those Cloud connection and service-status summaries, but must remain
 summary/detail surfaces rather than a Toolbox product workflow or operations
 console.
 
-## Tab Model
+## Primary and secondary surfaces
 
-Verified admin navigation should stay at three top-level entries:
+The visual shell should follow native WordPress admin conventions: use the normal `.wrap` title, native button/link treatments, restrained cards/notices, WordPress spacing and colors, and no app-like tab bar or custom dashboard chrome.
 
-- `Overview`: period usage, folded capacity detail, embedded
-  Site Knowledge status and its feature switch in one section, and folded privacy consent.
-  Entitlement keeps the credit reset date visible and folds the full AI credit period; remaining limits fold
-  under Credit and capacity details together with Cloud-reported credit balance, knowledge document
-  capacity, and image capacity. Technical concurrency and batch limits belong in Cloud. Do not show remaining-capacity progress bars.
-  Routine Site Knowledge delivery buffering remains silent;
-  recorded delivery failures, delayed automatic updates and current Cloud capacity
-  warnings create attention rows. Healthy Site Knowledge
-  has no manual refresh action; recovery update appears only after a delivery
-  failure. Local error or WP-Cron facts remain on Checks.
-- `Checks`: stored connection verification and its date precede a recheck action;
-  Troubleshooting details shows a short configuration summary, exceptions and the
-  detailed-check action. Its closed Technical details disclosure owns connection,
-  capability, signed-read, readiness and monitoring facts. Real failures open the
-  parent and show their impact before technical evidence.
-  Expired Cloud evidence must ask for another check rather than claim current health.
-- `Connection`: verified connection summary, a site-scoped Cloud account entry,
-  folded account change/disconnect, and one Advanced connection disclosure for support.
+Verified admin navigation has one primary destination:
+
+- `Overview`: period usage, folded capacity detail, embedded Site Knowledge
+  status and its feature switch in one section, folded privacy consent, and
+  attention-only recovery notices.
+
+The following remain stable secondary destinations, reachable from Overview's
+`More settings` disclosure and from existing deep links:
+
+- `Checks`: stored connection verification, recheck action, troubleshooting
+  summary and closed technical details;
+- `Connection`: verified connection summary, site-scoped Cloud account entry,
+  folded account change/disconnect, and the advanced connection fallback.
 
 Do not reintroduce separate `Status`, `Troubleshooting`, `Advanced and
-troubleshooting`, `Details`, `Site Knowledge`, or `Runtime Runs` top-level tabs
-when the content fits one of the three entries above. Old `advanced&view=`,
-`details`, `status`, `site_knowledge`, `diagnostics`, and `runtime_runs` URLs
-normalize onto Overview / Checks / Connection for compatibility, but they must not render a local run surface.
+troubleshooting`, `Details`, `Site Knowledge`, or `Runtime Runs` primary tabs.
+Old `advanced&view=`, `details`, `status`, `site_knowledge`, `diagnostics`, and
+`runtime_runs` URLs continue to normalize onto Overview / Checks / Connection
+for compatibility, but they must not render a local run surface.
+
+Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
 
 ## Overview Focus (2026-11-04)
 
@@ -135,8 +157,9 @@ normalize onto Overview / Checks / Connection for compatibility, but they must n
   in the summary. After changing it, reopen that disclosure and retain inline
   save feedback. The ask-once consent lifecycle is unchanged.
 - Overview links upload failures to Checks. Checks and Connection own their
-  contextual status; do not repeat Overview's global warning above their tabs.
-- All three tabs share the same content-column edge. Keep Cloud lifecycle and
+  contextual status; do not repeat Overview's global warning in the secondary
+  pages.
+- The primary and secondary pages share the same content-column edge. Keep Cloud lifecycle and
   technical execution detail in contextual Cloud links.
 
 ## Checks And Connection Focus (2026-11-04)
@@ -154,8 +177,8 @@ normalize onto Overview / Checks / Connection for compatibility, but they must n
 - Troubleshooting details owns support evidence and anonymous diagnostics delivery;
   genuine failures open the parent and show diagnostics failures inline. One
   closed Technical details disclosure separates support-only evidence from the
-  beginner action; no further disclosure depth is allowed. Try AI features is a distinct,
-  explicit disclosure, retaining the existing pause and capability rules.
+  beginner action; no further disclosure depth is allowed. Real generation tests
+  stay in native WordPress AI surfaces, not in this connector.
 - Connection shows verification context without mixing in plan labels. Current
   transport has no account name/email projection; use a site-scoped Cloud entry
   for account verification rather than inventing an identity or adding API fields.
@@ -416,10 +439,10 @@ second local or cloud control plane.
   When the official AI settings page is registered and the administrator can edit
   posts, offer the native Posts list on first healthy connection so users can
   choose a post with content or create one. Later visits keep a quiet new-post link. Respect unavailable host UI.
-- Checks uses Check connection, Run detailed checks and Try AI features as
-  distinct actions. Detailed checks/tests stay folded and tests disclose credit use.
-  Show connection/capability facts before support-copy actions. Paused nightly
-  inspection is omitted; its lifecycle remains Cloud-owned.
+- Checks uses Check connection and Run detailed checks as low-frequency actions.
+  Show connection/capability facts before support-copy actions. Real generation
+  testing stays in native WordPress AI surfaces; paused nightly inspection is
+  omitted and its lifecycle remains Cloud-owned.
 - Usage this period leads with credits used. Credit and capacity details folds
   balance, knowledge/image capacity and cycle dates, with a Cloud plan link.
   Do not repeat technical concurrency/batch limits locally.

@@ -1,3 +1,5 @@
+> Superseded on 2026-12-21: the Addon-owned generation test dialog was removed. See `admin-simplification-removal-2026-12-21.md`; use native WordPress AI surfaces for real generation tests.
+
 # Editor and Addon failure guidance audit — 2026-11-16
 
 Scope: Cloud Addon editor notice navigation and existing settings error actions.
@@ -15,7 +17,7 @@ provider, credential, permission, content, billing or retry behavior changes.
 | Checks failure | Contact support previously opened Portal home. It now opens a new site-related ticket form with an adjacent copy-information anchor and concrete paste/submit instructions. | Browser opened the selected-site dialog; copy showed success; no submission. |
 | Dropped knowledge updates | Replace obsolete Sync wording with the actual Update knowledge base button label; remove redundant self-anchor. If delivery is off, explicitly enable Site Knowledge first rather than pointing at an absent button. | Enabled/disabled dropped-state PHP regression; not a new live-failure browser fixture. |
 | Knowledge capacity, overdue updates, delivery failures, account read failure | Existing Cloud detail, Checks/delivery detail, recovery and read-retry actions are already present. Retain them. | Source review and existing render/JS contracts; not fresh browser coverage of all states. |
-| Generation test dialog | Failure guidance already has a bounded Ability Explorer link; field/session/network failures say what to do next. Retain them. | Source review of `admin-generation-tests.js` and dialog rendering. |
+| Generation test dialog | **Superseded on 2026-12-21.** The Addon-owned generation dialog and asset were removed; use native WordPress AI surfaces for real generation tests. | `admin-simplification-removal-2026-12-21.md` |
 | Input, paused/unsupported feature, in-progress and rate-limit errors | Input or wait instructions are local steps, not missing navigation. Do not add automatic retries or re-enable unsupported features. | Exact matching excludes unrelated notices; existing pause/runtime tests retained. |
 
 Information hierarchy: current error and next action remain visible; navigation

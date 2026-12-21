@@ -144,7 +144,7 @@ test('knowledge read failure offers a Chinese retry; retry replaces the whole ol
 	assert.match(result.requests[1].options.body, /action=read/);
 });
 
-test('knowledge usage labels stale numbers and keeps the failure code only in collapsed diagnostics', async () => {
+test('knowledge usage labels stale numbers without exposing transport error codes', async () => {
 	const usage = node();
 	usage.dataset.npcinkSiteKnowledgeState = 'stale';
 	const value = node('99 / 100');
@@ -156,15 +156,10 @@ test('knowledge usage labels stale numbers and keeps the failure code only in co
 	const retry = node();
 	retry.hidden = true;
 	const readStatus = node();
-	const diagnostics = node();
-	diagnostics.open = false;
-	const code = node();
-	diagnostics.querySelector = selector => 'code' === selector ? code : null;
 	const result = run('admin-site-knowledge.js', {
 		'[data-npcink-site-knowledge-usage]': usage,
 		'[data-npcink-site-knowledge-status-retry]': retry,
 		'[data-npcink-site-knowledge-read-status]': readStatus,
-		'[data-npcink-site-knowledge-read-diagnostics]': diagnostics,
 	}, { npcinkCloudSiteKnowledge: { ...config, usageFailedLabel: '显示上次数据' } }, [
 		{ success: false, data: { message: '暂时无法读取。', error_code: 'cloud_runtime_request_failed' } },
 		{ success: true, data: { available: true, state: 'fresh', value_label: '98 / 100' } },
@@ -173,9 +168,6 @@ test('knowledge usage labels stale numbers and keeps the failure code only in co
 	assert.equal(value.textContent, '99 / 100');
 	assert.equal(staleLabel.textContent, '显示上次数据');
 	assert.equal(readStatus.textContent, '暂时无法读取。');
-	assert.equal(code.textContent, 'cloud_runtime_request_failed');
-	assert.equal(diagnostics.open, false);
-	assert.equal(diagnostics.hidden, false);
 	assert.equal(retry.hidden, false);
 	retry.listeners.click();
 	assert.equal(retry.disabled, true);
@@ -183,8 +175,6 @@ test('knowledge usage labels stale numbers and keeps the failure code only in co
 	assert.equal(value.textContent, '98 / 100');
 	assert.equal(staleLabel.hidden, true);
 	assert.equal(readStatus.hidden, true);
-	assert.equal(code.textContent, '');
-	assert.equal(diagnostics.hidden, true);
 	assert.equal(retry.hidden, true);
 	assert.equal(result.calls(), 2);
 });
