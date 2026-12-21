@@ -598,12 +598,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$visible = self::visible_text( $html );
 			if ( null === $visible ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~</?[a-z][^>]*>|-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			if ( null === $plain || 0 !== preg_match( '~-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
 			// Keep the surrounding public text; never ship credential assignments.
 			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：].*$~i', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
+			// DOM text can include literal HTML examples. Keep them as text on the wire.
+			if ( preg_match( '~</?[a-z][^>]*>~i', $plain ) ) {
+				$plain = str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $plain );
+			}
 			// Project after redaction, by Unicode character rather than byte.
 			if ( function_exists( 'mb_substr' ) ) { return mb_substr( $plain, 0, $limit, 'UTF-8' ); }
 			return 1 === preg_match( '/^.{0,' . $limit . '}/us', $plain, $prefix ) ? $prefix[0] : null;

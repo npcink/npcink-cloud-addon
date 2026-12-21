@@ -1982,6 +1982,11 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
 	$project = new ReflectionMethod( $bridge, 'article_text' );
 	$project->setAccessible( true );
+	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
+	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample, 500 ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
+	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c', 500 ), 'Native: retain comparison operands.' );
+	maca_assert( null === $project->invoke( null, $sample . ' -----BEGIN PRIVATE KEY-----', 500 ), 'Native: code does not disable private key rejection.' );
+	maca_assert( ! str_contains( $project->invoke( null, $sample . ' api_key=unsafe', 500 ), 'unsafe' ), 'Native: redact assignments even next to code.' );
 	foreach ( array( 'b2_file', 'zrz_file', 'b2_coupon' ) as $tag ) {
 		$text = "before [{$tag} id=3 /] visible [{$tag}]not public[/{$tag}] after";
 		maca_assert( 'before visible after' === $project->invoke( null, $text, 500 ), 'Native: remove the body of paired file and coupon tags.' );
