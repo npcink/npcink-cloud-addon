@@ -2865,12 +2865,12 @@ msgstr "正在核对恢复结果"
 msgid "Automatic delivery"
 msgstr "自动投递"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2327
+#: includes/class-cloud-site-knowledge-change-bridge.php:2326
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr "站点知识库需要核对后才能继续此请求。"
 
 #: includes/class-cloud-site-knowledge-change-bridge.php:1647
-#: includes/class-cloud-site-knowledge-change-bridge.php:2322
+#: includes/class-cloud-site-knowledge-change-bridge.php:2321
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr "公开内容采集不完整，请重试；现有索引将保留。"
 
@@ -3421,7 +3421,7 @@ msgstr "连接检查不会执行 AI 生成，也不会修复编辑器中已失�
 msgid "Check connection and account access"
 msgstr "检查连接与账号访问"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2325
+#: includes/class-cloud-site-knowledge-change-bridge.php:2324
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr "本次 AI 输入超过大小限制（含格式和提示词）。请使用精简内容或分段处理后重试，无需删除原文。"

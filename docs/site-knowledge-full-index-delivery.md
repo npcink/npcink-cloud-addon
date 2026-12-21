@@ -41,6 +41,15 @@ embedding execution, freshness, and diagnostics. Every request remains
 
 ## Customer machine load budget
 
+### 新增投递路径的资源评审
+
+- 先列出谁承担成本：访客请求、编辑保存、后台展示还是后台任务。前台与编辑路径只做必要的本地判断与有界记录；不要同步遍历正文或等待 Cloud。
+- 同时测首批和峰值：记录首次调度延迟、单轮访客请求数、响应字节、重试次数和完成轮数。区分访客读取与 Cloud 请求，明确样本规模、类型及缓存条件。不能以平均速度掩盖某一轮的集中负载。
+- 正常、慢响应、REST 不可用、恢复四种路径都要证明能继续且不漏不重。只调整未尝试的工作，保留回执身份。节流不靠占住 PHP 进程等待，也不因打开进度页加速。
+- 数值预算见下文。调整时一并更新回归样本与权衡说明；[复盘](site-knowledge-retrospective-2026-12-21.md)中的单次测量不是所有站点的承诺。
+
+### Delivery limits and observations
+
 - Save hooks buffer changes, never render pages. When full, use ID-only queries
   to find evictable edits instead of loading up to 500 bodies. Full planning
   requests IDs and attachment parent IDs only. Check actual public eligibility

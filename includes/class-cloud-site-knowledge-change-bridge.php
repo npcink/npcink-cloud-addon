@@ -2243,13 +2243,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return null === $next ? delete_option( self::BUFFER_OPTION ) : update_option( self::BUFFER_OPTION, $next, false );
 			}
 			if ( null === $next ) {
-				$sql = $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, self::BUFFER_OPTION, serialize( $before ) );
+				$changed = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, self::BUFFER_OPTION, serialize( $before ) ) );
 			} elseif ( ! $before ) {
-				$sql = $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::BUFFER_OPTION, serialize( $next ) );
+				$changed = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::BUFFER_OPTION, serialize( $next ) ) );
 			} else {
-				$sql = $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, serialize( $next ), self::BUFFER_OPTION, serialize( $before ) );
+				$changed = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, serialize( $next ), self::BUFFER_OPTION, serialize( $before ) ) );
 			}
-			$changed = $wpdb->query( $sql );
 			wp_cache_delete( self::BUFFER_OPTION, 'options' );
 			if ( ! $before || ! $changed ) { wp_cache_delete( 'notoptions', 'options' ); }
 			return 1 === $changed || ( 0 === $changed && $next === get_option( self::BUFFER_OPTION, null ) );

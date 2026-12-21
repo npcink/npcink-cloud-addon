@@ -29,6 +29,7 @@ includes/class-cloud-media-derivative-transport.php
 includes/class-cloud-media-governance-validation.php
 includes/class-cloud-media-plan-projection.php
 includes/class-cloud-media-source-validation.php
+includes/class-cloud-native-media-transport.php
 includes/class-cloud-observability-collector.php
 includes/class-cloud-outbound-policy.php
 includes/class-cloud-runtime-client.php
