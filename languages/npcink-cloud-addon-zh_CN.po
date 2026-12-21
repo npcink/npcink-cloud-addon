@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:983
+#: includes/bootstrap.php:859
 #: includes/class-cloud-settings-page.php:244
 #: includes/class-cloud-settings-page.php:255
 #: includes/class-cloud-settings-page.php:256
@@ -28,65 +28,55 @@ msgstr "Npcink Cloud Addon"
 msgid "Npcink"
 msgstr "Npcink"
 
-#: includes/bootstrap.php:156
-#: includes/bootstrap.php:213
-#: includes/bootstrap.php:243
-#: includes/bootstrap.php:326
-#: includes/bootstrap.php:357
-#: includes/bootstrap.php:388
-#: includes/bootstrap.php:419
-#: includes/bootstrap.php:446
-#: includes/bootstrap.php:473
-#: includes/bootstrap.php:496
-#: includes/bootstrap.php:512
-#: includes/bootstrap.php:534
-#: includes/bootstrap.php:621
-#: includes/bootstrap.php:645
-#: includes/bootstrap.php:669
-#: includes/bootstrap.php:677
-#: includes/bootstrap.php:685
-#: includes/bootstrap.php:693
-#: includes/bootstrap.php:701
-#: includes/bootstrap.php:709
-#: includes/bootstrap.php:717
-#: includes/bootstrap.php:733
-#: includes/bootstrap.php:741
+#: includes/bootstrap.php:157
+#: includes/bootstrap.php:214
+#: includes/bootstrap.php:244
+#: includes/bootstrap.php:327
+#: includes/bootstrap.php:358
+#: includes/bootstrap.php:389
+#: includes/bootstrap.php:412
+#: includes/bootstrap.php:428
+#: includes/bootstrap.php:450
+#: includes/bootstrap.php:537
+#: includes/bootstrap.php:561
+#: includes/bootstrap.php:569
+#: includes/bootstrap.php:577
+#: includes/bootstrap.php:585
+#: includes/bootstrap.php:593
+#: includes/bootstrap.php:609
+#: includes/bootstrap.php:617
 #: includes/class-cloud-runtime-client-factory.php:33
-#: includes/class-cloud-runtime-client.php:1073
-#: includes/class-cloud-runtime-client.php:1195
+#: includes/class-cloud-runtime-client.php:930
+#: includes/class-cloud-runtime-client.php:1048
 #: includes/class-cloud-site-knowledge-runtime-bridge.php:144
 msgid "Npcink Cloud is not configured."
 msgstr "Npcink Cloud 尚未配置。"
 
-#: includes/bootstrap.php:573
+#: includes/bootstrap.php:489
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr "Toolbox 运行请求超过固定大小限制。"
 
-#: includes/bootstrap.php:587
+#: includes/bootstrap.php:503
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr "Toolbox 运行请求包含固定合同之外的字段。"
 
-#: includes/bootstrap.php:595
+#: includes/bootstrap.php:511
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr "Toolbox 运行限制超出连接器固定策略。"
 
-#: includes/bootstrap.php:617
+#: includes/bootstrap.php:533
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr "Toolbox 内容支持需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:641
+#: includes/bootstrap.php:557
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:665
-msgid "Nightly Inspection requires its fixed runtime contract."
-msgstr "夜间检查需要使用其固定运行时合同。"
-
-#: includes/bootstrap.php:1014
+#: includes/bootstrap.php:890
 msgid "Settings"
 msgstr "设置"
 
-#: includes/class-cloud-settings-page.php:1518
+#: includes/class-cloud-settings-page.php:1521
 msgid "Not configured"
 msgstr "未配置"
 
@@ -130,7 +120,7 @@ msgstr "暂时无法获取最新的 Cloud 摘要。请检查连接后重试。"
 #: includes/class-cloud-entitlement-summary.php:227
 #: includes/class-cloud-settings-actions.php:80
 #: includes/class-cloud-settings-page.php:129
-#: includes/class-cloud-settings-page.php:2385
+#: includes/class-cloud-settings-page.php:2388
 msgid "Plan and entitlement are temporarily unavailable."
 msgstr "暂时无法获取套餐与权益。"
 
@@ -142,19 +132,19 @@ msgstr "正在刷新套餐与权益。"
 msgid "Entitlement summary synced."
 msgstr "权益摘要已同步。"
 
-#: includes/class-cloud-media-derivative-transport.php:58
+#: includes/class-cloud-media-derivative-transport.php:56
 msgid "Source upload and source artifact id cannot be sent together."
 msgstr "不能同时发送源文件上传和源 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:86
+#: includes/class-cloud-media-derivative-transport.php:84
 msgid "Watermark upload and watermark artifact id cannot be sent together."
 msgstr "不能同时发送水印上传和水印 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:295
+#: includes/class-cloud-media-derivative-transport.php:289
 msgid "Cloud media derivative statuses require a data envelope."
 msgstr "Cloud 媒体衍生状态需要 data 信封。"
 
-#: includes/class-cloud-media-derivative-transport.php:306
+#: includes/class-cloud-media-derivative-transport.php:300
 msgid "Cloud media derivative statuses require a run id and canonical lifecycle status."
 msgstr "Cloud 媒体衍生状态需要运行 ID 和规范的生命周期状态。"
 
@@ -210,7 +200,7 @@ msgstr "衍生工件的解码信息与 Cloud 描述符不一致。"
 msgid "Cloud media delivery acknowledgement does not bind to the verified transfer."
 msgstr "Cloud 媒体投递确认未绑定到已验证的传输。"
 
-#: includes/class-cloud-media-derivative-transport.php:374
+#: includes/class-cloud-media-derivative-transport.php:368
 msgid "Npcink Cloud credentials must verify before dispatching media derivative jobs."
 msgstr "派发媒体衍生任务前，Npcink Cloud 凭据必须先通过验证。"
 
@@ -246,67 +236,59 @@ msgstr "Cloud 媒体衍生任务类型无效。"
 msgid "Media derivative jobs must not request original file replacement."
 msgstr "媒体衍生任务不得请求替换原始文件。"
 
-#: includes/class-cloud-media-derivative-transport.php:396
+#: includes/class-cloud-media-derivative-transport.php:390
 msgid "Media derivative optimization mode is invalid."
 msgstr "媒体衍生优化模式无效。"
 
-#: includes/class-cloud-media-derivative-transport.php:401
+#: includes/class-cloud-media-derivative-transport.php:395
 msgid "Automatic safe optimization requires the current fixed policy version."
 msgstr "自动安全优化需要使用当前固定策略版本。"
 
-#: includes/class-cloud-media-derivative-transport.php:410
+#: includes/class-cloud-media-derivative-transport.php:404
 msgid "Watermark artifact transport requires a watermark plan in the ability response."
 msgstr "水印 artifact 传输要求 ability response 中包含水印计划。"
 
-#: includes/class-cloud-media-derivative-transport.php:417
+#: includes/class-cloud-media-derivative-transport.php:411
 msgid "Text watermark plans must not include a watermark upload or artifact id."
 msgstr "文本水印计划不得包含水印上传或 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:424
+#: includes/class-cloud-media-derivative-transport.php:418
 msgid "Watermark plans require a watermark upload or artifact id before Cloud dispatch."
 msgstr "派发到 Cloud 前，水印计划需要水印上传或 artifact id。"
 
-#: includes/class-cloud-media-derivative-transport.php:431
+#: includes/class-cloud-media-derivative-transport.php:425
 msgid "Automatic safe optimization requires WebP output."
 msgstr "自动安全优化需要输出 WebP。"
 
-#: includes/class-cloud-media-derivative-transport.php:436
+#: includes/class-cloud-media-derivative-transport.php:430
 msgid "Media derivative request must include a bounded target format from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 提供的受限目标格式。"
 
-#: includes/class-cloud-media-derivative-transport.php:445
+#: includes/class-cloud-media-derivative-transport.php:439
 msgid "Media derivative request must include max_width from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 中的 max_width。"
 
-#: includes/class-cloud-media-derivative-transport.php:454
+#: includes/class-cloud-media-derivative-transport.php:448
 msgid "Media derivative request must include quality from the ability response."
 msgstr "媒体衍生请求必须包含 ability response 中的 quality。"
 
-#: includes/class-cloud-media-derivative-transport.php:467
+#: includes/class-cloud-media-derivative-transport.php:461
 msgid "Media derivative resize mode is invalid."
 msgstr "媒体衍生缩放模式无效。"
 
-#: includes/class-cloud-media-derivative-transport.php:472
+#: includes/class-cloud-media-derivative-transport.php:466
 msgid "Automatic safe optimization does not accept quality, crop, watermark, or custom width parameters."
 msgstr "自动安全优化不接受质量、裁剪、水印或自定义宽度参数。"
 
-#: includes/class-cloud-media-derivative-transport.php:486
+#: includes/class-cloud-media-derivative-transport.php:477
 msgid "Media derivative source media type must be a supported image type."
 msgstr "媒体衍生源媒体类型必须是受支持的图片类型。"
 
-#: includes/class-cloud-media-derivative-transport.php:524
-msgid "Media governance canaries require exact governance and batch context fields."
-msgstr "媒体治理金丝雀测试需要准确的治理和批次上下文字段。"
-
-#: includes/class-cloud-media-derivative-transport.php:564
-msgid "Media governance canaries require WebP preserve previews, no crop or watermark, and at most ten items."
-msgstr "媒体治理金丝雀测试要求生成保留原尺寸的 WebP 预览，不得裁剪或添加水印，且最多包含十项。"
-
-#: includes/class-cloud-media-derivative-transport.php:603
+#: includes/class-cloud-media-derivative-transport.php:505
 msgid "Media derivative jobs require a canonical source artifact id."
 msgstr "媒体衍生任务需要规范的源工件 ID。"
 
-#: includes/class-cloud-media-derivative-transport.php:618
+#: includes/class-cloud-media-derivative-transport.php:520
 msgid "Media derivative image watermarks require a canonical artifact id."
 msgstr "媒体衍生图像水印需要规范的工件 ID。"
 
@@ -450,7 +432,7 @@ msgstr "渠道适配器"
 
 #: includes/class-cloud-observability-collector.php:853
 #: includes/class-cloud-settings-page.php:245
-#: includes/class-cloud-settings-page.php:1524
+#: includes/class-cloud-settings-page.php:1527
 msgid "Cloud Addon"
 msgstr "云端扩展"
 
@@ -482,131 +464,127 @@ msgstr "Cloud 凭据不完整。"
 msgid "Signed Cloud request verified."
 msgstr "签名 Cloud 请求已验证。"
 
-#: includes/class-cloud-runtime-client.php:471
+#: includes/class-cloud-runtime-client.php:407
 msgid "Media uploads require exact contents, filename, and mime_type fields."
 msgstr "媒体上传需要精确的 contents、filename 和 mime_type 字段。"
 
-#: includes/class-cloud-runtime-client.php:480
+#: includes/class-cloud-runtime-client.php:416
 msgid "Media upload contents must be a nonempty byte string."
 msgstr "媒体上传内容必须是非空字节字符串。"
 
-#: includes/class-cloud-runtime-client.php:487
+#: includes/class-cloud-runtime-client.php:423
 msgid "Media upload contents exceed the 25 MiB connector limit."
 msgstr "媒体上传内容超出连接器的 25 MiB 限制。"
 
-#: includes/class-cloud-runtime-client.php:496
+#: includes/class-cloud-runtime-client.php:432
 msgid "Media upload filename must be a nonempty safe filename of at most 160 characters."
 msgstr "媒体上传文件名必须是非空且安全的文件名，最多 160 个字符。"
 
-#: includes/class-cloud-runtime-client.php:505
+#: includes/class-cloud-runtime-client.php:441
 msgid "Media uploads allow only AVIF, JPEG, PNG, or WebP images."
 msgstr "媒体上传仅允许 AVIF、JPEG、PNG 或 WebP 图像。"
 
-#: includes/class-cloud-media-derivative-transport.php:120
-#: includes/class-cloud-runtime-client.php:570
+#: includes/class-cloud-media-derivative-transport.php:109
+#: includes/class-cloud-media-derivative-transport.php:115
+#: includes/class-cloud-runtime-client.php:503
 msgid "Media jobs require the exact artifact-referenced media_job_request.v1 contract."
 msgstr "媒体任务需要精确的工件引用型 media_job_request.v1 契约。"
 
-#: includes/class-cloud-runtime-client.php:600
-msgid "Media governance canary jobs require the exact bounded preserve-WebP contract."
-msgstr "媒体治理金丝雀任务需要严格遵循受限的保留原尺寸 WebP 契约。"
-
-#: includes/class-cloud-runtime-client.php:628
+#: includes/class-cloud-runtime-client.php:530
 msgid "Verify Npcink Cloud settings before uploading a WordPress AI alt-text source."
 msgstr "上传 WordPress AI 替代文本源之前，请先验证 Npcink Cloud 设置。"
 
-#: includes/class-cloud-runtime-client.php:640
+#: includes/class-cloud-runtime-client.php:542
 msgid "WordPress AI alt-text uploads require exact contents, filename, and mime_type fields."
 msgstr "WordPress AI 替代文本上传需要精确的 contents、filename 和 mime_type 字段。"
 
-#: includes/class-cloud-runtime-client.php:649
+#: includes/class-cloud-runtime-client.php:551
 msgid "WordPress AI alt-text upload contents must be a nonempty byte string."
 msgstr "WordPress AI 替代文本上传内容必须是非空字节字符串。"
 
-#: includes/class-cloud-runtime-client.php:656
+#: includes/class-cloud-runtime-client.php:558
 msgid "WordPress AI alt-text upload contents exceed the 8 MiB limit."
 msgstr "WordPress AI 替代文本上传内容超出 8 MiB 限制。"
 
-#: includes/class-cloud-runtime-client.php:664
+#: includes/class-cloud-runtime-client.php:566
 msgid "WordPress AI alt-text upload filename must be a nonempty safe filename."
 msgstr "WordPress AI 替代文本上传文件名必须是非空且安全的文件名。"
 
-#: includes/class-cloud-runtime-client.php:672
+#: includes/class-cloud-runtime-client.php:574
 msgid "WordPress AI alt-text upload filename must be a nonempty safe filename of at most 160 characters."
 msgstr "WordPress AI 替代文本上传文件名必须是非空且安全的文件名，最多 160 个字符。"
 
-#: includes/class-cloud-runtime-client.php:681
+#: includes/class-cloud-runtime-client.php:583
 msgid "WordPress AI alt-text uploads allow only JPEG, PNG, or WebP images."
 msgstr "WordPress AI 替代文本上传仅允许 JPEG、PNG 或 WebP 图像。"
 
-#: includes/class-cloud-runtime-client.php:735
-#: includes/class-cloud-runtime-client.php:762
-#: includes/class-cloud-runtime-client.php:796
+#: includes/class-cloud-runtime-client.php:637
+#: includes/class-cloud-runtime-client.php:664
 msgid "Cloud run_id is required."
 msgstr "Cloud run_id 为必填项。"
 
-#: includes/class-cloud-runtime-client.php:826
+#: includes/class-cloud-runtime-client.php:683
 msgid "Cloud media artifact_id must use the canonical art_<32 lowercase hex> shape."
 msgstr "Cloud 媒体 artifact_id 必须使用规范的 art_<32 位小写十六进制> 格式。"
 
-#: includes/class-cloud-runtime-client.php:864
+#: includes/class-cloud-runtime-client.php:721
 msgid "Media delivery acknowledgement requires the exact verified-transfer contract."
 msgstr "媒体投递确认需要精确的已验证传输契约。"
 
-#: includes/class-cloud-runtime-client.php:897
+#: includes/class-cloud-runtime-client.php:754
 msgid "Cloud site_id is required."
 msgstr "Cloud site_id 为必填项。"
 
-#: includes/class-cloud-runtime-client.php:918
+#: includes/class-cloud-runtime-client.php:775
 msgid "No observability events are ready to upload."
 msgstr "没有可上传的 observability 事件。"
 
-#: includes/class-cloud-runtime-client.php:951
+#: includes/class-cloud-runtime-client.php:808
 msgid "Customer journey upload requires between 1 and 100 metadata-only events."
 msgstr "客户旅程上传需要包含 1 到 100 条仅元数据事件。"
 
-#: includes/class-cloud-runtime-client.php:988
+#: includes/class-cloud-runtime-client.php:845
 msgid "Agent feedback requires a valid cloud_agent_feedback.v1 payload."
 msgstr "Agent 反馈需要有效的 cloud_agent_feedback.v1 载荷。"
 
-#: includes/class-cloud-runtime-client.php:1046
+#: includes/class-cloud-runtime-client.php:903
 msgid "Customer journey cohort id is invalid."
 msgstr "客户旅程分组 ID 无效。"
 
-#: includes/class-cloud-runtime-client.php:1095
-#: includes/class-cloud-runtime-client.php:1204
+#: includes/class-cloud-runtime-client.php:948
+#: includes/class-cloud-runtime-client.php:1057
 msgid "This Cloud endpoint is not allowed by the Cloud Addon runtime contract."
 msgstr "Cloud Addon 运行时合同不允许此 Cloud 端点。"
 
-#: includes/class-cloud-runtime-client.php:1120
+#: includes/class-cloud-runtime-client.php:973
 msgid "Cloud runtime request payload could not be encoded."
 msgstr "无法编码 Cloud runtime 请求 payload。"
 
-#: includes/class-cloud-runtime-client.php:1160
-#: includes/class-cloud-runtime-client.php:1327
-#: includes/class-cloud-runtime-client.php:1338
+#: includes/class-cloud-runtime-client.php:1013
+#: includes/class-cloud-runtime-client.php:1180
+#: includes/class-cloud-runtime-client.php:1191
 msgid "Cloud runtime response exceeds the local size limit."
 msgstr "Cloud runtime 响应超过本地大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1167
-#: includes/class-cloud-runtime-client.php:1339
+#: includes/class-cloud-runtime-client.php:1020
+#: includes/class-cloud-runtime-client.php:1192
 msgid "Cloud runtime response was not valid JSON."
 msgstr "Cloud runtime 响应不是有效 JSON。"
 
-#: includes/class-cloud-runtime-client.php:1238
-#: includes/class-cloud-runtime-client.php:1441
+#: includes/class-cloud-runtime-client.php:1091
+#: includes/class-cloud-runtime-client.php:1294
 msgid "Cloud artifact download exceeds the local preview size limit."
 msgstr "Cloud artifact 下载超过本地预览大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1292
+#: includes/class-cloud-runtime-client.php:1145
 msgid "Cloud liveness response exceeds the local size limit."
 msgstr "Cloud 存活检查响应超过本地大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1302
+#: includes/class-cloud-runtime-client.php:1155
 msgid "Cloud liveness check failed."
 msgstr "Cloud 存活检查失败。"
 
-#: includes/class-cloud-runtime-client.php:1308
+#: includes/class-cloud-runtime-client.php:1161
 msgid "Cloud service is live."
 msgstr "Cloud 服务在线。"
 
@@ -620,12 +598,12 @@ msgstr "Cloud 设置不完整。"
 msgid "Connector readiness could not be verified."
 msgstr "无法验证连接器就绪状态。"
 
-#: includes/class-cloud-runtime-client.php:1352
-#: includes/class-cloud-runtime-client.php:1390
+#: includes/class-cloud-runtime-client.php:1205
+#: includes/class-cloud-runtime-client.php:1243
 msgid "Cloud runtime request failed."
 msgstr "Cloud runtime 请求失败。"
 
-#: includes/class-cloud-runtime-client.php:1424
+#: includes/class-cloud-runtime-client.php:1277
 msgid "Cloud runtime artifact download failed."
 msgstr "Cloud runtime artifact 下载失败。"
 
@@ -645,331 +623,247 @@ msgstr "Cloud 返回了无效的媒体投递确认。"
 msgid "Cloud returned an invalid WordPress AI alt-text source artifact."
 msgstr "Cloud 返回了无效的 WordPress AI 替代文本源工件。"
 
-#: includes/class-cloud-runtime-request-guards.php:183
+#: includes/class-cloud-runtime-request-guards.php:169
 msgid "WordPress AI connector requests require the cloud_connector_runtime.v1 contract."
 msgstr "WordPress AI 连接器请求需要 cloud_connector_runtime.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:197
+#: includes/class-cloud-runtime-request-guards.php:183
 msgid "WordPress AI connector requests require one wordpress_operation.v1 operation contract."
 msgstr "WordPress AI 连接器请求需要一个 wordpress_operation.v1 操作合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:246
+#: includes/class-cloud-runtime-request-guards.php:227
 msgid "The AI task contract does not match the requested task."
 msgstr "AI 任务合同与请求的任务不匹配。"
 
-#: includes/class-cloud-runtime-request-guards.php:254
+#: includes/class-cloud-runtime-request-guards.php:235
 msgid "WordPress AI connector requests require a supported site-task surface."
 msgstr "WordPress AI 连接器请求需要受支持的站点任务场景。"
 
-#: includes/class-cloud-runtime-request-guards.php:263
+#: includes/class-cloud-runtime-request-guards.php:244
 msgid "WordPress AI connector requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "WordPress AI 连接器请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:275
+#: includes/class-cloud-runtime-request-guards.php:256
 msgid "WordPress AI connector request could not be encoded."
 msgstr "无法编码 WordPress AI 连接器请求。"
 
-#: includes/class-cloud-runtime-request-guards.php:282
+#: includes/class-cloud-runtime-request-guards.php:263
 msgid "WordPress AI connector request exceeds the scene runtime size limit."
 msgstr "WordPress AI 连接器请求超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:312
+#: includes/class-cloud-runtime-request-guards.php:293
 msgid "WordPress AI source_text exceeds the scene runtime size limit."
 msgstr "WordPress AI source_text 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:214
-#: includes/class-cloud-runtime-request-guards.php:320
+#: includes/class-cloud-runtime-request-guards.php:200
+#: includes/class-cloud-runtime-request-guards.php:301
 msgid "WordPress AI system_instruction must be a string."
 msgstr "WordPress AI system_instruction 必须是字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:328
+#: includes/class-cloud-runtime-request-guards.php:309
 msgid "WordPress AI system_instruction exceeds the scene runtime size limit."
 msgstr "WordPress AI system_instruction 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:363
+#: includes/class-cloud-runtime-request-guards.php:344
 msgid "WordPress AI connector prompt exceeds the scene runtime size limit."
 msgstr "WordPress AI 连接器 prompt 超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:389
+#: includes/class-cloud-runtime-request-guards.php:370
 msgid "WordPress AI connector requests require a verified Cloud site_id."
 msgstr "WordPress AI 连接器请求需要已验证的 Cloud site_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:396
+#: includes/class-cloud-runtime-request-guards.php:377
 msgid "WordPress AI connector requests require the canonical WordPress site URL."
 msgstr "WordPress AI 连接器请求需要规范的 WordPress 站点 URL。"
 
-#: includes/class-cloud-runtime-request-guards.php:403
+#: includes/class-cloud-runtime-request-guards.php:384
 msgid "WordPress AI connector requests require the active addon version."
 msgstr "WordPress AI 连接器请求需要当前启用的插件版本。"
 
-#: includes/class-cloud-runtime-request-guards.php:495
+#: includes/class-cloud-runtime-request-guards.php:476
 msgid "WordPress AI alt-text requests accept only an Artifact id and bounded text context."
 msgstr "WordPress AI 替代文本请求仅接受工件 ID 和有限文本上下文。"
 
-#: includes/class-cloud-runtime-request-guards.php:504
+#: includes/class-cloud-runtime-request-guards.php:485
 msgid "WordPress AI alt-text requests require a valid source_artifact_id."
 msgstr "WordPress AI 替代文本请求需要有效的 source_artifact_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:513
+#: includes/class-cloud-runtime-request-guards.php:494
 msgid "WordPress AI alt-text prompt must be a nonempty string of at most 500 characters."
 msgstr "WordPress AI 替代文本提示必须是非空字符串，最多 500 个字符。"
 
-#: includes/class-cloud-runtime-request-guards.php:546
+#: includes/class-cloud-runtime-request-guards.php:527
 msgid "WordPress AI alt-text context fields must be bounded strings."
 msgstr "WordPress AI 替代文本上下文字段必须是长度受限的字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:557
+#: includes/class-cloud-runtime-request-guards.php:538
 msgid "WordPress AI alt-text max_tokens must be an integer from 1 through 96."
 msgstr "WordPress AI 替代文本 max_tokens 必须是 1 到 96 的整数。"
 
-#: includes/class-cloud-runtime-request-guards.php:622
+#: includes/class-cloud-runtime-request-guards.php:603
 msgid "WordPress AI Site Knowledge reference must be a bounded object."
 msgstr "WordPress AI 站点知识库参考必须是有界对象。"
 
-#: includes/class-cloud-runtime-request-guards.php:631
+#: includes/class-cloud-runtime-request-guards.php:612
 msgid "WordPress AI Site Knowledge reference accepts only enabled and mode."
 msgstr "WordPress AI 站点知识库参考仅接受 enabled 和 mode。"
 
-#: includes/class-cloud-runtime-request-guards.php:640
+#: includes/class-cloud-runtime-request-guards.php:621
 msgid "WordPress AI Site Knowledge reference enabled value must be boolean."
 msgstr "WordPress AI 站点知识库参考的 enabled 值必须为布尔值。"
 
-#: includes/class-cloud-runtime-request-guards.php:648
+#: includes/class-cloud-runtime-request-guards.php:629
 msgid "WordPress AI Site Knowledge reference is not supported for this task."
 msgstr "此任务不支持 WordPress AI 站点知识库参考。"
 
-#: includes/class-cloud-runtime-request-guards.php:655
+#: includes/class-cloud-runtime-request-guards.php:636
 msgid "WordPress AI Site Knowledge reference mode is not supported."
 msgstr "不支持此 WordPress AI 站点知识库参考模式。"
 
-#: includes/class-cloud-runtime-request-guards.php:676
+#: includes/class-cloud-runtime-request-guards.php:657
 msgid "WordPress AI image generation requests require the image_generation_request.v1 contract."
 msgstr "WordPress AI 图片生成请求需要 image_generation_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:685
+#: includes/class-cloud-runtime-request-guards.php:666
 msgid "WordPress AI image generation requests require the supported image_generation task surface."
 msgstr "WordPress AI 图片生成请求需要受支持的 image_generation 任务界面。"
 
-#: includes/class-cloud-runtime-request-guards.php:693
+#: includes/class-cloud-runtime-request-guards.php:674
 msgid "WordPress AI image generation requests may not select a provider response format."
 msgstr "WordPress AI 图像生成请求不得选择提供商响应格式。"
 
-#: includes/class-cloud-runtime-request-guards.php:702
+#: includes/class-cloud-runtime-request-guards.php:683
 msgid "WordPress AI image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "WordPress AI 图片生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:714
+#: includes/class-cloud-runtime-request-guards.php:695
 msgid "WordPress AI image generation request could not be encoded."
 msgstr "无法编码 WordPress AI 图片生成请求。"
 
-#: includes/class-cloud-runtime-request-guards.php:721
+#: includes/class-cloud-runtime-request-guards.php:702
 msgid "WordPress AI image generation request exceeds the scene runtime size limit."
 msgstr "WordPress AI 图片生成请求超过场景 runtime 大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:730
+#: includes/class-cloud-runtime-request-guards.php:711
 msgid "WordPress AI image generation requires text scene input."
 msgstr "WordPress AI 图片生成需要文本场景输入。"
 
-#: includes/class-cloud-runtime-request-guards.php:737
+#: includes/class-cloud-runtime-request-guards.php:718
 msgid "WordPress AI image generation prompt exceeds the scene runtime size limit."
 msgstr "WordPress AI 图片生成提示词超过场景 runtime 大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:791
+#: includes/class-cloud-runtime-request-guards.php:772
 msgid "Toolbox image generation requests require the image_generation_request.v1 contract."
 msgstr "Toolbox 图片生成请求需要 image_generation_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:800
+#: includes/class-cloud-runtime-request-guards.php:781
 msgid "Toolbox image generation requests require the supported image_generation task surface."
 msgstr "Toolbox 图片生成请求需要受支持的 image_generation 任务面。"
 
-#: includes/class-cloud-runtime-request-guards.php:808
+#: includes/class-cloud-runtime-request-guards.php:789
 msgid "Toolbox image generation requests may not select a provider response format."
 msgstr "Toolbox 图像生成请求不得选择提供商响应格式。"
 
-#: includes/class-cloud-runtime-request-guards.php:817
+#: includes/class-cloud-runtime-request-guards.php:798
 msgid "Toolbox image generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 图片生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:829
+#: includes/class-cloud-runtime-request-guards.php:810
 msgid "Toolbox image generation request could not be encoded."
 msgstr "Toolbox 图片生成请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:836
+#: includes/class-cloud-runtime-request-guards.php:817
 msgid "Toolbox image generation request exceeds the scene runtime size limit."
 msgstr "Toolbox 图片生成请求超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:845
+#: includes/class-cloud-runtime-request-guards.php:826
 msgid "Toolbox image generation requires text scene input."
 msgstr "Toolbox 图片生成需要文本场景输入。"
 
-#: includes/class-cloud-runtime-request-guards.php:852
+#: includes/class-cloud-runtime-request-guards.php:833
 msgid "Toolbox image generation prompt exceeds the scene runtime size limit."
 msgstr "Toolbox 图片生成提示词超过场景运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:925
-msgid "Toolbox audio generation requests require the audio_generation_request.v1 contract."
-msgstr "Toolbox 音频生成请求需要 audio_generation_request.v1 合同。"
-
-#: includes/class-cloud-runtime-request-guards.php:934
-msgid "Toolbox audio generation requests require a supported article audio intent."
-msgstr "Toolbox 音频生成请求需要受支持的文章音频意图。"
-
-#: includes/class-cloud-runtime-request-guards.php:943
-msgid "Toolbox audio generation requests do not support generic chat sessions, tool calls, streams, or credential fields."
-msgstr "Toolbox 音频生成请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
-
-#: includes/class-cloud-runtime-request-guards.php:955
-msgid "Toolbox audio generation request could not be encoded."
-msgstr "Toolbox 音频生成请求无法编码。"
-
-#: includes/class-cloud-runtime-request-guards.php:962
-msgid "Toolbox audio generation request exceeds the scene runtime size limit."
-msgstr "Toolbox 音频生成请求超过场景运行时大小限制。"
-
-#: includes/class-cloud-runtime-request-guards.php:971
-msgid "Toolbox audio generation requires reviewed narration text or a summary script."
-msgstr "Toolbox 音频生成需要已审核的旁白文本或摘要脚本。"
-
-#: includes/class-cloud-runtime-request-guards.php:978
-msgid "Toolbox audio generation text exceeds the scene runtime size limit."
-msgstr "Toolbox 音频生成文本超过场景运行时大小限制。"
-
-#: includes/class-cloud-runtime-request-guards.php:1048
-msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_request.v1 contract."
-msgstr "Toolbox 站点检查 Cloud 详情请求需要 site_ops_cloud_analysis_request.v1 合同。"
-
-#: includes/class-cloud-runtime-request-guards.php:1056
-msgid "Toolbox Site Check Cloud detail requests require the site_ops_cloud_analysis_result.v1 result contract."
-msgstr "Toolbox 站点检查 Cloud 详情请求需要 site_ops_cloud_analysis_result.v1 结果合同。"
-
-#: includes/class-cloud-runtime-request-guards.php:1070
-msgid "Toolbox Site Check Cloud detail requests must remain runtime-detail, suggestion-only, and no-write."
-msgstr "Toolbox 站点检查 Cloud 详情请求必须保持为运行时详情、仅建议且不写入。"
-
-#: includes/class-cloud-runtime-request-guards.php:1078
-msgid "Toolbox Site Check Cloud detail requests require bounded local analysis input."
-msgstr "Toolbox 站点检查 Cloud 详情请求需要有界的本地分析输入。"
-
-#: includes/class-cloud-runtime-request-guards.php:1087
-msgid "Toolbox Site Check Cloud detail requests do not support generic chat sessions, tool calls, streams, or credential fields."
-msgstr "Toolbox 站点检查 Cloud 详情请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
-
-#: includes/class-cloud-runtime-request-guards.php:1099
-msgid "Toolbox Site Check Cloud detail request could not be encoded."
-msgstr "Toolbox 站点检查 Cloud 详情请求无法编码。"
-
-#: includes/class-cloud-runtime-request-guards.php:1106
-msgid "Toolbox Site Check Cloud detail request exceeds the runtime size limit."
-msgstr "Toolbox 站点检查 Cloud 详情请求超过运行时大小限制。"
-
-#: includes/class-cloud-runtime-request-guards.php:1243
-msgid "Media governance audits require the exact metadata-only request contract."
-msgstr "媒体治理审计需要严格遵循仅含元数据的请求契约。"
-
-#: includes/class-cloud-runtime-request-guards.php:1271
-msgid "Media governance audit snapshot facts are invalid or incomplete."
-msgstr "媒体治理审计快照信息无效或不完整。"
-
-#: includes/class-cloud-runtime-request-guards.php:1279
-msgid "Media governance capacity facts must be non-negative integers."
-msgstr "媒体治理容量信息必须是非负整数。"
-
-#: includes/class-cloud-runtime-request-guards.php:1287
-msgid "Media governance coverage sources are invalid."
-msgstr "媒体治理覆盖来源无效。"
-
-#: includes/class-cloud-runtime-request-guards.php:1298
-msgid "Media governance audit items require exact evidence fields."
-msgstr "媒体治理审计项需要准确的证据字段。"
-
-#: includes/class-cloud-runtime-request-guards.php:1318
-msgid "Media governance audit item evidence is invalid."
-msgstr "媒体治理审计项证据无效。"
-
-#: includes/class-cloud-runtime-request-guards.php:1347
-msgid "Media governance audit request exceeds the runtime size limit."
-msgstr "媒体治理审计请求超过运行时大小限制。"
-
-#: includes/class-cloud-runtime-request-guards.php:1379
-#: includes/class-cloud-runtime-request-guards.php:1430
+#: includes/class-cloud-runtime-request-guards.php:995
+#: includes/class-cloud-runtime-request-guards.php:1046
 msgid "Toolbox web search requests require the web_search.v1 contract."
 msgstr "Toolbox 网页搜索请求需要 web_search.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1388
+#: includes/class-cloud-runtime-request-guards.php:1004
 msgid "Toolbox web search requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 网页搜索请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1400
+#: includes/class-cloud-runtime-request-guards.php:1016
 msgid "Toolbox web search request could not be encoded."
 msgstr "Toolbox 网页搜索请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:1407
+#: includes/class-cloud-runtime-request-guards.php:1023
 msgid "Toolbox web search request exceeds the runtime size limit."
 msgstr "Toolbox 网页搜索请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1416
+#: includes/class-cloud-runtime-request-guards.php:1032
 msgid "Toolbox web search requires a query."
 msgstr "Toolbox 网页搜索需要查询词。"
 
-#: includes/class-cloud-runtime-request-guards.php:1487
+#: includes/class-cloud-runtime-request-guards.php:1103
 msgid "Toolbox image-source requests require the image_source_cloud_request.v1 contract."
 msgstr "Toolbox 图片来源请求需要 image_source_cloud_request.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1496
+#: includes/class-cloud-runtime-request-guards.php:1112
 msgid "Toolbox image-source requests do not support generic chat sessions, tool calls, streams, or credential fields."
 msgstr "Toolbox 图片来源请求不支持通用聊天会话、工具调用、流式输出或凭据字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1508
+#: includes/class-cloud-runtime-request-guards.php:1124
 msgid "Toolbox image-source request could not be encoded."
 msgstr "Toolbox 图片来源请求无法编码。"
 
-#: includes/class-cloud-runtime-request-guards.php:1515
+#: includes/class-cloud-runtime-request-guards.php:1131
 msgid "Toolbox image-source request exceeds the runtime size limit."
 msgstr "Toolbox 图片来源请求超过运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1524
+#: includes/class-cloud-runtime-request-guards.php:1140
 msgid "Toolbox image-source search requires a query."
 msgstr "Toolbox 图片来源搜索需要查询词。"
 
-#: includes/class-cloud-runtime-request-guards.php:1651
+#: includes/class-cloud-runtime-request-guards.php:1267
 msgid "Agent feedback may not carry approval, preflight, or WordPress write authority."
 msgstr "Agent 反馈不得携带批准、预检或 WordPress 写入权限。"
 
 #: includes/class-cloud-agent-feedback-metadata.php:31
 #: includes/class-cloud-agent-feedback-metadata.php:41
-#: includes/class-cloud-runtime-request-guards.php:1658
+#: includes/class-cloud-runtime-request-guards.php:1274
 msgid "Agent feedback contains missing or unsupported fields."
 msgstr "Agent 反馈包含缺失或不支持的字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1671
+#: includes/class-cloud-runtime-request-guards.php:1287
 msgid "Agent feedback scalar fields must be strings."
 msgstr "Agent 反馈的标量字段必须是字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:1679
+#: includes/class-cloud-runtime-request-guards.php:1295
 msgid "Agent feedback contains an empty or oversized field."
 msgstr "Agent 反馈包含空字段或超长字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1689
+#: includes/class-cloud-runtime-request-guards.php:1305
 msgid "Agent feedback requires the cloud_agent_feedback.v1 contract."
 msgstr "Agent feedback 需要 cloud_agent_feedback.v1 合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1696
+#: includes/class-cloud-runtime-request-guards.php:1312
 msgid "Agent feedback contains an unsupported local outcome."
 msgstr "Agent 反馈包含不支持的本地结果。"
 
-#: includes/class-cloud-runtime-request-guards.php:1713
+#: includes/class-cloud-runtime-request-guards.php:1329
 msgid "Agent feedback created_at must be a valid date and time."
 msgstr "Agent 反馈的 created_at 必须是有效的日期和时间。"
 
-#: includes/class-cloud-runtime-request-guards.php:1727
+#: includes/class-cloud-runtime-request-guards.php:1343
 msgid "Agent feedback list fields must be bounded lists."
 msgstr "Agent 反馈的列表字段必须是长度受限的列表。"
 
-#: includes/class-cloud-runtime-request-guards.php:1736
+#: includes/class-cloud-runtime-request-guards.php:1352
 msgid "Agent feedback list entries must be bounded strings."
 msgstr "Agent 反馈的列表项必须是长度受限的字符串。"
 
-#: includes/class-cloud-runtime-request-guards.php:1744
+#: includes/class-cloud-runtime-request-guards.php:1360
 msgid "Agent feedback contains an unsupported feedback label."
 msgstr "Agent 反馈包含不支持的反馈标签。"
 
@@ -977,32 +871,32 @@ msgstr "Agent 反馈包含不支持的反馈标签。"
 msgid "Agent feedback source_score must be an integer from 0 through 100."
 msgstr "Agent 反馈的 source_score 必须是 0 到 100 的整数。"
 
-#: includes/class-cloud-runtime-request-guards.php:1802
+#: includes/class-cloud-runtime-request-guards.php:1418
 msgid "Image context evidence requires a suggestion-only no-write request contract."
 msgstr "图片上下文证据需要仅建议、不写入的请求合同。"
 
-#: includes/class-cloud-runtime-request-guards.php:1823
+#: includes/class-cloud-runtime-request-guards.php:1439
 msgid "Image context evidence items must use either a source artifact or media URLs."
 msgstr "图像上下文证据项必须使用源工件或媒体 URL 二者之一。"
 
-#: includes/class-cloud-runtime-request-guards.php:1851
+#: includes/class-cloud-runtime-request-guards.php:1467
 msgid "Background image recognition requires an attachment URL, media fingerprint, and image MIME type."
 msgstr "后台图片识别需要附件链接、媒体指纹和图片 MIME 类型。"
 
-#: includes/class-cloud-runtime-request-guards.php:1885
+#: includes/class-cloud-runtime-request-guards.php:1501
 msgid "Image context evidence requires at least one bounded source artifact or media URL."
 msgstr "图像上下文证据至少需要一个受限的源工件或媒体 URL。"
 
-#: includes/class-cloud-runtime-request-guards.php:1993
+#: includes/class-cloud-runtime-request-guards.php:1609
 msgid "Cloud did not return usable image context evidence."
 msgstr "Cloud 未返回可用的图片上下文证据。"
 
-#: includes/class-cloud-runtime-client.php:1708
+#: includes/class-cloud-runtime-client.php:1561
 msgid "Cloud request identifiers must use only letters, numbers, dot, underscore, colon, or hyphen and contain at most 128 characters."
 msgstr "Cloud 请求标识符只能使用字母、数字、点、下划线、冒号或连字符，且最多 128 个字符。"
 
 #. translators: 1: Cloud base URL, 2: transport error.
-#: includes/class-cloud-runtime-client.php:1745
+#: includes/class-cloud-runtime-client.php:1598
 #, php-format
 msgid "Cannot connect to %1$s. Original error: %2$s"
 msgstr "无法连接到 %1$s。原始错误：%2$s"
@@ -1054,16 +948,16 @@ msgstr "你没有管理 Npcink Cloud 设置的权限。"
 msgid "Unknown entitlement refresh result."
 msgstr "未知的权益刷新结果。"
 
-#: includes/class-cloud-settings-page.php:2206
+#: includes/class-cloud-settings-page.php:2209
 msgid "enabled"
 msgstr "已启用"
 
-#: includes/class-cloud-settings-page.php:2206
-#: includes/class-cloud-settings-page.php:2627
+#: includes/class-cloud-settings-page.php:2209
+#: includes/class-cloud-settings-page.php:2630
 msgid "disabled"
 msgstr "已禁用"
 
-#: includes/bootstrap.php:986
+#: includes/bootstrap.php:862
 #: includes/class-cloud-settings-page.php:312
 msgid "Connect this site"
 msgstr "连接此站点"
@@ -1086,16 +980,16 @@ msgid "Cloud addon sections"
 msgstr "Cloud addon 分区"
 
 #: includes/class-cloud-settings-page.php:590
-#: includes/class-cloud-settings-page.php:1239
+#: includes/class-cloud-settings-page.php:1242
 msgid "Not set"
 msgstr "未设置"
 
 #: includes/class-cloud-settings-page.php:591
 #: includes/class-cloud-settings-page.php:833
-#: includes/class-cloud-settings-page.php:1284
-#: includes/class-cloud-settings-page.php:1332
-#: includes/class-cloud-settings-page.php:1336
-#: includes/class-cloud-settings-page.php:1680
+#: includes/class-cloud-settings-page.php:1287
+#: includes/class-cloud-settings-page.php:1335
+#: includes/class-cloud-settings-page.php:1339
+#: includes/class-cloud-settings-page.php:1683
 msgid "Never"
 msgstr "从未"
 
@@ -1124,17 +1018,17 @@ msgstr "隐私设置"
 msgid "Save"
 msgstr "保存"
 
-#: includes/class-cloud-settings-page.php:1690
+#: includes/class-cloud-settings-page.php:1693
 msgid "Check activation again"
 msgstr "重新检查激活状态"
 
 #: includes/class-cloud-settings-page.php:748
-#: includes/class-cloud-settings-page.php:2307
-#: includes/class-cloud-settings-page.php:2376
+#: includes/class-cloud-settings-page.php:2310
+#: includes/class-cloud-settings-page.php:2379
 msgid "Not checked"
 msgstr "未检查"
 
-#: includes/class-cloud-settings-page.php:1788
+#: includes/class-cloud-settings-page.php:1791
 msgid "Needs attention"
 msgstr "需要注意"
 
@@ -1165,8 +1059,8 @@ msgstr "需要确认当前服务状态时，请运行连接检查。"
 
 #: includes/class-cloud-settings-page.php:799
 #: includes/class-cloud-settings-page.php:924
-#: includes/class-cloud-settings-page.php:1300
-#: includes/class-cloud-settings-page.php:1307
+#: includes/class-cloud-settings-page.php:1303
+#: includes/class-cloud-settings-page.php:1310
 msgid "Check connection"
 msgstr "检查连接"
 
@@ -1181,54 +1075,54 @@ msgstr "秒"
 #: includes/class-cloud-settings-page.php:324
 #: includes/class-cloud-settings-page.php:448
 #: includes/class-cloud-settings-page.php:546
-#: includes/class-cloud-settings-page.php:1329
+#: includes/class-cloud-settings-page.php:1332
 msgid "Connection"
 msgstr "连接"
 
-#: includes/class-cloud-settings-page.php:1532
-#: includes/class-cloud-settings-page.php:1624
+#: includes/class-cloud-settings-page.php:1535
+#: includes/class-cloud-settings-page.php:1627
 msgid "Retry"
 msgstr "重试"
 
-#: includes/class-cloud-settings-page.php:1103
+#: includes/class-cloud-settings-page.php:1106
 msgid "Available AI credits"
 msgstr "可用 AI 积分"
 
-#: includes/class-cloud-settings-page.php:1117
+#: includes/class-cloud-settings-page.php:1120
 #: includes/class-cloud-site-knowledge-admin-projection.php:102
 msgid "Loading Site Knowledge usage…"
 msgstr "正在获取知识库用量…"
 
-#: includes/class-cloud-settings-page.php:2363
+#: includes/class-cloud-settings-page.php:2366
 msgid "Unlimited"
 msgstr "无限制"
 
 #. translators: 1: remaining image capacity, 2: image capacity limit.
 #. translators: 1: indexed chunks, 2: chunk limit.
-#: includes/class-cloud-settings-page.php:2364
+#: includes/class-cloud-settings-page.php:2367
 #: includes/class-cloud-site-knowledge-admin-projection.php:168
 #, php-format
 msgid "%1$s / %2$s"
 msgstr "%1$s / %2$s"
 
-#: includes/class-cloud-settings-page.php:2362
+#: includes/class-cloud-settings-page.php:2365
 msgid "Not available yet"
 msgstr "暂不可用"
 
-#: includes/class-cloud-settings-page.php:1128
+#: includes/class-cloud-settings-page.php:1131
 msgid "Runtime allowance"
 msgstr "运行额度"
 
-#: includes/class-cloud-settings-page.php:1137
-#: includes/class-cloud-settings-page.php:2186
+#: includes/class-cloud-settings-page.php:1140
+#: includes/class-cloud-settings-page.php:2189
 msgid "Monitoring needs attention"
 msgstr "监控需要处理"
 
-#: includes/class-cloud-settings-page.php:1140
+#: includes/class-cloud-settings-page.php:1143
 msgid "Site Knowledge needs attention"
 msgstr "站点知识库需要处理"
 
-#: includes/class-cloud-settings-page.php:1193
+#: includes/class-cloud-settings-page.php:1196
 msgid "Not now"
 msgstr "暂不允许"
 
@@ -1242,99 +1136,99 @@ msgstr "服务详情"
 msgid "Checks"
 msgstr "检查"
 
-#: includes/class-cloud-settings-page.php:1498
-#: includes/class-cloud-settings-page.php:1522
+#: includes/class-cloud-settings-page.php:1501
+#: includes/class-cloud-settings-page.php:1525
 msgid "not run"
 msgstr "未运行"
 
-#: includes/class-cloud-settings-page.php:1514
+#: includes/class-cloud-settings-page.php:1517
 msgid "Ready"
 msgstr "就绪"
 
-#: includes/class-cloud-settings-page.php:1516
+#: includes/class-cloud-settings-page.php:1519
 msgid "Failed"
 msgstr "失败"
 
-#: includes/class-cloud-settings-page.php:1520
+#: includes/class-cloud-settings-page.php:1523
 msgid "Partial"
 msgstr "部分配置"
 
-#: includes/class-cloud-settings-page.php:1526
+#: includes/class-cloud-settings-page.php:1529
 msgid "Cloud"
 msgstr "Cloud"
 
-#: includes/class-cloud-settings-page.php:1528
+#: includes/class-cloud-settings-page.php:1531
 msgid "Operator"
 msgstr "管理员"
 
-#: includes/class-cloud-settings-page.php:1530
+#: includes/class-cloud-settings-page.php:1533
 msgid "continue"
 msgstr "继续"
 
-#: includes/class-cloud-settings-page.php:1534
-#: includes/class-cloud-settings-page.php:1630
+#: includes/class-cloud-settings-page.php:1537
+#: includes/class-cloud-settings-page.php:1633
 msgid "Check Cloud status"
 msgstr "检查 Cloud 状态"
 
-#: includes/class-cloud-settings-page.php:1536
+#: includes/class-cloud-settings-page.php:1539
 msgid "Open settings"
 msgstr "打开设置"
 
-#: includes/class-cloud-settings-page.php:1541
-#: includes/class-cloud-settings-page.php:2135
-#: includes/class-cloud-settings-page.php:2136
-#: includes/class-cloud-settings-page.php:2327
-#: includes/class-cloud-settings-page.php:2655
-#: includes/class-cloud-settings-page.php:2666
-#: includes/class-cloud-settings-page.php:2729
-#: includes/class-cloud-settings-page.php:2761
+#: includes/class-cloud-settings-page.php:1544
+#: includes/class-cloud-settings-page.php:2138
+#: includes/class-cloud-settings-page.php:2139
+#: includes/class-cloud-settings-page.php:2330
+#: includes/class-cloud-settings-page.php:2658
+#: includes/class-cloud-settings-page.php:2669
+#: includes/class-cloud-settings-page.php:2732
+#: includes/class-cloud-settings-page.php:2764
 msgid "unavailable"
 msgstr "不可用"
 
-#: includes/class-cloud-settings-page.php:1553
-#: includes/class-cloud-settings-page.php:1609
+#: includes/class-cloud-settings-page.php:1556
+#: includes/class-cloud-settings-page.php:1612
 msgid "Use Run readiness test to execute the liveness and signed-read checks."
 msgstr "使用“运行就绪测试”执行存活检查和签名读取检查。"
 
-#: includes/class-cloud-settings-page.php:1677
+#: includes/class-cloud-settings-page.php:1680
 msgid "Connection context"
 msgstr "连接上下文"
 
-#: includes/class-cloud-settings-page.php:1672
+#: includes/class-cloud-settings-page.php:1675
 msgid "Add this site in Npcink Cloud"
 msgstr "在 Npcink Cloud 添加当前站点"
 
-#: includes/class-cloud-settings-page.php:1686
+#: includes/class-cloud-settings-page.php:1689
 msgid "Review Cloud privacy and data retention information"
 msgstr "查看 Cloud 隐私和数据保留信息"
 
-#: includes/class-cloud-settings-page.php:1716
+#: includes/class-cloud-settings-page.php:1719
 msgid "Authorize with this endpoint"
 msgstr "使用此端点授权"
 
-#: includes/class-cloud-settings-page.php:1719
+#: includes/class-cloud-settings-page.php:1722
 msgid "For compatible Npcink Cloud deployments only. Cloud still owns site activation and key issuance."
 msgstr "仅用于兼容的 Npcink Cloud 部署。Cloud 仍负责站点激活和密钥签发。"
 
-#: includes/class-cloud-settings-page.php:1720
+#: includes/class-cloud-settings-page.php:1723
 msgid "This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy."
 msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"
 
-#: includes/class-cloud-settings-page.php:1754
+#: includes/class-cloud-settings-page.php:1757
 msgid "Site Knowledge delivery starts after the connector verifies successfully."
 msgstr "连接器成功验证后才会开始站点知识库投递。"
 
-#: includes/class-cloud-settings-page.php:1812
+#: includes/class-cloud-settings-page.php:1815
 msgid "AI can reference your public posts and pages. WordPress content and search engine settings are not changed."
 msgstr "AI 可以参考您网站的公开文章和页面，不会修改 WordPress 内容或搜索引擎设置。"
 
-#: includes/class-cloud-settings-page.php:1852
-#: includes/class-cloud-settings-page.php:1911
+#: includes/class-cloud-settings-page.php:1855
+#: includes/class-cloud-settings-page.php:1914
 msgid "View checks"
 msgstr "查看检查"
 
 #. translators: %d: content count skipped by Cloud quota.
-#: includes/class-cloud-settings-page.php:1860
+#: includes/class-cloud-settings-page.php:1863
 #, php-format
 msgid "%d public items were not included. Review the plan details in Cloud."
 msgstr "%d 项公开内容未被收录，请在 Cloud 中查看套餐详情。"
@@ -1345,31 +1239,31 @@ msgstr "%d 项公开内容未被收录，请在 Cloud 中查看套餐详情。"
 msgid "Updates waiting: %d"
 msgstr "待处理更新：%d"
 
-#: includes/class-cloud-settings-page.php:2053
+#: includes/class-cloud-settings-page.php:2056
 msgid "Knowledge base delivery"
 msgstr "知识库投递"
 
-#: includes/class-cloud-settings-page.php:2060
+#: includes/class-cloud-settings-page.php:2063
 msgid "Last success"
 msgstr "上次成功"
 
-#: includes/class-cloud-settings-page.php:2076
+#: includes/class-cloud-settings-page.php:2079
 msgid "Last error code"
 msgstr "上次错误代码"
 
-#: includes/class-cloud-settings-page.php:2080
+#: includes/class-cloud-settings-page.php:2083
 msgid "Last error time"
 msgstr "上次错误时间"
 
-#: includes/class-cloud-settings-page.php:2089
+#: includes/class-cloud-settings-page.php:2092
 msgid "WP-Cron disabled"
 msgstr "WP-Cron 已禁用"
 
-#: includes/class-cloud-settings-page.php:2090
+#: includes/class-cloud-settings-page.php:2093
 msgid "yes"
 msgstr "是"
 
-#: includes/class-cloud-settings-page.php:2093
+#: includes/class-cloud-settings-page.php:2096
 msgid "Manual flush command"
 msgstr "手动刷新命令"
 
@@ -1377,139 +1271,139 @@ msgstr "手动刷新命令"
 msgid "Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index."
 msgstr "站点知识库投递已在本地关闭。开始索引或重建索引前，请先启用投递。"
 
-#: includes/class-cloud-settings-page.php:1874
+#: includes/class-cloud-settings-page.php:1877
 msgid "Start indexing"
 msgstr "开始索引"
 
 #. translators: 1: credit period start, 2: credit period end.
-#: includes/class-cloud-settings-page.php:2134
+#: includes/class-cloud-settings-page.php:2137
 #, php-format
 msgid "%1$s to %2$s"
 msgstr "%1$s 至 %2$s"
 
-#: includes/class-cloud-settings-page.php:2206
+#: includes/class-cloud-settings-page.php:2209
 msgid "Collection"
 msgstr "收集"
 
-#: includes/class-cloud-settings-page.php:2207
+#: includes/class-cloud-settings-page.php:2210
 msgid "Buffered events"
 msgstr "缓冲事件"
 
-#: includes/class-cloud-settings-page.php:2208
+#: includes/class-cloud-settings-page.php:2211
 msgid "Last upload status"
 msgstr "上次上传状态"
 
-#: includes/class-cloud-settings-page.php:2202
+#: includes/class-cloud-settings-page.php:2205
 msgid "never"
 msgstr "从未"
 
-#: includes/class-cloud-settings-page.php:2202
-#: includes/class-cloud-settings-page.php:2631
+#: includes/class-cloud-settings-page.php:2205
+#: includes/class-cloud-settings-page.php:2634
 msgid "ok"
 msgstr "正常"
 
-#: includes/class-cloud-settings-page.php:2202
+#: includes/class-cloud-settings-page.php:2205
 msgid "failed"
 msgstr "失败"
 
-#: includes/class-cloud-settings-page.php:2209
+#: includes/class-cloud-settings-page.php:2212
 msgid "Last upload error"
 msgstr "上次上传错误"
 
-#: includes/class-cloud-settings-page.php:2227
+#: includes/class-cloud-settings-page.php:2230
 msgid "Connection status"
 msgstr "连接状态"
 
-#: includes/class-cloud-settings-page.php:2231
+#: includes/class-cloud-settings-page.php:2234
 msgid "Cloud error classification"
 msgstr "Cloud 错误分类"
 
-#: includes/class-cloud-settings-page.php:2235
+#: includes/class-cloud-settings-page.php:2238
 msgid "Last failure"
 msgstr "上次失败"
 
-#: includes/class-cloud-settings-page.php:2311
+#: includes/class-cloud-settings-page.php:2314
 msgid "available"
 msgstr "可用"
 
-#: includes/class-cloud-settings-page.php:2316
+#: includes/class-cloud-settings-page.php:2319
 msgid "not refreshed"
 msgstr "尚未刷新"
 
-#: includes/class-cloud-settings-page.php:2320
-#: includes/class-cloud-settings-page.php:2625
+#: includes/class-cloud-settings-page.php:2323
+#: includes/class-cloud-settings-page.php:2628
 msgid "not configured"
 msgstr "尚未配置"
 
-#: includes/class-cloud-settings-page.php:2324
+#: includes/class-cloud-settings-page.php:2327
 msgid "read failed"
 msgstr "读取失败"
 
-#: includes/class-cloud-settings-page.php:2381
+#: includes/class-cloud-settings-page.php:2384
 msgid "Loading plan and entitlement…"
 msgstr "正在获取套餐与权益…"
 
-#: includes/class-cloud-settings-page.php:2405
+#: includes/class-cloud-settings-page.php:2408
 msgid "Free plan"
 msgstr "免费版"
 
-#: includes/class-cloud-settings-page.php:2406
+#: includes/class-cloud-settings-page.php:2409
 msgid "Pro plan"
 msgstr "专业版"
 
 #. translators: 1: remaining credits, 2: credit limit, 3: remaining percentage.
-#: includes/class-cloud-settings-page.php:2457
+#: includes/class-cloud-settings-page.php:2460
 #, php-format
 msgid "%1$s / %2$s · %3$d%% remaining"
 msgstr "%1$s / %2$s · 剩余 %3$d%%"
 
 #. translators: 1: used credits, 2: remaining credits, 3: credit limit.
-#: includes/class-cloud-settings-page.php:2475
+#: includes/class-cloud-settings-page.php:2478
 #, php-format
 msgid "Used %1$s AI credits; remaining %2$s AI credits; limit %3$s AI credits."
 msgstr "已用 %1$s AI 积分；剩余 %2$s AI 积分；上限 %3$s AI 积分。"
 
 #. translators: %s: remaining credits.
-#: includes/class-cloud-settings-page.php:2483
+#: includes/class-cloud-settings-page.php:2486
 #, php-format
 msgid "%s remaining"
 msgstr "剩余 %s"
 
 #. translators: 1: remaining runtime runs, 2: runtime run limit.
-#: includes/class-cloud-settings-page.php:2506
+#: includes/class-cloud-settings-page.php:2509
 #, php-format
 msgid "%1$d of %2$d runs remaining"
 msgstr "剩余 %1$d / %2$d 次"
 
 #. translators: %d: buffered public change count.
-#: includes/class-cloud-settings-page.php:2573
+#: includes/class-cloud-settings-page.php:2576
 #, php-format
 msgid "%d public changes awaiting delivery"
 msgstr "%d 条公开变更待投递"
 
 #. translators: 1: bridge status, 2: buffered public change count.
-#: includes/class-cloud-settings-page.php:2580
+#: includes/class-cloud-settings-page.php:2583
 #, php-format
 msgid "%1$s, %2$d public changes buffered"
 msgstr "%1$s，%2$d 条公开变更已缓冲"
 
-#: includes/class-cloud-settings-page.php:2624
+#: includes/class-cloud-settings-page.php:2627
 msgid "idle"
 msgstr "空闲"
 
-#: includes/class-cloud-settings-page.php:2626
+#: includes/class-cloud-settings-page.php:2629
 msgid "unverified"
 msgstr "未验证"
 
-#: includes/class-cloud-settings-page.php:2628
+#: includes/class-cloud-settings-page.php:2631
 msgid "error"
 msgstr "错误"
 
-#: includes/class-cloud-settings-page.php:2629
+#: includes/class-cloud-settings-page.php:2632
 msgid "pending"
 msgstr "等待中"
 
-#: includes/class-cloud-settings-page.php:2630
+#: includes/class-cloud-settings-page.php:2633
 msgid "queued"
 msgstr "排队中"
 
@@ -1751,7 +1645,7 @@ msgid "The local attachment image type is not supported for Cloud alt text gener
 msgstr "本地附件图像类型不受 Cloud 替代文本生成支持。"
 
 #: includes/class-cloud-runtime-client-factory.php:29
-#: includes/class-cloud-runtime-client.php:329
+#: includes/class-cloud-runtime-client.php:265
 msgid "Invalid content formatting request."
 msgstr "正文整理请求无效。"
 
@@ -1759,11 +1653,11 @@ msgstr "正文整理请求无效。"
 msgid "Full detail: metadata-only events cover feature steps, outcomes, timing, and machine-readable error codes. Never sent: prompts, source or generated content, raw WordPress user or post IDs, emails, URLs, DOM data, credentials, or free-form error messages. Off by default; administrators can turn it off at any time."
 msgstr "完整说明：仅含元数据的事件涵盖功能步骤、结果、耗时和机器可读错误码。绝不发送 Prompt、源内容或生成内容、原始 WordPress 用户或文章 ID、邮箱、URL、DOM 数据、凭据或自由文本错误消息。默认关闭；管理员可以随时关闭。"
 
-#: includes/class-cloud-settings-page.php:1876
+#: includes/class-cloud-settings-page.php:1879
 msgid "Send a public post and page manifest so existing content enters the knowledge base."
 msgstr "发送公开文章和页面清单，使现有内容进入知识库。"
 
-#: includes/class-cloud-runtime-request-guards.php:526
+#: includes/class-cloud-runtime-request-guards.php:507
 msgid "WordPress AI alt-text task_contract must be a normalized object."
 msgstr "WordPress AI 替代文本 task_contract 必须是规范化对象。"
 
@@ -1776,7 +1670,7 @@ msgstr "Npcink Cloud 无法投影替代文本 Ability 合同。"
 msgid "https://cloud.npc.ink/"
 msgstr "https://cloud.npc.ink/"
 
-#: includes/bootstrap.php:988
+#: includes/bootstrap.php:864
 msgid "Do not show again"
 msgstr "不再显示"
 
@@ -1784,56 +1678,56 @@ msgstr "不再显示"
 msgid "Cloud Addon settings are not verified. Monitoring uploads resume after the connection is verified again."
 msgstr "Cloud Addon 设置尚未通过验证。连接重新验证通过后，将自动恢复监控数据上传。"
 
-#: includes/class-cloud-settings-page.php:1564
-#: includes/class-cloud-settings-page.php:1619
+#: includes/class-cloud-settings-page.php:1567
+#: includes/class-cloud-settings-page.php:1622
 msgid "All checks passed. No action is needed."
 msgstr "全部检查已通过，无需任何操作。"
 
 #. translators: 1: next action label or link, 2: owner label, 3: blocked reason.
-#: includes/class-cloud-settings-page.php:1570
-#: includes/class-cloud-settings-page.php:1638
+#: includes/class-cloud-settings-page.php:1573
+#: includes/class-cloud-settings-page.php:1641
 #, php-format
 msgid "The readiness check did not pass. Next step: %1$s (handled by %2$s). Reason: %3$s"
 msgstr "就绪检查未通过。下一步：%1$s（由%2$s处理）。原因：%3$s"
 
 #. translators: 1: next action label or link, 2: owner label.
-#: includes/class-cloud-settings-page.php:1579
-#: includes/class-cloud-settings-page.php:1647
+#: includes/class-cloud-settings-page.php:1582
+#: includes/class-cloud-settings-page.php:1650
 #, php-format
 msgid "Next step: %1$s (handled by %2$s)."
 msgstr "下一步：%1$s（由%2$s处理）。"
 
-#: includes/class-cloud-settings-page.php:2065
+#: includes/class-cloud-settings-page.php:2068
 msgid "Dropped updates"
 msgstr "被放弃的更新"
 
 #. translators: 1: dropped update count, 2: drop time.
-#: includes/class-cloud-settings-page.php:2068
+#: includes/class-cloud-settings-page.php:2071
 #, php-format
 msgid "%1$d (last at %2$s)"
 msgstr "%1$d（最近于 %2$s）"
 
-#: includes/class-cloud-settings-page.php:2253
+#: includes/class-cloud-settings-page.php:2256
 msgid "The Cloud connection is not configured yet."
 msgstr "尚未配置 Cloud 连接。"
 
-#: includes/class-cloud-settings-page.php:2255
+#: includes/class-cloud-settings-page.php:2258
 msgid "The Cloud connection is healthy."
 msgstr "Cloud 连接正常。"
 
-#: includes/class-cloud-settings-page.php:2257
+#: includes/class-cloud-settings-page.php:2260
 msgid "This site still needs to be activated in Cloud."
 msgstr "本站点还需要在 Cloud 激活。"
 
-#: includes/class-cloud-settings-page.php:2259
+#: includes/class-cloud-settings-page.php:2262
 msgid "Cloud could not be reached or refused the connection."
 msgstr "无法连接 Cloud，或 Cloud 拒绝了本次连接。"
 
-#: includes/class-cloud-settings-page.php:2261
+#: includes/class-cloud-settings-page.php:2264
 msgid "The Cloud credentials have not been verified yet."
 msgstr "Cloud 凭据尚未通过验证。"
 
-#: includes/class-cloud-settings-page.php:2264
+#: includes/class-cloud-settings-page.php:2267
 msgid "The last Cloud verification did not complete."
 msgstr "最近一次 Cloud 验证未完成。"
 
@@ -1867,12 +1761,12 @@ msgstr "Npcink Cloud AI 连接暂不支持图生图细化。"
 msgid "This AI feature is not currently available through the Npcink Cloud connection."
 msgstr "该 AI 功能当前无法通过 Npcink Cloud 连接使用。"
 
-#: includes/class-cloud-editor-error-actions.php:43
+#: includes/class-cloud-editor-error-actions.php:44
 #: includes/class-cloud-wordpress-ai-connector.php:837
 msgid "Npcink Cloud did not return usable output for this request. Please try again."
 msgstr "Npcink Cloud 未返回可用的结果，请重试。"
 
-#: includes/class-cloud-editor-error-actions.php:44
+#: includes/class-cloud-editor-error-actions.php:45
 #: includes/class-cloud-wordpress-ai-connector.php:839
 msgid "Npcink Cloud returned an unexpected image result. Please try again."
 msgstr "Npcink Cloud 返回了异常的图片结果，请重试。"
@@ -1881,12 +1775,12 @@ msgstr "Npcink Cloud 返回了异常的图片结果，请重试。"
 msgid "The generated image previews are too large to show. Try generating fewer images at once."
 msgstr "生成的图片预览过大，无法显示。请尝试一次生成更少的图片。"
 
-#: includes/class-cloud-editor-error-actions.php:45
+#: includes/class-cloud-editor-error-actions.php:46
 #: includes/class-cloud-wordpress-ai-connector.php:841
 msgid "The generated image could not be verified for safe delivery. Please try again."
 msgstr "生成的图片未能通过安全投递校验，请重试。"
 
-#: includes/class-cloud-editor-error-actions.php:46
+#: includes/class-cloud-editor-error-actions.php:47
 #: includes/class-cloud-wordpress-ai-connector.php:842
 msgid "Npcink Cloud could not confirm delivery of the generated image. Please try again."
 msgstr "Npcink Cloud 未能确认图片已投递，请重试。"
@@ -1895,17 +1789,17 @@ msgstr "Npcink Cloud 未能确认图片已投递，请重试。"
 msgid "The generated image is no longer available. Please generate it again."
 msgstr "生成的图片已失效，请重新生成。"
 
-#: includes/class-cloud-editor-error-actions.php:41
+#: includes/class-cloud-editor-error-actions.php:42
 #: includes/class-cloud-wordpress-ai-connector.php:850
 msgid "Npcink Cloud could not be reached from this site. Please try again in a moment."
 msgstr "本站点暂时无法连接 Npcink Cloud，请稍后重试。"
 
-#: includes/class-cloud-editor-error-actions.php:36
+#: includes/class-cloud-editor-error-actions.php:37
 #: includes/class-cloud-wordpress-ai-connector.php:851
 msgid "The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page."
 msgstr "Npcink Cloud 连接的授权已失效。请在 Cloud Addon 设置页面重新连接站点。"
 
-#: includes/class-cloud-editor-error-actions.php:40
+#: includes/class-cloud-editor-error-actions.php:41
 #: includes/class-cloud-wordpress-ai-connector.php:852
 msgid "This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud."
 msgstr "该请求已达到 Npcink Cloud 的限额。请稍后重试，或在 Cloud 中查看套餐用量。"
@@ -1930,11 +1824,11 @@ msgstr "媒体上传描述符的直接字节源必须是字符串。"
 msgid "Allow WordPress AI to use Npcink Cloud. Enabled by default while this site stays connected."
 msgstr "允许 WordPress AI 使用 Npcink Cloud。站点保持连接期间默认启用。"
 
-#: includes/class-cloud-settings-page.php:1137
+#: includes/class-cloud-settings-page.php:1140
 msgid "View upload detail"
 msgstr "查看上传详情"
 
-#: includes/class-cloud-settings-page.php:1140
+#: includes/class-cloud-settings-page.php:1143
 msgid "View Site Knowledge status"
 msgstr "查看站点知识库状态"
 
@@ -1986,44 +1880,44 @@ msgstr "Toolkit 审批要求与已注册 WordPress 能力不匹配。"
 msgid "AI task contracts require ai_task_contract.v1."
 msgstr "AI 任务契约必须使用 ai_task_contract.v1。"
 
-#: includes/class-cloud-ai-task-contract.php:175
+#: includes/class-cloud-ai-task-contract.php:172
 msgid "AI task contracts require a registered ability, task, and supported task family."
 msgstr "AI 任务契约必须包含已注册能力、任务和受支持的任务类型。"
 
-#: includes/class-cloud-ai-task-contract.php:178
+#: includes/class-cloud-ai-task-contract.php:175
 msgid "AI task contract verification must be mapping_current before Cloud execution."
 msgstr "Cloud 执行前，AI 任务契约验证状态必须为 mapping_current。"
 
-#: includes/class-cloud-ai-task-contract.php:184
+#: includes/class-cloud-ai-task-contract.php:181
 msgid "AI task contracts contain an unsupported context requirement or constraint."
 msgstr "AI 任务契约包含不受支持的上下文要求或约束。"
 
-#: includes/class-cloud-ai-task-contract.php:191
+#: includes/class-cloud-ai-task-contract.php:188
 msgid "AI task contracts require a stable sha256 schema hash."
 msgstr "AI 任务契约必须包含稳定的 sha256 架构哈希。"
 
-#: includes/class-cloud-ai-task-contract.php:195
+#: includes/class-cloud-ai-task-contract.php:192
 msgid "The Ability output schema is too large for runtime projection."
 msgstr "能力输出架构过大，无法投影到运行时请求。"
 
-#: includes/class-cloud-ai-task-contract.php:200
+#: includes/class-cloud-ai-task-contract.php:197
 msgid "The AI task contract schema hash does not match its input and output schemas."
 msgstr "AI 任务契约架构哈希与输入、输出架构不匹配。"
 
-#: includes/class-cloud-ai-task-contract.php:226
-#: includes/class-cloud-ai-task-contract.php:230
+#: includes/class-cloud-ai-task-contract.php:223
+#: includes/class-cloud-ai-task-contract.php:227
 msgid "AI task contract list fields must be arrays."
 msgstr "AI 任务契约列表字段必须是数组。"
 
-#: includes/class-cloud-ai-task-contract.php:234
+#: includes/class-cloud-ai-task-contract.php:231
 msgid "AI task contract list fields must contain strings."
 msgstr "AI 任务契约列表字段必须只包含字符串。"
 
-#: includes/class-cloud-ai-task-contract.php:240
+#: includes/class-cloud-ai-task-contract.php:237
 msgid "AI task contract list fields contain an unsupported value."
 msgstr "AI 任务契约列表字段包含不受支持的值。"
 
-#: includes/class-cloud-ai-task-contract.php:244
+#: includes/class-cloud-ai-task-contract.php:241
 msgid "AI task contract context none cannot be combined with other values."
 msgstr "AI 任务契约上下文 none 不能与其他值组合。"
 
@@ -2043,7 +1937,7 @@ msgstr "未找到 Npcink Cloud 模型元数据。"
 msgid "The cached Cloud read is out of date. Re-check the connection to confirm current service status."
 msgstr "缓存的 Cloud 读取已过期。请重新检查连接以确认当前服务状态。"
 
-#: includes/class-cloud-settings-page.php:1866
+#: includes/class-cloud-settings-page.php:1869
 msgid "Public content is being re-sent to Cloud. The warning will clear when delivery finishes."
 msgstr "正在向 Cloud 重新投递公开内容。投递完成后，警告将自动解除。"
 
@@ -2073,11 +1967,11 @@ msgstr "Cloud 监控响应未返回已接受事件数量。"
 msgid "Agent feedback candidate_rank must be an integer from 1 through 20."
 msgstr "Agent 反馈的 candidate_rank 必须是 1 到 20 的整数。"
 
-#: includes/class-cloud-settings-page.php:1370
+#: includes/class-cloud-settings-page.php:1373
 msgid "Activate the WordPress AI plugin"
 msgstr "启用 WordPress 官方 AI 插件"
 
-#: includes/class-cloud-settings-page.php:1370
+#: includes/class-cloud-settings-page.php:1373
 msgid "Install the WordPress AI plugin"
 msgstr "安装 WordPress 官方 AI 插件"
 
@@ -2097,70 +1991,56 @@ msgstr "Cloud 未返回完整的知识库用量。请进入 Cloud 查看此站�
 msgid "Site Knowledge usage could not be read. Check the Cloud connection and this site in Cloud before retrying."
 msgstr "无法读取知识库用量。请先检查 Cloud 连接及 Cloud 中的此站点状态，再重试。"
 
-#: includes/class-cloud-ai-task-contract.php:169
-#: includes/class-cloud-discoverability-pause.php:125
-#: includes/class-cloud-runtime-request-guards.php:226
-msgid "SEO/AEO/GEO specialist assistance is paused."
-msgstr "SEO/AEO/GEO 专项辅助功能已暂停。"
-
-#: includes/class-cloud-discoverability-pause.php:89
-msgid "Suggests short, readable permalink slugs from post title or content. Requires an AI connector that includes support for text generation models."
-msgstr "根据文章标题或内容生成简短、易读的永久链接别名建议。需要支持文本生成模型的 AI 连接器。"
-
-#: includes/class-cloud-discoverability-pause.php:92
-msgid "Adds editorial suggestions to posts block-by-block, covering Accessibility, Readability, and Grammar. Requires an AI connector that includes support for text generation models."
-msgstr "按区块为文章添加编辑建议，覆盖无障碍、可读性和语法。需要支持文本生成模型的 AI 连接器。"
-
 #: includes/class-cloud-discoverability-pause.php:57
 msgid "This Cloud feature is temporarily paused."
 msgstr "此 Cloud 功能已暂时停用。"
 
-#: includes/class-cloud-settings-page.php:1808
+#: includes/class-cloud-settings-page.php:1811
 msgid "Ready to index"
 msgstr "可以开始索引"
 
-#: includes/class-cloud-settings-page.php:2101
+#: includes/class-cloud-settings-page.php:2104
 msgid "Sync"
 msgstr "同步"
 
-#: includes/class-cloud-settings-page.php:1628
+#: includes/class-cloud-settings-page.php:1631
 msgid "Open Connection"
 msgstr "打开连接"
 
-#: includes/class-cloud-settings-page.php:1296
-#: includes/class-cloud-settings-page.php:1849
-#: includes/class-cloud-settings-page.php:1855
+#: includes/class-cloud-settings-page.php:1299
+#: includes/class-cloud-settings-page.php:1852
+#: includes/class-cloud-settings-page.php:1858
 msgid "View delivery detail"
 msgstr "查看投递详情"
 
-#: includes/class-cloud-settings-page.php:2104
+#: includes/class-cloud-settings-page.php:2107
 msgid "Open Knowledge base on Overview"
 msgstr "打开概览中的知识库"
 
 #. translators: %d: dropped content update count.
-#: includes/class-cloud-settings-page.php:2553
+#: includes/class-cloud-settings-page.php:2556
 #, php-format
 msgid "%d content updates were dropped"
 msgstr "有 %d 条内容更新被丢弃"
 
-#: includes/class-cloud-settings-page.php:1369
+#: includes/class-cloud-settings-page.php:1372
 msgid "Install the official WordPress AI plugin to use generation tests."
 msgstr "安装官方 WordPress AI 插件以使用生成测试。"
 
-#: includes/class-cloud-settings-page.php:1388
+#: includes/class-cloud-settings-page.php:1391
 msgid "Request log"
 msgstr "请求日志"
 
-#: includes/class-cloud-settings-page.php:1391
+#: includes/class-cloud-settings-page.php:1394
 msgid "AI settings"
 msgstr "AI 设置"
 
-#: includes/class-cloud-settings-page.php:1398
+#: includes/class-cloud-settings-page.php:1401
 msgid "May use credits. Cloud picks the model."
 msgstr "可能消耗额度，模型由云端选择。"
 
 #: includes/class-cloud-settings-page.php:189
-#: includes/class-cloud-settings-page.php:1416
+#: includes/class-cloud-settings-page.php:1419
 msgid "Generate"
 msgstr "生成"
 
@@ -2169,17 +2049,17 @@ msgid "Generating…"
 msgstr "生成中…"
 
 #: includes/class-cloud-settings-page.php:201
-#: includes/class-cloud-settings-page.php:1380
+#: includes/class-cloud-settings-page.php:1383
 msgid "Test text"
 msgstr "测文本"
 
 #: includes/class-cloud-settings-page.php:202
-#: includes/class-cloud-settings-page.php:1380
+#: includes/class-cloud-settings-page.php:1383
 msgid "Test image"
 msgstr "测图片"
 
 #: includes/class-cloud-settings-page.php:203
-#: includes/class-cloud-settings-page.php:1380
+#: includes/class-cloud-settings-page.php:1383
 msgid "Test vision"
 msgstr "测图像理解"
 
@@ -2207,11 +2087,11 @@ msgstr "WordPress AI 可据此示例段落起草一个简短标题，内容与�
 msgid "A simple watercolor illustration of a notebook and a fountain pen on a wooden desk."
 msgstr "木桌上的笔记本与钢笔，简洁水彩插画。"
 
-#: includes/class-cloud-settings-page.php:1416
+#: includes/class-cloud-settings-page.php:1419
 msgid "Advanced: Open Ability Explorer"
 msgstr "高级：打开能力浏览器"
 
-#: includes/class-cloud-settings-page.php:1414
+#: includes/class-cloud-settings-page.php:1417
 msgid "Close"
 msgstr "关闭"
 
@@ -2253,7 +2133,7 @@ msgid "This page expired. Refresh and try again."
 msgstr "页面已过期，请刷新后重试。"
 
 #: includes/class-cloud-settings-page.php:225
-#: includes/class-cloud-settings-page.php:1416
+#: includes/class-cloud-settings-page.php:1419
 msgid "Select from media library"
 msgstr "从媒体库选择"
 
@@ -2334,7 +2214,7 @@ msgid "Connected Cloud identity"
 msgstr "当前连接"
 
 #: includes/class-cloud-settings-page.php:589
-#: includes/class-cloud-settings-page.php:1678
+#: includes/class-cloud-settings-page.php:1681
 msgid "More information"
 msgstr "更多信息"
 
@@ -2347,51 +2227,51 @@ msgid "Click Reconnect to finish connecting in Npcink Cloud."
 msgstr "点「重新连接」，在 Npcink Cloud 中完成连接。"
 
 #: includes/class-cloud-settings-page.php:732
-#: includes/class-cloud-settings-page.php:1302
-#: includes/class-cloud-settings-page.php:1626
+#: includes/class-cloud-settings-page.php:1305
+#: includes/class-cloud-settings-page.php:1629
 msgid "Reconnect"
 msgstr "重新连接"
 
 #: includes/class-cloud-settings-page.php:592
 #: includes/class-cloud-settings-page.php:730
-#: includes/class-cloud-settings-page.php:1690
+#: includes/class-cloud-settings-page.php:1693
 msgid "Check again"
 msgstr "重新检查"
 
-#: includes/bootstrap.php:984
+#: includes/bootstrap.php:860
 #: includes/class-cloud-settings-page.php:301
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr "把此站点连接到 Npcink Cloud，即可使用 AI 功能。"
 
 #: includes/class-cloud-addon-settings.php:247
-#: includes/class-cloud-settings-page.php:1329
+#: includes/class-cloud-settings-page.php:1332
 msgid "Not connected"
 msgstr "未连接"
 
 #: includes/class-cloud-addon-settings.php:248
-#: includes/class-cloud-settings-page.php:1252
-#: includes/class-cloud-settings-page.php:1670
+#: includes/class-cloud-settings-page.php:1255
+#: includes/class-cloud-settings-page.php:1673
 msgid "This site is not connected yet."
 msgstr "此站点还没有连接。"
 
-#: includes/class-cloud-settings-page.php:1682
+#: includes/class-cloud-settings-page.php:1685
 msgid "This site"
 msgstr "此站点"
 
-#: includes/class-cloud-settings-page.php:1684
+#: includes/class-cloud-settings-page.php:1687
 msgid "Once connected, AI features turn on automatically. You can change them in Overview at any time."
 msgstr "连接后 AI 功能会自动开启，可随时在「概览」中调整。"
 
-#: includes/class-cloud-settings-page.php:1685
+#: includes/class-cloud-settings-page.php:1688
 msgid "Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud."
 msgstr "免费额度属于你连接时选择的账号，不属于此站点。以后要换账号，请按 Npcink Cloud 中的提示操作。"
 
 #: includes/class-cloud-settings-page.php:458
-#: includes/class-cloud-settings-page.php:1695
+#: includes/class-cloud-settings-page.php:1698
 msgid "Advanced settings"
 msgstr "高级设置"
 
-#: includes/class-cloud-settings-page.php:1696
+#: includes/class-cloud-settings-page.php:1699
 msgid "Usually not needed"
 msgstr "一般不需要"
 
@@ -2404,16 +2284,16 @@ msgid "Change account"
 msgstr "更换账号"
 
 #: includes/class-cloud-settings-page.php:591
-#: includes/class-cloud-settings-page.php:1332
-#: includes/class-cloud-settings-page.php:1680
+#: includes/class-cloud-settings-page.php:1335
+#: includes/class-cloud-settings-page.php:1683
 msgid "Last checked"
 msgstr "上次检查"
 
 #: includes/class-cloud-settings-page.php:590
 #: includes/class-cloud-settings-page.php:977
-#: includes/class-cloud-settings-page.php:1330
-#: includes/class-cloud-settings-page.php:1683
-#: includes/class-cloud-settings-page.php:1705
+#: includes/class-cloud-settings-page.php:1333
+#: includes/class-cloud-settings-page.php:1686
+#: includes/class-cloud-settings-page.php:1708
 msgid "Service address"
 msgstr "服务地址"
 
@@ -2439,7 +2319,7 @@ msgstr "此站点已连接到 Npcink Cloud。"
 
 #: includes/class-cloud-addon-settings.php:273
 #: includes/class-cloud-runtime-diagnostics.php:86
-#: includes/class-cloud-settings-page.php:1256
+#: includes/class-cloud-settings-page.php:1259
 msgid "This site needs to be turned on in Npcink Cloud"
 msgstr "需要在 Npcink Cloud 中启用此站点"
 
@@ -2457,13 +2337,13 @@ msgstr "点「重新检查」。如果一直这样，请联系客服并附上「
 
 #: includes/class-cloud-settings-page.php:703
 #: includes/class-cloud-settings-page.php:723
-#: includes/class-cloud-settings-page.php:1294
-#: includes/class-cloud-settings-page.php:1538
-#: includes/class-cloud-settings-page.php:1863
+#: includes/class-cloud-settings-page.php:1297
+#: includes/class-cloud-settings-page.php:1541
+#: includes/class-cloud-settings-page.php:1866
 msgid "Open Npcink Cloud"
 msgstr "打开 Npcink Cloud"
 
-#: includes/class-cloud-settings-page.php:1688
+#: includes/class-cloud-settings-page.php:1691
 msgid "Details for support"
 msgstr "给客服的信息"
 
@@ -2472,7 +2352,7 @@ msgid "Switching accounts disconnects this site first."
 msgstr "换账号会先断开此站点。"
 
 #: includes/class-cloud-settings-actions.php:263
-#: includes/class-cloud-settings-page.php:1075
+#: includes/class-cloud-settings-page.php:1078
 msgid "Connected to Npcink Cloud."
 msgstr "已连接到 Npcink Cloud。"
 
@@ -2480,64 +2360,64 @@ msgstr "已连接到 Npcink Cloud。"
 msgid "Back"
 msgstr "返回"
 
-#: includes/class-cloud-settings-page.php:1700
+#: includes/class-cloud-settings-page.php:1703
 msgid "Change account, disconnect, or connect manually"
 msgstr "更换账号、断开或手动连接"
 
-#: includes/class-cloud-settings-page.php:1253
+#: includes/class-cloud-settings-page.php:1256
 msgid "Connect it to Npcink Cloud to use AI features."
 msgstr "连接到 Npcink Cloud 后即可使用 AI 功能。"
 
-#: includes/class-cloud-settings-page.php:1260
+#: includes/class-cloud-settings-page.php:1263
 msgid "The connection needs to be confirmed again."
 msgstr "连接需要重新确认。"
 
-#: includes/class-cloud-settings-page.php:1257
-#: includes/class-cloud-settings-page.php:1261
+#: includes/class-cloud-settings-page.php:1260
+#: includes/class-cloud-settings-page.php:1264
 msgid "Click the button below and confirm in Npcink Cloud to restore it."
 msgstr "点下面的按钮，在 Npcink Cloud 里确认一下即可恢复。"
 
-#: includes/class-cloud-settings-page.php:1264
+#: includes/class-cloud-settings-page.php:1267
 msgid "The service has a problem we cannot fix automatically."
 msgstr "服务暂时有问题，无法自动修复。"
 
-#: includes/class-cloud-settings-page.php:1304
+#: includes/class-cloud-settings-page.php:1307
 msgid "Contact support"
 msgstr "联系客服"
 
-#: includes/class-cloud-settings-page.php:1348
-#: includes/class-cloud-settings-page.php:2602
+#: includes/class-cloud-settings-page.php:1351
+#: includes/class-cloud-settings-page.php:2605
 msgid "Copied"
 msgstr "已复制"
 
-#: includes/class-cloud-settings-page.php:1329
+#: includes/class-cloud-settings-page.php:1332
 msgid "Normal"
 msgstr "正常"
 
-#: includes/class-cloud-settings-page.php:1338
+#: includes/class-cloud-settings-page.php:1341
 msgid "Reading credits"
 msgstr "读取额度"
 
-#: includes/class-cloud-settings-page.php:1434
-#: includes/class-cloud-settings-page.php:2333
+#: includes/class-cloud-settings-page.php:1437
+#: includes/class-cloud-settings-page.php:2336
 msgid "Write text"
 msgstr "写文字"
 
-#: includes/class-cloud-settings-page.php:1435
-#: includes/class-cloud-settings-page.php:2333
+#: includes/class-cloud-settings-page.php:1438
+#: includes/class-cloud-settings-page.php:2336
 msgid "Create images"
 msgstr "生成图片"
 
-#: includes/class-cloud-settings-page.php:1436
-#: includes/class-cloud-settings-page.php:2333
+#: includes/class-cloud-settings-page.php:1439
+#: includes/class-cloud-settings-page.php:2336
 msgid "Understand images"
 msgstr "看懂图片"
 
-#: includes/class-cloud-settings-page.php:1440
+#: includes/class-cloud-settings-page.php:1443
 msgid "Not available right now"
 msgstr "暂不可用"
 
-#: includes/class-cloud-settings-page.php:1453
+#: includes/class-cloud-settings-page.php:1456
 msgid "Check again to refresh"
 msgstr "请重新检查"
 
@@ -2566,11 +2446,11 @@ msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新�
 msgid "Connect this site first."
 msgstr "请先连接此站点。"
 
-#: includes/class-cloud-runtime-client.php:1262
+#: includes/class-cloud-runtime-client.php:1115
 msgid "Enter the service address."
 msgstr "请填写服务地址。"
 
-#: includes/class-cloud-runtime-client.php:1740
+#: includes/class-cloud-runtime-client.php:1593
 msgid "Cannot reach Npcink Cloud. Check the service address."
 msgstr "无法连接 Npcink Cloud，请检查服务地址。"
 
@@ -2711,11 +2591,11 @@ msgstr "发送匿名错误报告，帮助我们修复问题，不含你的内容
 #: includes/class-cloud-settings-page.php:590
 #: includes/class-cloud-settings-page.php:591
 #: includes/class-cloud-settings-page.php:838
-#: includes/class-cloud-settings-page.php:1086
-#: includes/class-cloud-settings-page.php:1680
-#: includes/class-cloud-settings-page.php:1682
+#: includes/class-cloud-settings-page.php:1089
 #: includes/class-cloud-settings-page.php:1683
-#: includes/class-cloud-settings-page.php:1688
+#: includes/class-cloud-settings-page.php:1685
+#: includes/class-cloud-settings-page.php:1686
+#: includes/class-cloud-settings-page.php:1691
 msgid ": "
 msgstr "："
 
@@ -2743,58 +2623,58 @@ msgstr "留空则保持不变。"
 msgid "Wait time"
 msgstr "等待时长"
 
-#: includes/class-cloud-settings-page.php:1179
+#: includes/class-cloud-settings-page.php:1182
 msgid "Help us improve?"
 msgstr "要帮我们改进吗？"
 
-#: includes/class-cloud-settings-page.php:1180
+#: includes/class-cloud-settings-page.php:1183
 msgid "Share anonymous error reports so we can fix problems faster."
 msgstr "分享匿名错误报告，帮我们更快修好问题。"
 
-#: includes/class-cloud-settings-page.php:1181
+#: includes/class-cloud-settings-page.php:1184
 msgid "What is sent"
 msgstr "会发送哪些内容"
 
-#: includes/class-cloud-settings-page.php:1181
+#: includes/class-cloud-settings-page.php:1184
 msgid "We only send which feature ran, whether it worked, how long it took, and an error code. We never send your content, users, links, or passwords."
 msgstr "只发送用了哪个功能、是否成功、耗时和错误代码，绝不发送你的内容、用户、链接或密码。"
 
-#: includes/class-cloud-settings-page.php:1188
+#: includes/class-cloud-settings-page.php:1191
 msgid "Yes, share"
 msgstr "好，分享"
 
-#: includes/class-cloud-settings-page.php:1854
-#: includes/class-cloud-settings-page.php:1909
+#: includes/class-cloud-settings-page.php:1857
+#: includes/class-cloud-settings-page.php:1912
 msgid "Site Knowledge is off."
 msgstr "站点知识库未开启"
 
-#: includes/class-cloud-settings-page.php:2124
+#: includes/class-cloud-settings-page.php:2127
 msgid "Credits reset on"
 msgstr "额度重置日"
 
-#: includes/class-cloud-settings-page.php:2131
+#: includes/class-cloud-settings-page.php:2134
 msgid "Current credit cycle"
 msgstr "本期额度时间"
 
-#: includes/class-cloud-settings-page.php:2145
+#: includes/class-cloud-settings-page.php:2148
 msgid "AI credits belong to your Npcink Cloud account, not this site."
 msgstr "AI 积分属于你的 Npcink Cloud 账号，不属于此站点。"
 
 #. translators: %s: credits used this period.
-#: includes/class-cloud-settings-page.php:2467
+#: includes/class-cloud-settings-page.php:2470
 #, php-format
 msgid "This period: %s credits used."
 msgstr "本期已用 %s 积分"
 
-#: includes/class-cloud-settings-page.php:2353
+#: includes/class-cloud-settings-page.php:2356
 msgid "AI credits are running low."
 msgstr "AI 积分快用完了"
 
-#: includes/class-cloud-settings-page.php:2354
+#: includes/class-cloud-settings-page.php:2357
 msgid "Top up on Npcink Cloud"
 msgstr "去 Npcink Cloud 充值"
 
-#: includes/class-cloud-settings-page.php:1336
+#: includes/class-cloud-settings-page.php:1339
 msgid "Last AI error code"
 msgstr "最近一次 AI 错误代码"
 
@@ -2802,17 +2682,17 @@ msgstr "最近一次 AI 错误代码"
 msgid "The AI request did not succeed. Try again later; if it keeps failing, copy the information on the Checks tab and contact support."
 msgstr "AI 请求没有成功。请稍后再试，若一直失败请到「检查」页复制信息联系客服。"
 
-#: includes/class-cloud-editor-error-actions.php:39
+#: includes/class-cloud-editor-error-actions.php:35
 #: includes/class-cloud-wordpress-ai-connector.php:853
 msgid "There are not enough AI credits for this task."
 msgstr "可用 AI 积分不足以完成本次任务。"
 
-#: includes/class-cloud-editor-error-actions.php:37
+#: includes/class-cloud-editor-error-actions.php:38
 #: includes/class-cloud-wordpress-ai-connector.php:854
 msgid "This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again."
 msgstr "此站点已与 Npcink Cloud 断开。请在“Npcink AI > 云端扩展”页面重新连接后再试。"
 
-#: includes/class-cloud-editor-error-actions.php:38
+#: includes/class-cloud-editor-error-actions.php:39
 #: includes/class-cloud-wordpress-ai-connector.php:855
 msgid "This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again."
 msgstr "此站点在 Npcink Cloud 中已停用。请在 Npcink Cloud 中启用后再试。"
@@ -2821,28 +2701,28 @@ msgstr "此站点在 Npcink Cloud 中已停用。请在 Npcink Cloud 中启用�
 msgid "Too many AI requests right now. Wait a minute, then try again."
 msgstr "AI 请求太频繁了。请等一分钟后再试。"
 
-#: includes/class-cloud-editor-error-actions.php:42
+#: includes/class-cloud-editor-error-actions.php:43
 #: includes/class-cloud-wordpress-ai-connector.php:857
 msgid "Npcink Cloud is temporarily unavailable. Try again in a few minutes."
 msgstr "Npcink Cloud 暂时不可用。请过几分钟再试。"
 
-#: includes/class-cloud-settings-page.php:1075
+#: includes/class-cloud-settings-page.php:1078
 msgid "Connected. Enable the features you want in Settings → AI, then try them on a post with content."
 msgstr "已连接。请先在「设置 → AI」启用所需功能，再打开有正文的文章试用。"
 
-#: includes/class-cloud-settings-page.php:1674
+#: includes/class-cloud-settings-page.php:1677
 msgid "You will go to Npcink Cloud to confirm, then come back here automatically."
 msgstr "将前往 Npcink Cloud 确认，完成后会自动回到这里。"
 
-#: includes/class-cloud-settings-page.php:2010
+#: includes/class-cloud-settings-page.php:2013
 msgid "Exclude selected sources"
 msgstr "排除所选内容"
 
-#: includes/class-cloud-settings-page.php:2010
+#: includes/class-cloud-settings-page.php:2013
 msgid "Restore selected sources"
 msgstr "恢复所选内容"
 
-#: includes/class-cloud-settings-page.php:2022
+#: includes/class-cloud-settings-page.php:2025
 msgid "Waiting for complete Cloud evidence. Automatic delivery remains suppressed for these sources."
 msgstr "正在等待完整的 Cloud 核对结果。这些内容仍暂停自动投递。"
 
@@ -2887,39 +2767,39 @@ msgstr "公开内容采集不完整，请重试；现有索引将保留。"
 msgid "Comment parent changed during collection; retry delivery."
 msgstr "采集期间评论所属文章发生变化，请重试投递。"
 
-#: includes/class-cloud-runtime-request-guards.php:1149
+#: includes/class-cloud-runtime-request-guards.php:911
 msgid "Article review requests must use the fixed read-only contract."
 msgstr "文章审阅请求必须使用固定的只读契约。"
 
-#: includes/class-cloud-runtime-request-guards.php:1153
+#: includes/class-cloud-runtime-request-guards.php:915
 msgid "Article review requests require the zh-CN language contract."
 msgstr "文章审阅请求必须使用 zh-CN 语言契约。"
 
-#: includes/class-cloud-runtime-request-guards.php:1158
+#: includes/class-cloud-runtime-request-guards.php:920
 msgid "Article review requests require between 1 and 80 text blocks."
 msgstr "文章审阅请求必须包含 1 至 80 个文本块。"
 
-#: includes/class-cloud-runtime-request-guards.php:1167
+#: includes/class-cloud-runtime-request-guards.php:929
 msgid "Article review blocks must be structured text snapshots."
 msgstr "文章审阅文本块必须是结构化文本快照。"
 
-#: includes/class-cloud-runtime-request-guards.php:1174
+#: includes/class-cloud-runtime-request-guards.php:936
 msgid "Article review blocks contain unsupported fields."
 msgstr "文章审阅文本块包含不支持的字段。"
 
-#: includes/class-cloud-runtime-request-guards.php:1180
+#: includes/class-cloud-runtime-request-guards.php:942
 msgid "Article review block identity or text is invalid."
 msgstr "文章审阅文本块标识或文本无效。"
 
-#: includes/class-cloud-runtime-request-guards.php:1185
+#: includes/class-cloud-runtime-request-guards.php:947
 msgid "Article review text exceeds the bounded review size."
 msgstr "文章审阅文本超出大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:1196
+#: includes/class-cloud-runtime-request-guards.php:958
 msgid "Article review snapshot hash does not match the supplied text."
 msgstr "文章审阅快照哈希与提供的文本不匹配。"
 
-#: includes/class-cloud-runtime-request-guards.php:1201
+#: includes/class-cloud-runtime-request-guards.php:963
 msgid "Article review request exceeds the runtime size limit."
 msgstr "文章审阅请求超出运行时大小限制。"
 
@@ -2931,177 +2811,177 @@ msgstr "匿名诊断已开启"
 msgid "Anonymous diagnostics off"
 msgstr "匿名诊断已关闭"
 
-#: includes/class-cloud-settings-page.php:1109
+#: includes/class-cloud-settings-page.php:1112
 msgid "Remaining knowledge documents"
 msgstr "知识库剩余文档容量"
 
-#: includes/class-cloud-settings-page.php:1124
+#: includes/class-cloud-settings-page.php:1127
 msgid "Remaining image capacity"
 msgstr "剩余图片额度"
 
-#: includes/class-cloud-settings-page.php:1148
+#: includes/class-cloud-settings-page.php:1151
 msgid "Site Knowledge"
 msgstr "站点知识库"
 
-#: includes/class-cloud-settings-page.php:1887
+#: includes/class-cloud-settings-page.php:1890
 msgid "Update knowledge base"
 msgstr "更新知识库"
 
-#: includes/class-cloud-settings-page.php:1897
+#: includes/class-cloud-settings-page.php:1900
 msgid "View knowledge base in Cloud"
 msgstr "在 Cloud 查看知识库"
 
-#: includes/class-cloud-settings-page.php:1268
+#: includes/class-cloud-settings-page.php:1271
 msgid "Cloud status needs to be checked again."
 msgstr "需要重新检查 Cloud 状态。"
 
-#: includes/class-cloud-settings-page.php:1269
+#: includes/class-cloud-settings-page.php:1272
 msgid "Run checks to confirm current service availability."
 msgstr "运行检查，确认当前服务是否可用。"
 
-#: includes/class-cloud-settings-page.php:1900
-#: includes/class-cloud-settings-page.php:1962
+#: includes/class-cloud-settings-page.php:1903
+#: includes/class-cloud-settings-page.php:1965
 msgid "Manage excluded content"
 msgstr "管理排除内容"
 
-#: includes/class-cloud-settings-page.php:1961
+#: includes/class-cloud-settings-page.php:1964
 msgid "Back to Overview"
 msgstr "返回概览"
 
-#: includes/class-cloud-settings-page.php:1964
+#: includes/class-cloud-settings-page.php:1967
 msgid "Knowledge content views"
 msgstr "知识库内容视图"
 
-#: includes/class-cloud-settings-page.php:1965
+#: includes/class-cloud-settings-page.php:1968
 msgid "Search content"
 msgstr "搜索内容"
 
 #. translators: %d: number of confirmed excluded content items.
-#: includes/class-cloud-settings-page.php:1966
+#: includes/class-cloud-settings-page.php:1969
 #, php-format
 msgid "Excluded (%d)"
 msgstr "已排除（%d）"
 
-#: includes/class-cloud-settings-page.php:1971
+#: includes/class-cloud-settings-page.php:1974
 msgid "Search public content"
 msgstr "搜索公开内容"
 
-#: includes/class-cloud-settings-page.php:1972
+#: includes/class-cloud-settings-page.php:1975
 msgid "Search"
 msgstr "搜索"
 
-#: includes/class-cloud-settings-page.php:1981
+#: includes/class-cloud-settings-page.php:1984
 msgid "Enable Site Knowledge on Overview before restoring content."
 msgstr "请先在概览启用站点知识库，再恢复内容。"
 
-#: includes/class-cloud-settings-page.php:1982
+#: includes/class-cloud-settings-page.php:1985
 msgid "Includes content being excluded or restored. Automatic delivery stays paused until the result is confirmed."
 msgstr "包含正在排除或恢复的内容。结果确认前，这些内容仍暂停自动投递。"
 
-#: includes/class-cloud-settings-page.php:1985
+#: includes/class-cloud-settings-page.php:1988
 msgid "No excluded content."
 msgstr "暂无已排除内容。"
 
-#: includes/class-cloud-settings-page.php:1985
+#: includes/class-cloud-settings-page.php:1988
 msgid "Search for content you want to exclude."
 msgstr "搜索你希望排除的内容。"
 
-#: includes/class-cloud-settings-page.php:1994
+#: includes/class-cloud-settings-page.php:1997
 msgid "Select content"
 msgstr "选择内容"
 
-#: includes/class-cloud-settings-page.php:1997
+#: includes/class-cloud-settings-page.php:2000
 msgid "(no title)"
 msgstr "（无标题）"
 
-#: includes/class-cloud-settings-page.php:1997
+#: includes/class-cloud-settings-page.php:2000
 msgid "Post"
 msgstr "文章"
 
-#: includes/class-cloud-settings-page.php:1997
+#: includes/class-cloud-settings-page.php:2000
 msgid "Page"
 msgstr "页面"
 
-#: includes/class-cloud-settings-page.php:1997
+#: includes/class-cloud-settings-page.php:2000
 msgid "Image"
 msgstr "图片"
 
-#: includes/class-cloud-settings-page.php:1998
+#: includes/class-cloud-settings-page.php:2001
 msgid "Content is no longer public; restore is unavailable."
 msgstr "内容已不公开，无法恢复。"
 
-#: includes/class-cloud-settings-page.php:2004
+#: includes/class-cloud-settings-page.php:2007
 msgid "Restore resumes automatic delivery. Cloud confirms when the content is available again."
 msgstr "恢复后会重新自动投递，内容是否可用以 Cloud 核对结果为准。"
 
-#: includes/class-cloud-settings-page.php:2004
+#: includes/class-cloud-settings-page.php:2007
 msgid "Exclude removes selected content from Cloud knowledge and stops future automatic delivery."
 msgstr "排除会从 Cloud 知识库移除所选内容，并停止后续自动投递。"
 
-#: includes/class-cloud-settings-page.php:2016
+#: includes/class-cloud-settings-page.php:2019
 msgid "Content pages"
 msgstr "内容分页"
 
-#: includes/class-cloud-settings-page.php:2017
+#: includes/class-cloud-settings-page.php:2020
 msgid "Previous page"
 msgstr "上一页"
 
-#: includes/class-cloud-settings-page.php:2018
+#: includes/class-cloud-settings-page.php:2021
 msgid "Next page"
 msgstr "下一页"
 
-#: includes/class-cloud-settings-page.php:1985
+#: includes/class-cloud-settings-page.php:1988
 msgid "No eligible content on this page. Try another keyword."
 msgstr "此页没有符合条件的内容，请尝试其他关键词。"
 
-#: includes/class-cloud-settings-page.php:1937
+#: includes/class-cloud-settings-page.php:1940
 msgid "Category"
 msgstr "分类"
 
-#: includes/class-cloud-settings-page.php:1937
+#: includes/class-cloud-settings-page.php:1940
 msgid "Tag"
 msgstr "标签"
 
-#: includes/class-cloud-settings-page.php:1938
+#: includes/class-cloud-settings-page.php:1941
 msgid "All categories"
 msgstr "全部分类"
 
-#: includes/class-cloud-settings-page.php:1938
+#: includes/class-cloud-settings-page.php:1941
 msgid "All tags"
 msgstr "全部标签"
 
-#: includes/class-cloud-settings-page.php:1972
+#: includes/class-cloud-settings-page.php:1975
 msgid "Enter a content name or #ID"
 msgstr "输入内容名称或 #ID"
 
-#: includes/class-cloud-settings-page.php:1974
+#: includes/class-cloud-settings-page.php:1977
 msgid "Filters active"
 msgstr "筛选已启用"
 
-#: includes/class-cloud-settings-page.php:1974
+#: includes/class-cloud-settings-page.php:1977
 msgid "Filters"
 msgstr "筛选"
 
-#: includes/class-cloud-settings-page.php:1975
+#: includes/class-cloud-settings-page.php:1978
 msgid "Category and tag filters apply to posts only."
 msgstr "分类与标签筛选仅适用于文章。"
 
-#: includes/class-cloud-settings-page.php:1977
+#: includes/class-cloud-settings-page.php:1980
 msgid "Clear filters"
 msgstr "清除筛选"
 
 #. translators: %d: number of selected content items.
-#: includes/class-cloud-settings-page.php:1987
+#: includes/class-cloud-settings-page.php:1990
 #, php-format
 msgid "Exclude %d selected items? You can restore them from Excluded."
 msgstr "将排除所选 %d 项内容，可在“已排除”中恢复。"
 
 #. translators: %d: number of selected content items.
-#: includes/class-cloud-settings-page.php:1987
+#: includes/class-cloud-settings-page.php:1990
 msgid "Select content first."
 msgstr "请先选择内容。"
 
-#: includes/class-cloud-settings-page.php:2007
+#: includes/class-cloud-settings-page.php:2010
 msgid "I confirm excluding the selected content. It can be restored from Excluded."
 msgstr "我确认排除所选内容，之后可在“已排除”中恢复。"
 
@@ -3109,21 +2989,21 @@ msgstr "我确认排除所选内容，之后可在“已排除”中恢复。"
 msgid "Last connection verification"
 msgstr "上次连接验证"
 
-#: includes/class-cloud-settings-page.php:1280
+#: includes/class-cloud-settings-page.php:1283
 msgid "The last connection verification passed."
 msgstr "上次连接验证通过。"
 
 #. translators: %s: last check time.
-#: includes/class-cloud-settings-page.php:1283
+#: includes/class-cloud-settings-page.php:1286
 #, php-format
 msgid "Connection verified: %s"
 msgstr "验证时间：%s"
 
-#: includes/class-cloud-settings-page.php:1313
+#: includes/class-cloud-settings-page.php:1316
 msgid "Troubleshooting details"
 msgstr "排查信息"
 
-#: includes/class-cloud-settings-page.php:1345
+#: includes/class-cloud-settings-page.php:1348
 msgid "Anonymous diagnostics delivery"
 msgstr "匿名诊断上传"
 
@@ -3155,84 +3035,84 @@ msgstr "查看已连接账号"
 msgid "Advanced connection"
 msgstr "高级连接"
 
-#: includes/class-cloud-settings-page.php:1077
+#: includes/class-cloud-settings-page.php:1080
 msgid "Use AI in the post editor"
 msgstr "去文章编辑器使用 AI"
 
-#: includes/class-cloud-settings-page.php:1083
+#: includes/class-cloud-settings-page.php:1086
 msgid "Usage this period"
 msgstr "本期用量"
 
-#: includes/class-cloud-settings-page.php:1100
+#: includes/class-cloud-settings-page.php:1103
 msgid "Credit and capacity details"
 msgstr "额度详情"
 
-#: includes/class-cloud-settings-page.php:1341
+#: includes/class-cloud-settings-page.php:1344
 msgid "Last detailed check"
 msgstr "上次详细排查"
 
-#: includes/class-cloud-settings-page.php:1396
+#: includes/class-cloud-settings-page.php:1399
 msgid "Try AI features"
 msgstr "试用 AI 功能"
 
-#: includes/class-cloud-settings-page.php:1851
+#: includes/class-cloud-settings-page.php:1854
 msgid "Automatic updates are delayed, so new content may be missing from AI references. Open Checks for help."
 msgstr "自动更新延迟，新增内容可能尚未供 AI 参考，请到“检查”中排查。"
 
 #. translators: %d: confirmed excluded content count.
-#: includes/class-cloud-settings-page.php:1900
+#: includes/class-cloud-settings-page.php:1903
 #, php-format
 msgid " · %d excluded"
 msgstr " · 已排除 %d 项"
 
 #. translators: %d: content exclusions or restores awaiting confirmation.
-#: includes/class-cloud-settings-page.php:1900
-#: includes/class-cloud-settings-page.php:1966
+#: includes/class-cloud-settings-page.php:1903
+#: includes/class-cloud-settings-page.php:1969
 #, php-format
 msgid " · %d pending"
 msgstr " · %d 项处理中"
 
-#: includes/class-cloud-settings-page.php:1963
+#: includes/class-cloud-settings-page.php:1966
 msgid "Excluded content is removed from the Cloud knowledge base and no longer sent automatically. Your WordPress content stays unchanged."
 msgstr "排除后，内容会从云端知识库移除，并停止自动投递；WordPress 中的原内容保持不变。"
 
-#: includes/class-cloud-settings-page.php:2170
+#: includes/class-cloud-settings-page.php:2173
 msgid "View plan details in Cloud"
 msgstr "在 Cloud 查看套餐详情"
 
-#: includes/class-cloud-settings-page.php:2536
+#: includes/class-cloud-settings-page.php:2539
 msgid "Diagnostic reports could not upload. This upload failure does not block AI generation."
 msgstr "诊断报告上传失败，此次上传失败不会阻止 AI 生成。"
 
 #. translators: %s: unavailable AI feature names.
-#: includes/class-cloud-settings-page.php:1298
-#: includes/class-cloud-settings-page.php:1324
-#: includes/class-cloud-settings-page.php:2342
+#: includes/class-cloud-settings-page.php:1301
+#: includes/class-cloud-settings-page.php:1327
+#: includes/class-cloud-settings-page.php:2345
 msgid "View details in Cloud"
 msgstr "在 Cloud 查看明细"
 
-#: includes/class-cloud-settings-page.php:1326
+#: includes/class-cloud-settings-page.php:1329
 msgid "Technical details"
 msgstr "技术详情"
 
-#: includes/class-cloud-settings-page.php:1305
-#: includes/class-cloud-settings-page.php:1348
+#: includes/class-cloud-settings-page.php:1308
+#: includes/class-cloud-settings-page.php:1351
 msgid "Copy troubleshooting information"
 msgstr "复制排查信息"
 
-#: includes/class-cloud-settings-page.php:1439
+#: includes/class-cloud-settings-page.php:1442
 msgid "Configured"
 msgstr "已配置"
 
-#: includes/class-cloud-settings-page.php:1445
+#: includes/class-cloud-settings-page.php:1448
 msgid "Feature configuration is complete. Generation has not been tested here."
 msgstr "功能配置完整，此处尚未验证实际生成效果。"
 
-#: includes/class-cloud-settings-page.php:1086
+#: includes/class-cloud-settings-page.php:1089
 msgid "Current plan"
 msgstr "当前套餐"
 
-#: includes/class-cloud-settings-page.php:2390
+#: includes/class-cloud-settings-page.php:2393
 msgid "Plan not provided"
 msgstr "暂未提供套餐信息"
 
@@ -3241,137 +3121,137 @@ msgstr "暂未提供套餐信息"
 msgid "Usage could not be refreshed. Showing the last available figures."
 msgstr "用量刷新失败，当前显示上次读取的数据。"
 
-#: includes/class-cloud-settings-page.php:1095
+#: includes/class-cloud-settings-page.php:1098
 msgid "Account credits used this period"
 msgstr "账号本期已用（积分）"
 
-#: includes/class-cloud-settings-page.php:1098
-#: includes/class-cloud-settings-page.php:1118
+#: includes/class-cloud-settings-page.php:1101
+#: includes/class-cloud-settings-page.php:1121
 msgid "Showing the last available figures while usage refreshes."
 msgstr "正在刷新用量，当前显示上次读取的数据。"
 
-#: includes/class-cloud-settings-page.php:1272
+#: includes/class-cloud-settings-page.php:1275
 msgid "Site Knowledge needs attention."
 msgstr "站点知识库需要处理。"
 
-#: includes/class-cloud-settings-page.php:1273
+#: includes/class-cloud-settings-page.php:1276
 msgid "New site content may be missing from AI references. Check the delivery information below."
 msgstr "新增内容可能尚未用于 AI 参考，请查看下方的投递信息。"
 
-#: includes/class-cloud-settings-page.php:1276
+#: includes/class-cloud-settings-page.php:1279
 msgid "Some AI features are unavailable."
 msgstr "部分 AI 功能暂时不可用。"
 
-#: includes/class-cloud-settings-page.php:1862
+#: includes/class-cloud-settings-page.php:1865
 msgid "Knowledge base capacity is full. New content may not be included."
 msgstr "知识库容量已满，新增内容可能无法收录。"
 
-#: includes/class-cloud-settings-page.php:1862
+#: includes/class-cloud-settings-page.php:1865
 msgid "Knowledge base capacity is almost full. Review capacity in Cloud."
 msgstr "知识库容量即将用尽，请前往 Cloud 查看容量。"
 
-#: includes/class-cloud-settings-page.php:2056
+#: includes/class-cloud-settings-page.php:2059
 msgid "Automatic updates are delayed. Ask your site administrator to check scheduled tasks."
 msgstr "自动更新已延迟，请联系站点维护人员检查定时任务。"
 
 #. translators: %s: unavailable AI feature names.
-#: includes/class-cloud-settings-page.php:2342
+#: includes/class-cloud-settings-page.php:2345
 #, php-format
 msgid "Some AI features are unavailable: %s."
 msgstr "以下 AI 功能暂时不可用：%s。"
 
-#: includes/class-cloud-settings-page.php:2353
+#: includes/class-cloud-settings-page.php:2356
 msgid "AI credits are used up."
 msgstr "AI 积分已用尽。"
 
-#: includes/class-cloud-settings-page.php:1854
+#: includes/class-cloud-settings-page.php:1857
 msgid "Click Update knowledge base to resend public content. If delivery fails again, open delivery details and send the troubleshooting information to your site administrator."
 msgstr "请点击「更新知识库」重新投递公开内容；若再次失败，请打开「查看投递详情」，将排查信息交给站点管理员。"
 
-#: includes/class-cloud-settings-page.php:2055
+#: includes/class-cloud-settings-page.php:2058
 msgid "Return to Overview and click Update knowledge base to resend public content. If it fails again, copy the troubleshooting information below and send it to your site administrator."
 msgstr "请返回「概览」点击「更新知识库」重新投递公开内容；若再次失败，请复制下方排查信息交给站点管理员。"
 
-#: includes/class-cloud-settings-page.php:2085
+#: includes/class-cloud-settings-page.php:2088
 msgid "Image removal error"
 msgstr "图片移除错误"
 
-#: includes/class-cloud-settings-page.php:1839
+#: includes/class-cloud-settings-page.php:1842
 msgid "Image removal could not be confirmed. WordPress has no self-service recovery for this issue; Cloud support needs to investigate."
 msgstr "尚未确认图片已从知识库移除。此问题暂时无法在 WordPress 中自行修复，需要 Cloud 技术支持核验处理。"
 
-#: includes/class-cloud-settings-page.php:2602
+#: includes/class-cloud-settings-page.php:2605
 msgid "Copy fault information"
 msgstr "复制故障信息"
 
-#: includes/class-cloud-settings-page.php:2599
+#: includes/class-cloud-settings-page.php:2602
 msgid "Open Cloud support ticket"
 msgstr "提交 Cloud 支持工单"
 
-#: includes/class-cloud-settings-page.php:2601
 #: includes/class-cloud-settings-page.php:2604
+#: includes/class-cloud-settings-page.php:2607
 msgid "Fault information"
 msgstr "故障信息"
 
-#: includes/class-cloud-settings-page.php:2604
+#: includes/class-cloud-settings-page.php:2607
 msgid "Select and copy the fault information manually."
 msgstr "请手动复制已选中的故障信息。"
 
-#: includes/class-cloud-settings-page.php:1273
-#: includes/class-cloud-settings-page.php:2547
+#: includes/class-cloud-settings-page.php:1276
+#: includes/class-cloud-settings-page.php:2550
 msgid "Image removal needs Cloud support. Open the prefilled ticket under Site Knowledge."
 msgstr "图片移除需要 Cloud 技术支持处理，请在下方「站点知识库」中打开已填好的工单。"
 
-#: includes/class-cloud-settings-page.php:2590
+#: includes/class-cloud-settings-page.php:2593
 msgid "Knowledge base image removal stuck"
 msgstr "知识库图片移除卡住"
 
-#: includes/class-cloud-settings-page.php:2593
+#: includes/class-cloud-settings-page.php:2596
 msgid "Image removal could not be confirmed. Please investigate the affected Cloud knowledge base records."
 msgstr "尚未确认图片已从知识库移除，请协助核查 Cloud 中的相关知识库记录。"
 
-#: includes/class-cloud-settings-page.php:2597
+#: includes/class-cloud-settings-page.php:2600
 msgid "Open the prefilled Cloud ticket and sign in if asked. Review or add details, then submit. Track the reply in Cloud Support. If the form is blank, copy the fault information below into the description."
 msgstr "点击「提交 Cloud 支持工单」（如需登录，请先登录 Cloud），核对或补充已填好的内容后提交；之后在 Cloud「支持」中查看回复。如果表单为空，可复制下方故障信息到问题描述。"
 
-#: includes/class-cloud-settings-page.php:1792
+#: includes/class-cloud-settings-page.php:1795
 msgid "Sending public content to Cloud. No action is needed."
 msgstr "正在向 Cloud 发送公开内容，暂时无需操作。"
 
-#: includes/class-cloud-settings-page.php:1793
+#: includes/class-cloud-settings-page.php:1796
 msgid "Content changes are waiting to be sent automatically."
 msgstr "有内容变更等待发送，系统会自动处理。"
 
-#: includes/class-cloud-settings-page.php:1796
+#: includes/class-cloud-settings-page.php:1799
 msgid "Automatic content updates are enabled."
 msgstr "自动更新已开启"
 
-#: includes/class-cloud-settings-page.php:1155
+#: includes/class-cloud-settings-page.php:1158
 msgid "Let AI reference your public posts and pages when generating content."
 msgstr "让 AI 在生成内容时参考本站的公开文章和页面。"
 
 #. translators: %s: abbreviated site-local content-send time, not indexing completion; expand for the full time.
-#: includes/class-cloud-settings-page.php:1829
+#: includes/class-cloud-settings-page.php:1832
 #, php-format
 msgid "Last sent to Cloud: %s"
 msgstr "最近发送到 Cloud：%s"
 
-#: includes/class-cloud-settings-page.php:1154
+#: includes/class-cloud-settings-page.php:1157
 msgid "How Site Knowledge works"
 msgstr "功能说明"
 
-#: includes/class-cloud-settings-page.php:1156
+#: includes/class-cloud-settings-page.php:1159
 msgid "Content changes are sent to Cloud automatically. Excluded content is not sent."
 msgstr "文章或页面变更后会自动发送到 Cloud，已排除的内容不会发送。"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:2709
+#: includes/class-cloud-settings-page.php:2712
 #, php-format
 msgid "Today %s"
 msgstr "今天 %s"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:2712
+#: includes/class-cloud-settings-page.php:2715
 #, php-format
 msgid "Yesterday %s"
 msgstr "昨天 %s"
@@ -3392,27 +3272,27 @@ msgstr "AI 请求没有成功。请稍后再试。需要帮助时，打开“Npc
 msgid "Check connection (new tab)"
 msgstr "检查连接（新标签页）"
 
-#: includes/class-cloud-editor-error-actions.php:39
 #: includes/class-cloud-editor-error-actions.php:40
+#: includes/class-cloud-editor-error-actions.php:41
 msgid "Open plans and credits (new tab)"
 msgstr "查看套餐与积分（新标签页）"
 
-#: includes/class-cloud-editor-error-actions.php:51
+#: includes/class-cloud-editor-error-actions.php:54
 msgid "Ask your site administrator to open Cloud Addon > Checks to resolve the connection or account issue."
 msgstr "请让站点管理员打开“云端扩展 → 检查”，处理连接或账号问题。"
 
-#: includes/class-cloud-settings-page.php:1265
+#: includes/class-cloud-settings-page.php:1268
 msgid "Copy troubleshooting information below, then open Cloud Support and include it in your ticket."
 msgstr "先复制下方排查信息，再点击“联系客服”打开 Cloud 支持工单，将信息粘贴到问题描述后提交。"
 
 #. translators: %d: number of dropped content updates.
-#: includes/class-cloud-settings-page.php:1844
+#: includes/class-cloud-settings-page.php:1847
 #, php-format
 msgid "%d content updates could not be delivered and were dropped. Click Update knowledge base to resend them."
 msgstr "%d 项内容更新未能投递并已丢弃，请点击“更新知识库”重新发送。"
 
 #. translators: %d: number of dropped content updates while delivery is off.
-#: includes/class-cloud-settings-page.php:1846
+#: includes/class-cloud-settings-page.php:1849
 #, php-format
 msgid "%d content updates could not be delivered and were dropped. Turn on Site Knowledge, then click Update knowledge base to resend them."
 msgstr "%d 项内容更新未能投递并已丢弃，请先开启“站点知识库”，再点击“更新知识库”重新发送。"
@@ -3421,11 +3301,11 @@ msgstr "%d 项内容更新未能投递并已丢弃，请先开启“站点知识
 msgid "Connection and account checks passed. AI generation was not tested."
 msgstr "连接与账号访问检查通过，尚未测试 AI 生成。"
 
-#: includes/class-cloud-settings-page.php:1291
+#: includes/class-cloud-settings-page.php:1294
 msgid "Connection checks do not generate AI content or resolve failed editor requests."
 msgstr "连接检查不会执行 AI 生成，也不会修复编辑器中已失败的请求。"
 
-#: includes/class-cloud-settings-page.php:1485
+#: includes/class-cloud-settings-page.php:1488
 msgid "Check connection and account access"
 msgstr "检查连接与账号访问"
 
@@ -3453,23 +3333,23 @@ msgstr "AI 结果未完成或超过输出上限，原文章未被修改。请选
 msgid "Npcink Cloud is pending connector approval. Ask a site administrator to approve it under Tools > Connector Approvals."
 msgstr "Npcink Cloud 连接器待审批。请站点管理员前往「工具 → 连接器审批」批准使用。"
 
-#: includes/class-cloud-runtime-request-guards.php:578
+#: includes/class-cloud-runtime-request-guards.php:559
 msgid "WordPress AI image editing accepts only an Artifact id and bounded prompt."
 msgstr "WordPress AI 图片编辑仅接受 Artifact ID 和有长度限制的提示词。"
 
-#: includes/class-cloud-runtime-request-guards.php:586
+#: includes/class-cloud-runtime-request-guards.php:567
 msgid "WordPress AI image editing requires a valid source_artifact_id."
 msgstr "WordPress AI 图片编辑需要有效的 source_artifact_id。"
 
-#: includes/class-cloud-runtime-request-guards.php:594
+#: includes/class-cloud-runtime-request-guards.php:575
 msgid "WordPress AI image editing prompt must be a nonempty string of at most 4000 characters."
 msgstr "WordPress AI 图片编辑提示词不能为空，且最多为 4000 个字符。"
 
-#: includes/class-cloud-settings-page.php:1904
+#: includes/class-cloud-settings-page.php:1907
 msgid "Retry reading usage"
 msgstr "重试读取用量"
 
-#: includes/class-cloud-settings-page.php:1905
+#: includes/class-cloud-settings-page.php:1908
 msgid "Usage read details"
 msgstr "用量读取详情"
 
@@ -3477,69 +3357,69 @@ msgstr "用量读取详情"
 msgid "The cached Cloud read is out of date. Showing the last available figures."
 msgstr "Cloud 数据已过期，当前显示上次读取的数据。"
 
-#: includes/class-cloud-settings-page.php:1089
+#: includes/class-cloud-settings-page.php:1092
 msgid "Retry loading credits"
 msgstr "重试读取额度"
 
-#: includes/class-cloud-settings-page.php:2561
+#: includes/class-cloud-settings-page.php:2564
 msgid "New content may be missing from AI references."
 msgstr "部分新内容可能未用于 AI 引用。"
 
-#: includes/class-cloud-runtime-request-guards.php:223
-#: includes/class-cloud-runtime-request-guards.php:235
+#: includes/class-cloud-runtime-request-guards.php:209
+#: includes/class-cloud-runtime-request-guards.php:216
 msgid "WordPress AI text generation accepts only text, output format and model settings."
 msgstr "WordPress AI 文本生成只接受文本、输出格式和模型设置。"
 
-#: includes/class-cloud-runtime-request-guards.php:336
+#: includes/class-cloud-runtime-request-guards.php:317
 msgid "WordPress AI text output must be plain text or JSON."
 msgstr "WordPress AI 的文本输出必须为纯文本或 JSON。"
 
-#: includes/class-cloud-runtime-request-guards.php:345
+#: includes/class-cloud-runtime-request-guards.php:326
 msgid "WordPress AI output_schema must be a nonempty object for JSON output."
 msgstr "使用 JSON 输出时，WordPress AI 的 output_schema 必须是非空对象。"
 
-#: includes/class-cloud-runtime-request-guards.php:348
+#: includes/class-cloud-runtime-request-guards.php:329
 msgid "WordPress AI output_schema exceeds the runtime projection limit."
 msgstr "WordPress AI 的输出结构超出运行时大小限制。"
 
-#: includes/class-cloud-runtime-request-guards.php:219
-#: includes/class-cloud-runtime-request-guards.php:352
+#: includes/class-cloud-runtime-request-guards.php:205
+#: includes/class-cloud-runtime-request-guards.php:333
 msgid "WordPress AI max_tokens is outside the runtime limit."
 msgstr "WordPress AI 的最大输出 token 数超出运行时允许范围。"
 
-#: includes/class-cloud-runtime-request-guards.php:355
+#: includes/class-cloud-runtime-request-guards.php:336
 msgid "WordPress AI temperature is outside the runtime limit."
 msgstr "WordPress AI 的温度参数超出运行时允许范围。"
 
-#: includes/class-cloud-wordpress-ai-text-model.php:346
+#: includes/class-cloud-wordpress-ai-text-model.php:341
 msgid "The earlier AI result is no longer available. Start a new request to continue."
 msgstr "上一次 AI 请求的结果已不可用。请发起新请求。"
 
-#: includes/class-cloud-wordpress-ai-text-model.php:363
+#: includes/class-cloud-wordpress-ai-text-model.php:358
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr "AI 结果暂不可用。请稍等，再用相同输入查看原请求的结果。"
 
-#: includes/class-cloud-runtime-request-guards.php:232
+#: includes/class-cloud-runtime-request-guards.php:1810
 msgid "This WordPress editor task uses text_generation."
 msgstr "此 WordPress 编辑任务使用 text_generation。"
 
-#: includes/class-cloud-runtime-request-guards.php:304
+#: includes/class-cloud-runtime-request-guards.php:285
 msgid "WordPress AI text generation requires nonempty source_text."
 msgstr "WordPress AI 文本生成需要非空的 source_text。"
 
-#: includes/class-cloud-media-derivative-transport.php:200
+#: includes/class-cloud-media-derivative-transport.php:194
 msgid "A valid media dispatch key is required."
 msgstr "需要有效的媒体任务派发标识。"
 
-#: includes/class-cloud-media-derivative-transport.php:211
+#: includes/class-cloud-media-derivative-transport.php:205
 msgid "The Cloud receipt is not a media derivative run."
 msgstr "云端回执不对应媒体转换任务。"
 
-#: includes/class-cloud-runtime-request-guards.php:207
+#: includes/class-cloud-runtime-request-guards.php:193
 msgid "Workspace read-only requests require bounded messages and tools."
 msgstr "只读工作区请求必须包含受限的消息和工具。"
 
-#: includes/class-cloud-runtime-request-guards.php:210
+#: includes/class-cloud-runtime-request-guards.php:196
 msgid "Workspace read-only history or tool count exceeds the transport limit."
 msgstr "只读工作区历史记录或工具数量超过传输限制。"
 
@@ -3583,8 +3463,10 @@ msgstr "工作区返回的工具调用无效。"
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
 
+#: includes/class-cloud-editor-error-actions.php:53
 msgid "Ask your site administrator to check the available AI credits."
 msgstr "请联系站点管理员查看可用积分。"
 
+#: includes/class-cloud-settings-page.php:1080
 msgid "Choose or create a post"
 msgstr "选择或新建文章"

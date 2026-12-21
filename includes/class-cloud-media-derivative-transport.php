@@ -16,8 +16,6 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 	 * Converts local media derivative request contracts into signed Cloud jobs.
 	 */
 	final class Npcink_Cloud_Media_Derivative_Transport {
-		private const GOVERNANCE_REQUEST_CONTRACT_VERSION = 'media_governance_canary.v1';
-		private const GOVERNANCE_MAX_ITEMS = 10;
 		private const MAX_STATUS_ERROR_CODE_BYTES = 128;
 		private const MAX_STATUS_ERROR_MESSAGE_BYTES = 500;
 		private const MAX_STATUS_ERROR_STAGE_BYTES = 64;
@@ -106,16 +104,13 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 			if ( is_wp_error( $media_params ) ) {
 				return $media_params;
 			}
-			$governance_context = self::build_governance_request_context(
-				$contract,
-				! empty( $watermark_upload ) || ! empty( $watermark_reference )
-			);
-			if ( is_wp_error( $governance_context ) ) {
-				return $governance_context;
+			$job = $contract['cloud_job_payload'] ?? array();
+			if ( ! is_array( $job ) || array_key_exists( 'governance', $job ) || array_key_exists( 'batch_context', $job ) ) {
+				return new WP_Error( 'cloud_media_job_contract_invalid', __( 'Media jobs require the exact artifact-referenced media_job_request.v1 contract.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
 
 			// Validate the exception before the first source or logo upload.
-			$purpose_payload = self::build_media_job_request( $media_params, array( 'artifact_id' => 'art_' . str_repeat( '0', 32 ) ), array(), $governance_context );
+			$purpose_payload = self::build_media_job_request( $media_params, array( 'artifact_id' => 'art_' . str_repeat( '0', 32 ) ), array() );
 			if ( '' !== $processing_purpose && ( is_wp_error( $purpose_payload ) || ! Npcink_Cloud_Discoverability_Pause::is_save_as_new_media_job( array_merge( $purpose_payload, array( 'processing_purpose' => $processing_purpose ) ) ) ) ) {
 				return new WP_Error( 'cloud_media_job_contract_invalid', __( 'Media jobs require the exact artifact-referenced media_job_request.v1 contract.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
@@ -148,8 +143,7 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 			$media_payload = self::build_media_job_request(
 				$media_params,
 				$source_reference,
-				$watermark_reference,
-				$governance_context
+				$watermark_reference
 			);
 			if ( is_wp_error( $media_payload ) ) {
 				return $media_payload;
@@ -475,9 +469,6 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 				} else {
 					$params['quality'] = max( 1, min( 100, $quality ) );
 				}
-				if ( is_array( $job_payload['governance'] ?? null ) ) {
-					$params['resize_mode'] = 'preserve';
-			}
 			$raw_source_media_type = (string) ( $job_payload['source_media_type'] ?? '' );
 			$source_media_type = Npcink_Cloud_Media_Artifact_Verification::normalize_media_type( $raw_source_media_type, true );
 			if ( '' !== trim( $raw_source_media_type ) && '' === $source_media_type ) {
@@ -499,95 +490,6 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 		}
 
 		/**
-		 * Validates the optional governance canary request extension.
-		 *
-		 * @param array<string,mixed> $contract Ability contract data.
-		 * @param bool                $has_watermark_source Whether a watermark source was supplied.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		private static function build_governance_request_context( array $contract, bool $has_watermark_source ) {
-			$job_payload = is_array( $contract['cloud_job_payload'] ?? null ) ? $contract['cloud_job_payload'] : array();
-			if ( ! array_key_exists( 'governance', $job_payload ) ) {
-				return array();
-			}
-
-			$governance = is_array( $job_payload['governance'] ) ? $job_payload['governance'] : array();
-			$batch = is_array( $job_payload['batch_context'] ?? null ) ? $job_payload['batch_context'] : array();
-			$requested = is_array( $job_payload['requested_derivative'] ?? null ) ? $job_payload['requested_derivative'] : array();
-			$target_format = sanitize_key( (string) ( $job_payload['target_format'] ?? $requested['format'] ?? '' ) );
-			if (
-				! Npcink_Cloud_Media_Governance_Validation::has_exact_keys( $governance, array( 'contract_version', 'candidate_id', 'snapshot_id', 'source_sha256', 'evidence_revision', 'minimum_savings_basis_points', 'require_dimensions_unchanged', 'skip_if_not_beneficial', 'retain_originals' ) )
-				|| ! Npcink_Cloud_Media_Governance_Validation::has_exact_keys( $batch, array( 'batch_id', 'item_index', 'item_count', 'chunk_size' ) )
-			) {
-				return new WP_Error(
-					'cloud_media_governance_canary_contract_invalid',
-					__( 'Media governance canaries require exact governance and batch context fields.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			$candidate_id = sanitize_text_field( (string) $governance['candidate_id'] );
-			$snapshot_id = sanitize_text_field( (string) $governance['snapshot_id'] );
-			$evidence_revision = sanitize_text_field( (string) $governance['evidence_revision'] );
-			$source_sha256 = Npcink_Cloud_Media_Artifact_Verification::normalize_sha256( (string) $governance['source_sha256'] );
-			$item_index = absint( $batch['item_index'] );
-			$item_count = absint( $batch['item_count'] );
-			$chunk_size = absint( $batch['chunk_size'] );
-			$batch_id = sanitize_text_field( (string) $batch['batch_id'] );
-			if (
-				self::GOVERNANCE_REQUEST_CONTRACT_VERSION !== $governance['contract_version']
-				|| 1 !== preg_match( '/^mgc_[0-9a-f]{24}$/', $candidate_id )
-				|| '' === $snapshot_id
-				|| strlen( $snapshot_id ) > 160
-				|| '' === $evidence_revision
-				|| strlen( $evidence_revision ) > 160
-				|| '' === $source_sha256
-				|| Npcink_Cloud_Media_Governance_Validation::GOVERNANCE_MINIMUM_SAVINGS_BASIS_POINTS !== $governance['minimum_savings_basis_points']
-				|| true !== $governance['require_dimensions_unchanged']
-				|| true !== $governance['skip_if_not_beneficial']
-				|| true !== $governance['retain_originals']
-				|| 'webp' !== $target_format
-				|| $has_watermark_source
-				|| ! empty( $job_payload['watermark'] )
-				|| ! empty( $job_payload['crop'] )
-				|| '' === $batch_id
-				|| strlen( $batch_id ) > 128
-				|| $item_count < 1
-				|| $item_count > self::GOVERNANCE_MAX_ITEMS
-				|| $item_index < 1
-				|| $item_index > $item_count
-				|| $chunk_size < 1
-				|| $chunk_size > self::GOVERNANCE_MAX_ITEMS
-			) {
-				return new WP_Error(
-					'cloud_media_governance_canary_contract_invalid',
-					__( 'Media governance canaries require WebP preserve previews, no crop or watermark, and at most ten items.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			return array(
-				'batch_context' => array(
-					'batch_id'    => $batch_id,
-					'item_index'  => $item_index,
-					'item_count'  => $item_count,
-					'chunk_size'  => $chunk_size,
-				),
-				'governance' => array(
-					'contract_version'               => self::GOVERNANCE_REQUEST_CONTRACT_VERSION,
-					'candidate_id'                   => $candidate_id,
-					'snapshot_id'                    => $snapshot_id,
-					'source_sha256'                  => 'sha256:' . $source_sha256,
-					'evidence_revision'              => $evidence_revision,
-					'minimum_savings_basis_points'   => Npcink_Cloud_Media_Governance_Validation::GOVERNANCE_MINIMUM_SAVINGS_BASIS_POINTS,
-					'require_dimensions_unchanged'   => true,
-					'skip_if_not_beneficial'         => true,
-					'retain_originals'               => true,
-				),
-			);
-		}
-
-		/**
 		 * Builds one exact artifact-referenced media_job_request.v1 body.
 		 *
 		 * @param array<string,mixed> $params Validated operation parameters.
@@ -595,7 +497,7 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 		 * @param array<string,mixed> $watermark_reference Optional watermark artifact.
 		 * @return array<string,mixed>|WP_Error
 		 */
-		private static function build_media_job_request( array $params, array $source_reference, array $watermark_reference, array $governance_context = array() ) {
+		private static function build_media_job_request( array $params, array $source_reference, array $watermark_reference ) {
 			$source_artifact_id = sanitize_text_field( (string) ( $source_reference['artifact_id'] ?? '' ) );
 			if ( 1 !== preg_match( '/^art_[0-9a-f]{32}$/', $source_artifact_id ) ) {
 				return new WP_Error(
@@ -622,10 +524,6 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 				$payload['watermark_artifact_id'] = $watermark_artifact_id;
 			}
 			$payload['params']             = $params;
-			if ( ! empty( $governance_context ) ) {
-				$payload['batch_context'] = $governance_context['batch_context'];
-				$payload['governance']    = $governance_context['governance'];
-			}
 			$payload['result_ttl_minutes'] = 30;
 
 			return $payload;

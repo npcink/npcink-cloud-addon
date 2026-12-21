@@ -32,9 +32,8 @@ index, freshness, and collection lifecycle owner.
 - Bounded manual connector readiness/test results with non-secret support facts.
 - Table-native diagnostic grouping for existing local configuration,
   connectivity, signed transport, entitlement readiness, and support facts.
-- Runtime request dispatch and run/result reads.
-- Bounded Nightly Inspection run read and retry transport for maintained
-  integrations; run detail and operations presentation remain Cloud-only.
+- Runtime request dispatch and known-ID run/result reads only.
+  No inspection history list or inspection retry transport.
 - Verified dispatch helpers for host-owned media derivative Cloud jobs.
 - Stats and entitlement read projections.
 - Bounded Cloud checks for credentials, combined connection/signed-read state,
@@ -207,8 +206,6 @@ Allowed Cloud contract endpoints:
 - `POST /v1/runtime/media/jobs`
 - `GET /v1/runs/{run_id}`
 - `GET /v1/runs/{run_id}/result`
-- `GET /v1/runs/nightly-inspection/recent`
-- `POST /v1/runs/{run_id}/retry` (retained contract; currently paused)
 - `GET /v1/runtime/media/artifacts/{artifact_id}/download`
 - `POST /v1/runtime/media/artifacts/{artifact_id}/delivery-ack`
 - `GET /v1/entitlements/current`
@@ -293,11 +290,7 @@ Agent feedback transport must use only `POST /v1/agent-feedback/events` for
 metadata, not approval truth, proposal truth, workflow truth, or WordPress write
 authority.
 
-Nightly Inspection runtime run detail may use `GET /v1/runs/nightly-inspection/recent`,
-`GET /v1/runs/{run_id}`, `GET /v1/runs/{run_id}/result`, and
-`POST /v1/runs/{run_id}/retry` only. The retry contract is retained, but
-`retry_run()` currently returns `409 cloud_feature_paused` before signing or
-HTTP. Run reads remain available. The WordPress settings page does not expose their
+Only generic run and result reads by known ID remain available. The WordPress settings page does not expose their
 history, status, result, retention, or retry controls. Cloud owns the
 run-state/detail surface.
 It must not submit scheduled reviews, reconstruct Toolbox snapshots, own a
