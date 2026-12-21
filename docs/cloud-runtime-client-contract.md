@@ -861,3 +861,5 @@ artifacts on a status read. The receipt is not an approval or a write plan.
 基线 `1c8bb43`。Toolbox `5950f6d6` 的 `Smart_Ask_Media_Batch_Preview` 仍需要双图提交和只读找回；旧 `23e9e43` 的 `/media/batches` 包含已退役的执行标识，保持拒绝。仅复用签名传输、按键找回及产物校验，绑定新 `/v1/runtime/media/preview-batches` 及其精确 run ID 查询，拒绝历史回执。仅显式开发试点，不触发规划、审批、写入、逐张回退或自动重发。验证默认关闭、签名、错误响应、跨任务混淆及恢复；回退关闭试点，保留记录。
 
 验证基线已快进至 `95f2ad4`，实现 `8e45c99`。独立开发常量 `NPCINK_CLOUD_ADDON_MEDIA_PREVIEW_BATCH_PILOT` 默认未开启，旧常量不能启用新请求。只接收 `media_preview_batch` 和 `media_preview_batch_result.v1`。`php tests/run.php` 与 PHPStan 通过；隔离 Cloud `5b8610a1` 真实双图 JSON 回放通过，HTTP 为替身，非共享站点或上线证明。未执行生产调用、站点写入或发包。
+
+复审 F1：仅首个按键查询的 `404 / runtime.run_not_found` 表示键未命中。已确认任务后状态读取 404 返回 `cloud_media_batch_status_unavailable`，不再返回可触发首次提交的错误组合。HTTP 替身回归先复现再通过：状态缺失仅两次 GET；全套 `tests/run.php` 和 PHPStan 通过。此修复不改变计费或站点授权。

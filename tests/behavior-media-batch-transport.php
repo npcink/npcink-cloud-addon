@@ -132,6 +132,24 @@ $GLOBALS['maca_http_requests'] = array();
 maca_batch_cloud_reply( array(), 404 );
 maca_assert( is_wp_error( Npcink_Cloud_Media_Batch_Transport::recover( $batch_key ) ) && 1 === count( $GLOBALS['maca_http_requests'] ), 'Missing receipt is never authorization to submit.' );
 
+$missing_run = array(
+	'response' => array( 'code' => 404 ),
+	'body'     => wp_json_encode( array( 'status' => 'error', 'error_code' => 'runtime.run_not_found', 'message' => 'Missing run' ) ),
+);
+$GLOBALS['maca_http_response_queue'][] = $missing_run;
+$first_miss = Npcink_Cloud_Media_Batch_Transport::recover( $batch_key );
+maca_assert( is_wp_error( $first_miss ) && 'runtime.run_not_found' === ( $first_miss->get_error_data()['cloud_error_code'] ?? null ), 'Only initial key lookup can report a missing run.' );
+$GLOBALS['maca_http_requests'] = array();
+maca_batch_cloud_reply( $batch_lookup );
+$GLOBALS['maca_http_response_queue'][] = $missing_run;
+$status_miss = Npcink_Cloud_Media_Batch_Transport::recover( $batch_key );
+maca_assert(
+	is_wp_error( $status_miss ) && 'cloud_media_batch_status_unavailable' === $status_miss->get_error_code()
+	&& ! isset( $status_miss->get_error_data()['cloud_error_code'] )
+	&& array( 'GET', 'GET' ) === array_column( array_column( $GLOBALS['maca_http_requests'], 'args' ), 'method' ),
+	'An admitted batch with missing status never signals permission to dispatch again.'
+);
+
 foreach ( array(
 	array( 'run_id' => 'run_' . str_repeat( '2', 32 ) ),
 	array( 'items' => array( $batch_pending['items'][0], $batch_pending['items'][0] ) ),

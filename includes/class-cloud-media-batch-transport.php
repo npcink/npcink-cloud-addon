@@ -106,7 +106,12 @@ final class Npcink_Cloud_Media_Batch_Transport {
 			|| $key !== ( $data['idempotency_key'] ?? null ) || ! self::valid_run_id( $data['run_id'] ?? null ) ) {
 			return self::invalid_response();
 		}
-		return self::receipt( $client->request_media_batch_status( $data['run_id'], $trace_id ), $data['run_id'] );
+		$status = $client->request_media_batch_status( $data['run_id'], $trace_id );
+		// The key already resolved. A missing status is not a missing submission.
+		if ( is_wp_error( $status ) && 404 === ( $status->get_error_data()['cloud_http_status'] ?? null ) ) {
+			return new WP_Error( 'cloud_media_batch_status_unavailable', '', array( 'status' => 502 ) );
+		}
+		return self::receipt( $status, $data['run_id'] );
 	}
 
 	/** @return Npcink_Cloud_Runtime_Client|WP_Error */
