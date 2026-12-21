@@ -784,7 +784,7 @@ or Addon version gate is added.
 final `processing_purpose` argument, `save_as_new.v1`. It is transported on the
 existing media job contract only for manual, preserve-dimensions single-image
 compression/conversion or watermark previews, with a 30-minute result TTL.
-All crop, batch, auto-safe and governance jobs retain their release pauses.
+Crop and auto-safe remain paused. Batch and governance submission transports and the inspection retry method have been removed.
 The complete predicate is checked before uploads and before signing; missing or
 unknown purposes do not unpause anything. Historical artifact delivery remains
 available. Core approval and Toolkit new-attachment writes stay in WordPress.

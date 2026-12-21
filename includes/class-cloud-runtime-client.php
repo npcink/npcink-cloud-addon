@@ -131,6 +131,13 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 		 * @return array<string,mixed>|WP_Error
 		 */
 		public function execute_runtime( array $payload, string $trace_id = '', string $idempotency_key = '' ) {
+			$task = $payload['input']['operation_contract']['task'] ?? null;
+			if ( is_string( $task ) ) {
+				$retired = Npcink_Cloud_Runtime_Request_Guards::retired_text_task_error( $task );
+				if ( is_wp_error( $retired ) ) {
+					return $retired;
+				}
+			}
 			if ( '' === $idempotency_key ) {
 				$idempotency_key = 'runtime_' . wp_generate_uuid4();
 			}

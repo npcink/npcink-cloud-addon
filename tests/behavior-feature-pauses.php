@@ -17,6 +17,10 @@ foreach ( $release_policy as $feature => $markers ) {
 		}
 	}
 }
+foreach ( array( 'meta_description', 'seo_headline', 'geo_summary', ' SEO_TITLE ', 'title_generation' ) as $legacy_task ) {
+	$blocked = $pause_client->execute_runtime( array( 'input' => array( 'operation_contract' => array( 'task' => $legacy_task ) ) ) );
+	maca_assert( is_wp_error( $blocked ) && 'cloud_wp_ai_connector_task_not_allowed' === $blocked->get_error_code() && array() === $GLOBALS['maca_http_requests'], 'Retired task rejected before HTTP: ' . $legacy_task );
+}
 $paused_dispatch = Npcink_Cloud_Media_Derivative_Transport::dispatch_from_ability_response( array(), array() );
 maca_assert( is_wp_error( $paused_dispatch ) && 'cloud_feature_paused' === $paused_dispatch->get_error_code(), 'Media derivatives pause before source uploads.' );
 $paused_plan = Npcink_Cloud_Media_Plan_Projection::build_media_optimization_payload( array(), array(), array(), array() );

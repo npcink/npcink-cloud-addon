@@ -208,8 +208,9 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			if ( 'text_generation' === $task && array_diff( array_keys( $scene_request ), array( 'source_text', 'system_instruction', 'output_schema', 'output_mime_type', 'max_tokens', 'temperature' ) ) ) {
 				return new WP_Error( 'cloud_wp_ai_connector_text_fields_forbidden', __( 'WordPress AI text generation accepts only text, output format and model settings.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
-			if ( in_array( $task, self::RETIRED_NATIVE_TEXT_TASKS, true ) ) {
-				return new WP_Error( 'cloud_wp_ai_connector_task_not_allowed', __( 'This WordPress editor task uses text_generation.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+			$retired = self::retired_text_task_error( $task );
+			if ( is_wp_error( $retired ) ) {
+				return $retired;
 			}
 			if ( array_intersect( array_keys( $scene_request ), array( 'existing_title', 'rewrite_action', 'target_language' ) ) ) {
 				return new WP_Error( 'cloud_wp_ai_connector_text_fields_forbidden', __( 'WordPress AI text generation accepts only text, output format and model settings.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
@@ -1801,6 +1802,14 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$value = preg_replace( '/[^A-Za-z0-9._:-]/', '', $value );
 
 			return is_string( $value ) ? $value : '';
+		}
+
+		/** Reject obsolete task IDs on both typed and legacy request paths. */
+		public static function retired_text_task_error( string $task ): ?WP_Error {
+			if ( in_array( strtolower( trim( $task ) ), self::RETIRED_NATIVE_TEXT_TASKS, true ) ) {
+				return new WP_Error( 'cloud_wp_ai_connector_task_not_allowed', __( 'This WordPress editor task uses text_generation.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
+			}
+			return null;
 		}
 	}
 }

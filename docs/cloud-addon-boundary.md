@@ -206,7 +206,6 @@ Allowed Cloud contract endpoints:
 - `POST /v1/runtime/media/jobs`
 - `GET /v1/runs/{run_id}`
 - `GET /v1/runs/{run_id}/result`
-- `POST /v1/runs/{run_id}/retry` (retained contract; currently paused)
 - `GET /v1/runtime/media/artifacts/{artifact_id}/download`
 - `POST /v1/runtime/media/artifacts/{artifact_id}/delivery-ack`
 - `GET /v1/entitlements/current`

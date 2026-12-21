@@ -94,7 +94,6 @@ Allowed runtime/read endpoints:
 - `GET /v1/runs/by-idempotency/{key}` for read-only receipt recovery
 - `GET /v1/runs/{run_id}`
 - `GET /v1/runs/{run_id}/result`
-- `POST /v1/runs/{run_id}/retry` retained for bounded runtime retry; currently paused (`retry_run()` returns `409 cloud_feature_paused` before signing or HTTP)
 - `GET /v1/runtime/media/artifacts/{artifact_id}/download` for bounded verified delivery
 - `POST /v1/runtime/media/artifacts/{artifact_id}/delivery-ack` after byte and image verification only
 - `GET /v1/entitlements/current`
