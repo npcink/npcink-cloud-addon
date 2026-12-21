@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T06:09:26+00:00\n"
+"POT-Creation-Date: 2026-12-21T07:26:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -3451,11 +3451,11 @@ msgstr ""
 msgid "Model access through a verified Npcink Cloud connection."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-text-model.php:341
+#: includes/class-cloud-wordpress-ai-text-model.php:340
 msgid "The earlier AI result is no longer available. Start a new request to continue."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-text-model.php:358
+#: includes/class-cloud-wordpress-ai-text-model.php:357
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr ""
 

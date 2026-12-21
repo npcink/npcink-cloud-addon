@@ -3384,11 +3384,11 @@ msgstr "WordPress AI 的最大输出 token 数超出运行时允许范围。"
 msgid "WordPress AI temperature is outside the runtime limit."
 msgstr "WordPress AI 的温度参数超出运行时允许范围。"
 
-#: includes/class-cloud-wordpress-ai-text-model.php:341
+#: includes/class-cloud-wordpress-ai-text-model.php:340
 msgid "The earlier AI result is no longer available. Start a new request to continue."
 msgstr "上一次 AI 请求的结果已不可用。请发起新请求。"
 
-#: includes/class-cloud-wordpress-ai-text-model.php:358
+#: includes/class-cloud-wordpress-ai-text-model.php:357
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr "AI 结果暂不可用。请稍等，再用相同输入查看原请求的结果。"
 

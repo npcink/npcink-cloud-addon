@@ -51,7 +51,11 @@ namespace {
 	} );
 	// Native WordPress already built and filtered this prompt. Never reattach raw editor content.
 	$notes_prompt = '<block-content>Visible text</block-content><review-types>grammar</review-types>';
-	$notes = $type->getMethod( 'editorial_notes_request' )->invoke(
+	$method = $type->getMethod( 'editorial_notes_request' );
+	if ( PHP_VERSION_ID < 80100 ) {
+		$method->setAccessible( true );
+	}
+	$notes = $method->invoke(
 		$model,
 		$notes_prompt,
 		array( 'block_content' => 'raw omitted content', 'review_types' => array( 'grammar' ) )
