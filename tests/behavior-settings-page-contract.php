@@ -923,6 +923,19 @@ maca_assert(
 	'Behavior: Connection Management presents one Cloud account action and separates the local destructive action without Cloud HTTP.'
 );
 
+$monitoring_settings = Npcink_Cloud_Addon_Settings::get_settings();
+Npcink_Cloud_Addon_Settings::write_local_permission( $monitoring_settings, 'monitoring_enabled', true );
+ob_start();
+$connection_management_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings() );
+$monitoring_management_rendered = (string) ob_get_clean();
+Npcink_Cloud_Addon_Settings::write_local_permission( Npcink_Cloud_Addon_Settings::get_settings(), 'monitoring_enabled', false );
+maca_assert(
+	false !== strpos( $monitoring_management_rendered, 'Stop sending anonymous diagnostics' )
+	&& false !== strpos( $monitoring_management_rendered, 'npcink_cloud_addon_update_local_permission' )
+	&& false !== strpos( $monitoring_management_rendered, 'name="enabled" value="0"' ),
+	'Behavior: an opted-in administrator can revoke anonymous diagnostics from the deep Connection management surface.'
+);
+
 ob_start();
 $connection_management_renderer->invoke(
 	null,
@@ -1294,8 +1307,6 @@ foreach ( array( 'cached', 'not_refreshed', 'stale', 'unavailable' ) as $usage_s
 
 // Exhausted image removal is not repaired by resending articles. Keep the
 // effective support path even when an article failure is also recorded.
-$delivery_detail_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_site_knowledge_bridge_health_detail' );
-$delivery_detail_renderer->setAccessible( true );
 $saved_maintenance = $GLOBALS['maca_options'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::MAINTENANCE_OPTION ] ?? null;
 $support_operations = array();
 for ( $i = 0; $i < 100; $i++ ) {
@@ -1309,11 +1320,8 @@ foreach ( array(
 	$http_before = count( $GLOBALS['maca_http_requests'] );
 	$delivery = array_merge( array( 'delivery_enabled' => true ), $failure );
 	ob_start();
-	$site_knowledge_renderer->invoke( null, $delivery, $settings, true );
+	$render_overview->invoke( null, $settings, $state, array( 'available' => true, 'stale' => false ), array(), $delivery, true );
 	$blocked_media_html = (string) ob_get_clean();
-	ob_start();
-	$delivery_detail_renderer->invoke( null, $delivery );
-	$blocked_detail_html = (string) ob_get_clean();
 	preg_match( '/<textarea[^>]*>(.*?)<\/textarea>/s', $blocked_media_html, $packet_match );
 	$packet = json_decode( html_entity_decode( $packet_match[1] ?? '', ENT_QUOTES, 'UTF-8' ), true );
 	preg_match( '/href="([^"]*\/portal\/support\?[^"]*)"/', $blocked_media_html, $support_link );
@@ -1328,7 +1336,7 @@ foreach ( array(
 		&& ! str_contains( $blocked_media_html, 'media_withdrawal_blocked' )
 		&& ! str_contains( $blocked_media_html, 'name="action" value="npcink_cloud_addon_refresh_site_knowledge"' )
 		&& $http_before === count( $GLOBALS['maca_http_requests'] ),
-		'Behavior: blocked media removal gives one site-scoped feedback action without exposing support packets, error codes, or retry instructions.'
+		'Behavior: the real Overview path surfaces blocked media removal as one site-scoped feedback action without exposing support packets, error codes, or retry instructions.'
 	);
 }
 $GLOBALS['maca_options'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::MAINTENANCE_OPTION ] = $saved_maintenance;
@@ -1507,6 +1515,23 @@ maca_assert(
 	&& false !== strpos( $healthy_checks, 'Send feedback to support' )
 	&& false === strpos( $healthy_checks, 'Technical details' ),
 	'Behavior: healthy checks stays compact and feedback-oriented without historical diagnostics or return-context actions.'
+);
+$inactive_state = array_merge( Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'verified' => true, 'activation_state' => 'inactive' ) );
+ob_start();
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), $inactive_state, array( 'available' => true ), true );
+$inactive_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $inactive_checks, 'Reconnect' )
+	&& false === strpos( $inactive_checks, 'Everything looks connected.' ),
+	'Behavior: an inactive Cloud site cannot be reported as healthy even when cached credentials are present.'
+);
+ob_start();
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
+$stale_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $stale_checks, 'Something needs attention.' )
+	&& false === strpos( $stale_checks, 'Everything looks connected.' ),
+	'Behavior: stale Cloud entitlement evidence cannot be reported as healthy.'
 );
 $previous_monitoring_status = get_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array() );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_error' => 'Temporary upload failure.' ), false );

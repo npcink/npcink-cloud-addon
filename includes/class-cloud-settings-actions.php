@@ -1037,19 +1037,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			);
 		}
 
-		/**
-		 * Stores the latest manual readiness result for this administrator.
-		 *
-		 * @param array<string,mixed> $result Readiness result.
-		 * @return void
-		 */
-		private static function set_manual_readiness_result( array $result ): void {
-			set_transient(
-				self::manual_readiness_transient_key(),
-				$result,
-				10 * MINUTE_IN_SECONDS
-			);
-		}
 
 		/**
 		 * Clears the one-time monitoring consent prompt.

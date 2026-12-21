@@ -709,6 +709,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<p class="description"><?php esc_html_e( 'AI features will stop on this site. Your data stays in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
 				</div>
 			</details>
+			<?php if ( ! empty( $settings['monitoring_enabled'] ) ) : ?>
+				<div class="npcink-cloud-connection-monitoring">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>
+						<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>" />
+						<input type="hidden" name="permission" value="monitoring_enabled" />
+						<input type="hidden" name="enabled" value="0" />
+						<button type="submit" class="button-link"><?php esc_html_e( 'Stop sending anonymous diagnostics', 'npcink-cloud-addon' ); ?></button>
+					</form>
+					<p class="description"><?php esc_html_e( 'You can turn this off at any time. Existing connection and delivery settings stay unchanged.', 'npcink-cloud-addon' ); ?></p>
+				</div>
+			<?php endif; ?>
 			<?php
 		}
 
@@ -1052,15 +1064,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function render_diagnostic_checks( array $settings, array $state, array $entitlement, bool $is_verified ): void {
 			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 			$credentials_ok = ! empty( $state['configured'] );
-			$connection_ok = ! empty( $state['verified'] );
+			$activation_inactive = 'inactive' === sanitize_key( (string) ( $state['activation_state'] ?? '' ) );
+			$connection_ok = ! empty( $state['verified'] ) && ! $activation_inactive;
 			$site_knowledge_needs_attention = ! empty( $site_knowledge['wp_cron_disabled'] )
 				|| ! empty( $site_knowledge['reconcile_overdue'] )
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
+				|| '' !== (string) ( $site_knowledge['media_cleanup_error'] ?? '' )
 				|| 0 < absint( $site_knowledge['dropped_count'] ?? 0 );
 			$portal_status_url = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
 			$portal_support_url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal_status_url . '/support' );
-			$entitlement_unavailable = 'unavailable' === sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
+			$entitlement_state = sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
+			$entitlement_needs_attention = ! empty( $entitlement['stale'] ) || in_array( $entitlement_state, array( 'unavailable', 'refreshing' ), true );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
 				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
@@ -1069,7 +1084,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				$tone = 'warn';
 				$message = __( 'The connection needs attention.', 'npcink-cloud-addon' );
 				$hint = __( 'Reconnect this site. If the problem continues, send feedback to support.', 'npcink-cloud-addon' );
-			} elseif ( $site_knowledge_needs_attention || $entitlement_unavailable ) {
+			} elseif ( $site_knowledge_needs_attention || $entitlement_needs_attention ) {
 				$tone = 'bad';
 				$message = __( 'Something needs attention.', 'npcink-cloud-addon' );
 				$hint = __( 'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.', 'npcink-cloud-addon' );
@@ -1104,19 +1119,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param bool $attention_only Omit healthy rows and technical reason codes.
 		 * @return void
 		 */
-		/**
-		 * Renders one diagnostics row.
-		 *
-		 * @param string $label Row label.
-		 * @param string $status Row status.
-		 * @param string $detail Optional short code shown after the status.
-		 * @return void
-		 */
-		private static function render_diagnostic_row( string $label, string $status, string $detail = '' ): void {
-			?>
-			<div class="npcink-cloud-kv__row"><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( self::format_empty( $status ) ); ?><?php if ( '' !== $detail ) : ?> <code><?php echo esc_html( $detail ); ?></code><?php endif; ?></dd></div>
-			<?php
-		}
 
 		/**
 		 * Renders the explicit manual readiness test action.
@@ -1401,23 +1403,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<span hidden data-npcink-site-knowledge-refresh data-npcink-site-knowledge-state="<?php echo esc_attr( (string) ( $cloud_usage['state'] ?? 'not_refreshed' ) ); ?>"></span>
 		<?php
 		}
-
 		/**
-		 * Renders read-only Site Knowledge bridge health detail.
-		 *
-		 * @param array<string,mixed> $site_knowledge Site Knowledge bridge status.
-		 * @return void
-		 */
-		private static function render_site_knowledge_bridge_health_detail( array $site_knowledge ): void {
-			$settings = Npcink_Cloud_Addon_Settings::get_settings();
-			$portal = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
-			$support_url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal . '/support' );
-			?>
-			<h4 id="npcink-cloud-sk-delivery"><?php esc_html_e( 'Knowledge base delivery', 'npcink-cloud-addon' ); ?></h4>
-			<p><?php esc_html_e( 'Site Knowledge delivery needs attention. Tell support what you were trying to do and when the problem occurred; no command or technical diagnosis is required.', 'npcink-cloud-addon' ); ?></p>
-			<p class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start"><a class="button button-primary" href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
-			<?php
-		}		/**
 		 * Renders Overview dates or the additional limits inside its disclosure.
 		 *
 		 * @param array<string,mixed> $entitlement Entitlement summary.
@@ -1577,37 +1563,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return admin_url( defined( 'NPCINK_TOOLBOX_VERSION' ) ? 'admin.php' : 'options-general.php' );
 		}
 
-		/**
-		 * Formats entitlement availability for default display.
-		 *
-		 * @param array<string,mixed> $summary Entitlement summary.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @return string
-		 */
-		private static function format_entitlement_availability( array $summary, bool $is_verified ): string {
-			if ( ! $is_verified ) {
-				return __( 'Not checked', 'npcink-cloud-addon' );
-			}
-
-			if ( ! empty( $summary['available'] ) ) {
-				return __( 'available', 'npcink-cloud-addon' );
-			}
-
-			$state = sanitize_key( (string) ( $summary['state'] ?? '' ) );
-			if ( 'not_refreshed' === $state ) {
-				return __( 'not refreshed', 'npcink-cloud-addon' );
-			}
-
-			if ( 'not_configured' === $state ) {
-				return __( 'not configured', 'npcink-cloud-addon' );
-			}
-
-			if ( 'unavailable' === $state ) {
-				return __( 'read failed', 'npcink-cloud-addon' );
-			}
-
-			return __( 'unavailable', 'npcink-cloud-addon' );
-		}
 
 		/** Cloud-reported unavailable features only; unknown evidence is not a failure. */
 		/** Keeps actionable feature failures outside the support disclosure. */

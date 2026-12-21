@@ -1651,7 +1651,7 @@ maca_assert(
 
 	maca_assert(
 	false !== strpos( $settings_page, 'Site Knowledge' )
-	&& false !== strpos( $settings_page, 'Knowledge base delivery' )
+	&& false !== strpos( $settings_page, 'Send feedback to support' )
 	&& false === strpos( $settings_page, 'Manage excluded content' )
 	&& false === strpos( $settings_page, 'Manual flush command' )
 	&& false === strpos( $settings_page, 'Index operations' ),
