@@ -1982,6 +1982,32 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
 	$project = new ReflectionMethod( $bridge, 'article_text' );
 	$project->setAccessible( true );
+	foreach ( array(
+		'<p>公开教程</p><p>api_key=FAKE_VALUE</p><p>接下来配置网页。</p>',
+		'<p>公开教程</p><pre>password="synthetic multi word"</pre><p>接下来配置网页。</p>',
+		'<p>公开教程</p><p>密码：第一行<br>第二行</p><p>接下来配置网页。</p>',
+		'<p>公开教程</p><pre>authorization: Bearer FAKE_VALUE' . "\n" . 'second line</pre><p>接下来配置网页。</p>',
+		'<p>公开教程</p><p>secret="first</p><p>second"</p><p>接下来配置网页。</p>',
+		'<p>公开教程</p><p>api_key:</p><p>FAKE_VALUE</p><p>接下来配置网页。</p>',
+	) as $tutorial ) {
+		maca_assert( '公开教程 [已省略] 接下来配置网页。' === $project->invoke( null, $tutorial, 49500 ), 'Native: keep the next public paragraph, not a quoted or multiline credential.' );
+	}
+	maca_assert( ! str_contains( (string) $project->invoke( null, '<p>password="unfinished</p><p>SYNTHETIC_ONLY</p>', 49500 ), 'SYNTHETIC_ONLY' ), 'Native: no resumption inside an unclosed quoted value.' );
+	maca_assert( '开头 [已省略] 中间 [已省略] 结尾' === $project->invoke( null, '<p>开头 token=FIRST</p><p>中间</p><p hidden>隐藏</p><p>密码：SECOND</p><p>结尾</p>', 49500 ), 'Native: recheck subsequent paragraphs and retain visibility exclusions.' );
+	maca_assert( null === $project->invoke( null, '<p>-----BEGIN RSA</p><p>PRIVATE KEY-----</p>', 49500 ), 'Native: paragraph breaks cannot bypass a private key header.' );
+	foreach ( array(
+		'<p>authorization: Basic</p><p>SYNTHETIC_ONLY</p>',
+		'<p>token=“first</p><p>SYNTHETIC_ONLY”</p>',
+		'<p>authorization: Bearer</p><p>SYNTHETIC_ONLY</p>',
+		'<p>token=one password:</p><p>SYNTHETIC_ONLY</p>',
+		'<p>password="escaped\\"</p><p>SYNTHETIC_ONLY</p>',
+		'<p>api_key=one&#10;SYNTHETIC_ONLY</p>',
+		'<p>api</p><p>key=SYNTHETIC_ONLY</p>',
+		'<p>token=one\\</p><p>SYNTHETIC_ONLY</p>',
+	) as $ambiguous ) {
+		maca_assert( ! str_contains( (string) $project->invoke( null, $ambiguous, 49500 ), 'SYNTHETIC_ONLY' ), 'Native: do not resume inside an incomplete assignment.' );
+	}
+	maca_assert( 'a b c' === $project->invoke( null, '<p>a</p><pre>b</pre><p>c</p>', 49500 ), 'Native: unchanged public text keeps its original spacing.' );
 	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
 	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample, 500 ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
 	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c', 500 ), 'Native: retain comparison operands.' );
@@ -1989,6 +2015,8 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( ! str_contains( $project->invoke( null, $sample . ' api_key=unsafe', 500 ), 'unsafe' ), 'Native: redact assignments even next to code.' );
 	maca_assert( 'before [已省略] after' === $project->invoke( null, 'before &lt;input value="a&gt;b" type="password"&gt; after', 500 ), 'Native: quoted angle brackets do not disclose attribute values or discard the tutorial.' );
 	maca_assert( 'before [已省略]' === $project->invoke( null, 'before &lt;input value="unfinished', 500 ), 'Native: drop an incomplete input without losing the public prefix.' );
+	maca_assert( 'a&lt;b&&c>d 后文' === $project->invoke( null, '<pre>a&lt;b&amp;&amp;c&gt;d</pre><p>后文</p>', 49500 ), 'Native: escape a comparison that would otherwise trip the wire HTML guard.' );
+	maca_assert( '模板 &lt;a href="&lt;?php echo 1; ?&gt;"&gt; 后文' === $project->invoke( null, '<pre>模板 &lt;a href="&lt;?php echo 1; ?&gt;"&gt;</pre><p>后文</p>', 49500 ), 'Native: a quoted template expression does not suppress later paragraphs.' );
 	maca_assert( 'a<b 时，计算 token 数量。后文应当保留。' === $project->invoke( null, 'a&lt;b 时，计算 token 数量。后文应当保留。', 500 ), 'Native: a comparison is not a literal credential tag.' );
 	foreach ( array( '&lt;add note="a&gt;b" key="password" value="SYNTHETIC_ONLY"/&gt;', '&lt;password&gt;SYNTHETIC_ONLY&lt;/password&gt;', '&lt;input value="SYNTHETIC_ONLY" type="PASSWORD"&gt;', '&lt;api_key&gt;SYNTHETIC_ONLY&lt;/api_key&gt;' ) as $literal ) {
 		foreach ( array( 500, 49500 ) as $limit ) {
