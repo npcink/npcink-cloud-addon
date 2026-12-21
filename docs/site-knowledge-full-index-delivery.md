@@ -8,12 +8,12 @@ The Addon remains a transport bridge:
 
 - WordPress is the source-content owner and selects at most 10,000 published
   typed post/page/media identities for one explicit administrator action.
-- The Addon plans batches against 600,000 escaped JSON bytes and at most 200 public manifests through the existing
+- New full cursors plan slices of four texts or one image. Only explicit `start` may combine unsent text slices (up to 20) through the existing
   `POST /v1/runtime/execute` contract.
 - The administrator request only records one bounded local delivery cursor and
   schedules the existing Site Knowledge flush hook. Each Cron invocation sends
   or polls at most one Cloud batch, so a large corpus does not hold the
-  administrator HTTP request open across many Cloud calls. Long bodies increase the batch count.
+  administrator HTTP request open across many Cloud calls. The final encoded request is still checked before sending.
 - A rebuild's first batch uses `sync_mode=rebuild` with empty `post_ids`, so
   Cloud clears the site's previous index before indexing that batch. Remaining
   batches use `sync_mode=refresh`.
@@ -39,6 +39,110 @@ Cloud continues to own queued execution, index lifecycle, vector storage,
 embedding execution, freshness, and diagnostics. Every request remains
 `suggestion_only` and cannot write WordPress content.
 
+## Customer machine load budget
+
+### 新增投递路径的资源评审
+
+- 先列出谁承担成本：访客请求、编辑保存、后台展示还是后台任务。前台与编辑路径只做必要的本地判断与有界记录；不要同步遍历正文或等待 Cloud。
+- 同时测首批和峰值：记录首次调度延迟、单轮访客请求数、响应字节、重试次数和完成轮数。区分访客读取与 Cloud 请求，明确样本规模、类型及缓存条件。不能以平均速度掩盖某一轮的集中负载。
+- 正常、慢响应、REST 不可用、恢复四种路径都要证明能继续且不漏不重。只调整未尝试的工作，保留回执身份。节流不靠占住 PHP 进程等待，也不因打开进度页加速。
+- 数值预算见下文。调整时一并更新回归样本与权衡说明；[复盘](site-knowledge-retrospective-2026-12-21.md)中的单次测量不是所有站点的承诺。
+
+### Delivery limits and observations
+
+- Save hooks buffer changes, never render pages. When full, use ID-only queries
+  to find evictable edits instead of loading up to 500 bodies. Full planning
+  requests IDs and attachment parent IDs only. Check actual public eligibility
+  again at delivery; selection is not permission.
+- Except for adaptive `start`, the next successful non-final full batch or ordinary remainder is scheduled
+  60 seconds later. WP-Cron may run later. This is a scheduling interval, not
+  a global lock or a guaranteed time limit. No sleeping PHP worker. Receipt
+  polling, failure backoff, explicit resumption and withdrawals remain separate.
+- Enabling delivery is not a start request. An explicit `start` makes the first
+  event due immediately (no inline visitor reads). Core can spawn Cron at shutdown;
+  traffic, Cron configuration and locks can delay it. An ordinary `refresh` can
+  become searchable after Cloud commits that batch, not merely after submission.
+  Automatic maintenance publishes only at completion. No readiness is inferred
+  from a receipt or a count. Rebuild still requires separate confirmation.
+- Start tries up to 12 consecutive same-type texts in one anonymous collection,
+  rising to 20 after two fast reads (<350 ms and <300,000 encoded bytes).
+  Fast reads target 10 seconds until next batch or first receipt check; moderate
+  reads target 25 seconds until next batch. At 800 ms, 512 KiB response,
+  incomplete data, >600,000 encoded bytes or fallback, keep only the first
+  slice and target 60 seconds. Slow submissions (>=2 seconds), retries and
+  repeated polls also slow subsequent batches. No extra benchmark requests.
+  Pin merged slices before sending; retries never regroup attempted IDs.
+  The initial batch count can grow or shrink. Progress uses items in confirmed
+  batches divided by planned items, not the number of batches.
+- Start uses the most recently modified public content first, without a picker
+  or a separate candidate query. Existing exclusions still apply.
+- On an unavailable REST route, a new start window or a buffered edit attempts
+  just the first page. Persist the split before submission, keep the tail in
+  order, and recheck edits after sending. Fixed rebuilds and already attempted
+  windows never change shape. A normal visible admin Heartbeat gives Core a
+  chance to dispatch due Cron events. After two minutes overdue the status
+  explains the wait, without spawning Cron, speeding up Heartbeat or polling Cloud.
+- One anonymous request has a three-second timeout and a 1 MiB response cap.
+  Never expand a REST-denied group larger than four into individual pages.
+  Existing cursors keep their batch identities. Oversized legacy/caller groups
+  may fail closed and require a smaller new selection, not silent truncation.
+  Native article delivery stops after one non-withdrawal per callback.
+- In a 200-post, single-type REST-denied fixture the first full callback went
+  from 208 visitor requests to 2; buffered edits went from 52 to 4 (including
+  the post-send recheck). Not global maxima: mixed routes, oversized responses,
+  comments and Cloud traffic differ. Small slices trade more total batch calls
+  and longer rebuilds for lower peaks. Ordinary edits remain buffered during
+  a full operation. Prefer incremental refresh over unnecessary rebuilds.
+- Roll back by pausing delivery and draining or reconciling outstanding receipts
+  before reverting the pacing commit. Never renumber an active cursor.
+
+## Anonymous WordPress delivery (candidate based on `23e9e43`)
+
+- The installed official AI plugin 1.6.0 `Read_Content_Bodies` runs `the_content`
+  with the caller's privileges. It is not an anonymous reader. WordPress Core's
+  posts, pages, comments and media collections render `context=view` in a
+  separate same-origin HTTPS request without login cookies, auth headers or
+  redirects. Request only the selected IDs (25 per read); bisect oversized
+  responses only within a four-item slice. No loopback on save, admin searches or full-index planning.
+- This replaces delivery of database text and administrator-derived excerpts,
+  including ordinary edits, full batches, restore and Toolbox refresh. The
+  posted text/hash from Toolbox is not proof of guest access. Use guest titles,
+  body, link, embedded terms and comment content. Generate excerpts only from
+  the cleaned body: Core's automatic excerpt can flatten hidden markup. Do not
+  send an auto-caption for attachments with no explicit caption. Separate visual
+  evidence, user-invoked editing and the development media grant remain distinct.
+- For posts and pages only, REST 401/403/404/405/410 permits one anonymous
+  same-origin HTTPS GET per selected permalink. Like Toolkit's public-page
+  reader, a request-specific marker identifies exactly one singular main-loop
+  `the_content` output in the returned HTML. No new endpoint, administrator
+  rendering or theme selector. A page title may include the site name; terms
+  are not inferred. Missing, duplicate or stale markers (including stripped
+  comments or cached pages), multipage output and empty bodies fail closed.
+  A successful REST response with a missing/protected row, a redirect, timeout,
+  TLS failure, 429 or 5xx is **not** a reason to try another path. Comments
+  and attachment metadata still require anonymous REST; if required by a
+  batch, their absence blocks that batch. Large sites should prefer REST for
+  batched reads. Reverting the fallback commit restores REST-only collection.
+- Anonymous REST visibility is not a simulation of all theme CSS or JavaScript.
+  Membership restrictions must also apply to Core REST. Sites without same-origin
+  HTTPS, DOM or a working loopback cannot substitute
+  database text. Unavailable, protected and mismatched rows stop collection;
+  they are not delete evidence. Custom types without a verified route have no
+  fallback. A later batch failing cannot undo earlier accepted rebuild batches.
+- Ordinary buffer writes compare the exact serialized snapshot; inserts cannot
+  overwrite a simultaneous writer. Prefer withdrawals on overflow. Keep the
+  existing 500/200 bounds and report dropped changes when capacity is exhausted.
+  Reclaim stopped native refresh markers under pressure without retrying paid
+  work or evicting the current owner. Old snapshots that no longer match the
+  guest view are not replayed; unresolved writers require receipt reconciliation.
+- Regression: `php tests/behavior-site-knowledge-change-bridge.php`, plus
+  `tests/integration/site-knowledge-mysql.php` on a disposable MySQL 8.4 site.
+  Before rollout verify real site TLS, guest-vs-member output and Cloud receipts.
+  No historical purge or automatic rebuild. On rollback pause delivery first,
+  preserve receipts and restore the prior package; do not restart raw delivery.
+  Reopen the reader choice only on an upstream anonymous contract or a concrete
+  site failure, not by adding theme-specific parsers.
+
 ## Refresh replacement and explicit withdrawal (2026-10-28 candidate)
 
 Ordinary refresh sends prepared public sources for replacement. An omitted
@@ -61,7 +165,7 @@ re-reads each comment: approved public content is sanitized and capped at 1,800
 UTF-8 bytes; missing/unapproved comments produce exact `withdrawn_comment_ids`.
 A parent mismatch fails collection. The revision participates in the existing
 in-flight fingerprint, so a new comment change cannot be acknowledged by an
-older payload. A normal batch contains at most 25 parents and 200 comments.
+older payload. A normal edit batch contains at most four parents and 25 comment changes. Only matching sent revisions are acknowledged; later revisions and unsent identities keep their parent buffered.
 Overflow uses the existing `dropped_count` attention diagnostic; this bounded
 bridge does not guarantee lossless capture under overflow or durable-storage limits.
 Comment and post withdrawals are excluded from a split pure-media payload.
@@ -202,7 +306,7 @@ blocked 写成完成。
 无 parent 的图片本批保守不选。发送真实 url/title/alt/caption/description/modified_gmt
 及稳定 metadata fingerprint；无可索引文本则拒绝，不造 visual_summary、不抓图、不 OCR。
 
-full 使用同一 typed cursor，总上限 10,000、每批最多 200；post/page 批次之后发送图片
+full 使用同一 typed cursor，总上限 10,000、初始切片最多 4 篇正文或 1 张图片，仅管理员明确开始的非破坏性 start 可按匿名读取表现合并未发送的同类型正文至最多 20 篇；post/page 批次之后发送图片
 批次，首次 rebuild 清理后仍会交付合格图片。图片不进入 wire post_ids，恢复图片发送
 pure media_items refresh，避免清理父文章。普通混合 buffer 也先拆纯图片，再投递文字。
 post/page 恢复读取 Cloud comments_enabled，按当前公开批准评论的真实父关联生成内容；
@@ -258,7 +362,7 @@ operation can plan a fresh manifest after the old operation is resolved.
 Large restore selections also retain the existing payload/durability guard.
 Rebuild is still explicitly destructive; prefer refresh for safe replacement.
 
-Local behavior covers 605 Chinese long bodies through byte-sized batches,
+Local behavior covers 605 Chinese long bodies through bounded batches,
 late tail facts, UTF-8 boundaries, explicit partial delivery, accepted-run body
 compaction, and exact lost-response replay retention. This is local evidence,
 not CI, M4, production or customer relevance acceptance.

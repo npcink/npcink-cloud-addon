@@ -265,7 +265,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				self::redirect_to_page( 'status' );
 			}
 			if ( $first_connection ) {
-				set_transient( self::FIRST_CONNECTION_TRANSIENT, 1, 10 * MINUTE_IN_SECONDS );
+				set_transient( self::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 10 * MINUTE_IN_SECONDS );
 			}
 			self::maybe_prompt_for_monitoring_consent( $was_verified );
 

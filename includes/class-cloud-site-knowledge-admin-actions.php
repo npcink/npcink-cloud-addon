@@ -162,12 +162,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 			switch ( $operation ) {
 				case 'start':
 					$code = 'indexing_scheduled';
-					$message = sprintf(
-						/* translators: 1: public content item count, 2: bounded delivery batch count. */
-						__( 'Site Knowledge indexing delivery scheduled: %1$d public content items in %2$d batches.', 'npcink-cloud-addon' ),
-						$selected,
-						$batch_count
-					);
+					$message = __( 'Content changes are waiting to be sent automatically.', 'npcink-cloud-addon' );
 					break;
 				case 'rebuild':
 					$code = 'rebuild_scheduled';

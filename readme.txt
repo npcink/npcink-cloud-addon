@@ -2,7 +2,7 @@
 Contributors: muze233
 Tags: npcink, cloud, ai, hosted runtime
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 0.4.5
 License: GPL-2.0-or-later

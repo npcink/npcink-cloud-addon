@@ -1204,6 +1204,40 @@ $idle_delivery = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 $idle_delivery['buffer_count'] = 0;
 $idle_delivery['maintenance_status'] = 'completed';
 $idle_delivery['maintenance_active'] = false;
+$active = array_merge( $idle_delivery, array(
+	'manual_delivery' => true, 'maintenance_active' => true, 'maintenance_status' => 'delivering',
+	'last_index_action' => 'start', 'last_index_action_status' => 'delivering',
+	'last_index_action_sent_count' => 12, 'last_index_action_selected_count' => 60,
+) );
+ob_start();
+$site_knowledge_renderer->invoke( null, $active, Npcink_Cloud_Addon_Settings::get_settings(), true );
+$progress_html = (string) ob_get_clean();
+maca_assert( str_contains( $progress_html, 'Delivery progress: 12 of 60 items' ) && str_contains( $progress_html, '<progress max="100" value="20"' ) && ! str_contains( $progress_html, '>Start indexing<' ), 'Active progress uses confirmed items, not mutable batch counts or quota.' );
+$heartbeat = static function () {
+	return Npcink_Cloud_Settings_Page::delivery_heartbeat( array(), array( 'npcink_delivery' => '1' ), 'settings_page_npcink-cloud-addon' );
+};
+$GLOBALS['maca_manage_options'] = false;
+maca_assert( ! $heartbeat(), 'Heartbeat requires administrator capability.' );
+$GLOBALS['maca_manage_options'] = true;
+$option = Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION;
+$original_options = $GLOBALS['maca_options'];
+$requests_before = count( $GLOBALS['maca_http_requests'] );
+foreach ( array( 'queued', 'delivering', 'retrying', 'blocked', 'completed' ) as $phase ) {
+	$active['last_index_action_status'] = $phase;
+	$GLOBALS['maca_options'][ $option ] = $active;
+	$payload = $heartbeat()['npcink_delivery'];
+	maca_assert( 20 === $payload['percent'] && 4 === count( $payload ) && $payload['finished'] === in_array( $phase, array( 'blocked', 'completed' ), true ) && ( 'retrying' !== $phase || str_contains( $payload['note'], 'retry automatically' ) ), 'Local heartbeat projection: ' . $phase );
+}
+$hook = Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK;
+$saved_events = $GLOBALS['maca_scheduled_events'];
+$GLOBALS['maca_scheduled_events'][ $hook ] = time() - 180;
+$GLOBALS['maca_options'][ $option ]['last_index_action_status'] = 'delivering';
+maca_assert( str_contains( $heartbeat()['npcink_delivery']['note'], 'quiet sites' ) && $GLOBALS['maca_scheduled_events'][ $hook ] < time(), 'Heartbeat explains overdue work without running or rescheduling it.' );
+$GLOBALS['maca_options'][ $option ]['last_index_action_status'] = 'retrying';
+maca_assert( str_contains( $heartbeat()['npcink_delivery']['note'], 'retry automatically' ), 'A scheduled retry retains its own explanation.' );
+$GLOBALS['maca_scheduled_events'] = $saved_events;
+$GLOBALS['maca_options'] = $original_options;
+maca_assert( $requests_before === count( $GLOBALS['maca_http_requests'] ), 'Delivery progress never contacts Cloud.' );
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';
 ob_start();
 $site_knowledge_renderer->invoke( null, $idle_delivery, Npcink_Cloud_Addon_Settings::get_settings(), true );
@@ -1767,7 +1801,13 @@ $render_beginner_overview = static function ( array $entitlement = array( 'avail
 	$beginner_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), $entitlement, array(), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(), true );
 	return (string) ob_get_clean();
 };
-set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
+set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
+$owner = get_current_user_id();
+$GLOBALS['maca_current_user_id'] = $owner + 1;
+maca_assert( ! str_contains( $render_beginner_overview(), 'Choose or create a post' ), 'Onboarding: another administrator cannot consume the invitation.' );
+$GLOBALS['maca_current_user_id'] = $owner;
+$render_beginner_overview( array( 'available' => true, 'stale' => true ) );
+maca_assert( $owner === get_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ), 'Onboarding: a hidden card does not consume the invitation.' );
 $first_editor_step = $render_beginner_overview();
 $repeat_editor_step = $render_beginner_overview();
 $beginner_dom = new DOMDocument();
@@ -1782,12 +1822,12 @@ $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 1 === $beginner_xpath->query( '//*[@data-npcink-overview-ready and @hidden]//a[contains(@href,"post-new.php")]' )->length, 'Beginner onboarding: a stale read retains the editor entry inside the status region that refresh reveals.' );
 maca_assert( false !== strpos( $repeat_editor_step, 'View plan details in Cloud' ), 'Beginner credits: missing cycle dates do not hide the Cloud plan entry.' );
 unset( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
-set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
+set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
 $missing_ai = $render_beginner_overview();
 maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'Enable the features you want' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
 $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] = true;
 $GLOBALS['maca_beginner_edit_posts'] = false;
-set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, true, 60 );
+set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
 $cannot_edit = $render_beginner_overview();
 maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'Enable the features you want' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
 $GLOBALS['_registered_pages'] = $beginner_registered_pages;

@@ -78,6 +78,8 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 
 ## History (dated closeouts, retrospectives, handoffs)
 
+- [站点知识库：降低决策成本与资源占用](site-knowledge-retrospective-2026-12-21.md) — 十二条经验、问题去向与重开条件。
+
 - [Workspace 与 Smart Ask 的 Flash 评估](wordpress-ai-workspace-flash-evaluation.md) — 合成任务、真实推理与验收边界。
 - [WordPress AI native image-generation acceptance](history/wordpress-ai-image-generation-native-acceptance-2026-12-10.md) — official browser preview, Cloud run and Provider receipts, DNS failure and bounded recovery.
 - [Overview recovery audit follow-up](admin-overview-recovery-followup-2026-12-03.md) —

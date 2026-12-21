@@ -268,7 +268,7 @@ maca_assert(
 
 foreach (
 	array(
-		'start' => array( 'indexing_scheduled', 'Site Knowledge indexing delivery scheduled: 401 public content items in 3 batches.' ),
+		'start' => array( 'indexing_scheduled', 'Content changes are waiting to be sent automatically.' ),
 		'rebuild' => array( 'rebuild_scheduled', 'Site Knowledge rebuild delivery scheduled: 401 public content items in 3 batches.' ),
 	) as $operation => $expectation
 ) {

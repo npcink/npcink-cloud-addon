@@ -270,3 +270,32 @@ test('usage refresh moves quota warnings, dates and image capacity together, and
 	assert.equal(capability.innerHTML, 'Vision is unavailable');
 	assert.equal(ready.hidden, true);
 });
+
+test('delivery follows visible Core heartbeats only and stops on completion', () => {
+	const events = {};
+	const fields = { strong: node(), span: node(), p: node(), progress: node() };
+	const panel = node();
+	const nodes = { '[data-npcink-delivery]': panel };
+	panel.querySelector = (key) => fields[key];
+	panel.removeAttribute = () => delete nodes['[data-npcink-delivery]'];
+	let page;
+	const result = run('admin-site-knowledge.js', nodes, { jQuery(doc) {
+		page = doc;
+		return { on(name, callback) { events[name.split('.')[0]] = callback; return this; } };
+	} }, []);
+	const data = {};
+	page.hidden = true;
+	events['heartbeat-send']({}, data);
+	assert.deepEqual(data, {});
+	page.hidden = false;
+	events['heartbeat-send']({}, data);
+	assert.equal(data.npcink_delivery, 1);
+	events['heartbeat-tick']({}, { npcink_delivery: { label: '12 / 60', percent: 20, note: 'Sending' } });
+	assert.equal(fields.progress.value, 20);
+	events['heartbeat-tick']({}, { npcink_delivery: { label: '60 / 60', percent: 100, note: 'Delivered', finished: true } });
+	assert.equal(fields.p.textContent, 'Delivered');
+	const after = {};
+	events['heartbeat-send']({}, after);
+	assert.deepEqual(after, {});
+	assert.equal(result.calls(), 0);
+});

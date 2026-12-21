@@ -37,6 +37,44 @@ maca_assert( array( 'post:125' ) === array_keys( $taxonomy_only['items'] ) && em
 foreach ( array( '#0', '#0125', '#-1', '#125x', '#128', '#129', '#999999999999999999999999999' ) as $invalid_id ) {
 	maca_assert( empty( Npcink_Cloud_Site_Knowledge_Admin_Projection::source_selection_page( $invalid_id, 1, false )['items'] ), 'Source search: invalid or overflowing #ID never falls back to a broad title search.' );
 }
+( static function () {
+	$options = $GLOBALS['maca_options'];
+	$transients = $GLOBALS['maca_transients'];
+	$posts = $GLOBALS['maca_posts'];
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	maca_seed_settings( true );
+	$GLOBALS['maca_posts'] = array();
+	for ( $id = 1; $id <= 12; ++$id ) { maca_add_public_post_fixture( $id ); }
+	$GLOBALS['maca_posts'][1]->post_title = 'How to prepare <b>tea</b>';
+	$GLOBALS['maca_posts'][2]->post_password = 'protected';
+	$GLOBALS['maca_posts'][3]->post_status = 'draft';
+	$excluded = array( 'post:4' => array( 'source_type' => 'post', 'source_id' => 4, 'state' => 'excluded' ) );
+	$GLOBALS['maca_options'][ $b::MAINTENANCE_OPTION ] = array( '_lifecycle' => array( 'scopes' => array( $b::lifecycle_scope() => array( 'sources' => $excluded ) ) ) );
+	$key = 'npcink_cloud_site_knowledge_status_' . md5( 'https://cloud.example.test|site_test|key_test' );
+	$GLOBALS['maca_transients'][ $key ] = array( 'available' => true, 'indexed_documents' => 0, 'fresh_until' => gmdate( 'c', time() + 300 ) );
+	$render = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_site_knowledge_summary' );
+	if ( PHP_VERSION_ID < 80100 ) { $render->setAccessible( true ); }
+	$queries = $GLOBALS['maca_post_queries'] ?? array();
+	ob_start();
+	$render->invoke( null, array( 'delivery_enabled' => true ), Npcink_Cloud_Addon_Settings::get_settings(), true );
+	$html = (string) ob_get_clean();
+	maca_assert( $queries === ( $GLOBALS['maca_post_queries'] ?? array() ) && 1 === substr_count( $html, 'value="start"' ) && ! str_contains( $html, 'site_knowledge_first' ) && ! str_contains( $html, 'How to prepare' ), 'Starting requires one action without a post picker.' );
+	$hook = 'npcink_cloud_addon_site_knowledge_post_types';
+	$filters = $GLOBALS['maca_filters'];
+	add_filter( $hook, static fn() => array( 'book' ) );
+	maca_add_public_post_fixture( 13, 'book' );
+	$b::handle_saved_post( 13, get_post( 13 ) );
+	$b::handle_comment_posted( 91, 1, array( 'comment_post_ID' => 13 ) );
+	maca_assert( is_wp_error( $b::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $b::health_snapshot()['buffer_count'], 'Unsupported-only filters cannot widen the plan or block the edit buffer.' );
+	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
+	$b::request_manual_index_operation( 'start' );
+	$GLOBALS['maca_filters'] = $filters;
+	$ids = array_column( array_merge( ...maca_legacy_full_cursor()['typed_batches'] ), 'source_id' );
+	maca_assert( array_merge( array( 1 ), range( 5, 12 ) ) === $ids, 'Automatic ordering respects exclusions and visibility.' );
+	$GLOBALS['maca_options'] = $options;
+	$GLOBALS['maca_transients'] = $transients;
+	$GLOBALS['maca_posts'] = $posts;
+} )();
 $selection_sources = array();
 for ( $id = 1; $id <= 25; $id++ ) { $selection_sources['post:' . $id] = array( 'source_type' => 'post', 'source_id' => $id, 'state' => 2 === $id ? 'pending_delete' : ( 3 === $id ? 'restore_pending' : 'excluded' ) ); }
 $selection_sources['post:999'] = array( 'source_type' => 'post', 'source_id' => 999, 'state' => 'excluded' );

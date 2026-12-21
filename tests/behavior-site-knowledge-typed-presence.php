@@ -309,7 +309,7 @@ maca_assert( isset( $image_input['media_items'] ) && ! isset( $image_input['post
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
 $full = maca_legacy_full_cursor();
-maca_assert( 2 === count( $full['typed_batches'] ) && 'media' === $full['typed_batches'][1][0]['source_type'] && array( 42 ) === $full['post_ids'], 'K01-07 full typed cursor retains images after the first clear without putting them in post_ids.' );
+maca_assert( 2 === $full['planned_items'] && 2 === count( $full['typed_batches'] ) && 'media' === $full['typed_batches'][1][0]['source_type'] && array( 42 ) === $full['post_ids'], 'K01-07 full typed cursor retains images after the first clear without putting them in post_ids.' );
 
 // Serialized CAS stale-owner path; the test branch models conditional SQL, not real MySQL.
 $cas = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'compare_and_swap_delivery_state' ); $cas->setAccessible( true );
@@ -1085,3 +1085,18 @@ maca_assert( $stored['source_fingerprint'] === $uncertain['source_fingerprint'],
 unlink( $local_file ); rmdir( $upload_base );
 
 require_once __DIR__ . '/behavior-site-knowledge-receipt-recovery.php';
+
+// Guest metadata can differ from the values available to the local administrator.
+$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
+$GLOBALS['maca_posts'][501]->post_excerpt = '';
+$GLOBALS['guest_filter'] = static function ( $row ) {
+	$row['caption']['rendered'] = 'AUTO_EXCERPT_LEAK';
+	$row['description']['rendered'] = 'Guest description<div hidden>MEMBER_ONLY</div>';
+	$row['alt_text'] = 'Guest alternative';
+	return $row;
+};
+Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_attachment_change( 501 );
+maca_run_site_knowledge_flush();
+$guest_image = $cloud->mutations[0]['input']['media_items'][0];
+maca_assert( '' === $guest_image['caption'] && 'Guest description' === $guest_image['description'] && 'Guest alternative' === $guest_image['alt'], 'Guest view: omit auto-caption and use only rendered attachment metadata.' );
+unset( $GLOBALS['guest_filter'], $GLOBALS['wpdb'] );
