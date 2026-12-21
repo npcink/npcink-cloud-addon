@@ -58,6 +58,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		private static array $post_document_memo = array();
 		private static array $guest_media = array();
+		private static bool $guest_pressure = false;
 
 		/**
 		 * Registers content change hooks and delivery cron hooks.
@@ -528,6 +529,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$args['sslcertificates'] = $ca;
 			}
 			if ( '' !== $token ) {
+				self::$guest_pressure = true;
 				$args['headers'] = array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html', 'Cache-Control' => 'no-cache' );
 			} elseif ( isset( $target['query'] ) ) {
 				// Core uses ?rest_route=... when pretty permalinks are disabled.
@@ -539,6 +541,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$status = (int) wp_remote_retrieve_response_code( $response );
 			if ( 200 !== $status ) { return null; }
 			$bytes = wp_remote_retrieve_body( $response );
+			if ( strlen( $bytes ) >= 524288 ) { self::$guest_pressure = true; }
 			if ( strlen( $bytes ) >= $args['limit_response_size'] ) { $oversize = true; return null; }
 			return $bytes;
 		}
@@ -1001,6 +1004,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'attempts' => 0,
 				'created_at' => gmdate( 'c' ),
 			);
+			if ( 'start' === $operation ) { $cursor['read_window'] = 12; }
 			if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
 				return new WP_Error(
 					'cloud_site_knowledge_delivery_in_progress',
@@ -1008,7 +1012,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					array( 'status' => 409 )
 				);
 			}
-			self::schedule_flush( 1 );
+			// WordPress 7 checks due events on shutdown, including low-traffic sites.
+			self::schedule_flush( 'start' === $operation ? 0 : 1 );
 
 			return self::record_manual_operation_queued( $operation, count( $post_ids ), $batch_count );
 		}
@@ -1153,6 +1158,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::record_manual_operation_progress( $cursor, 'completed', 0, $status );
 			}
 
+			if ( 'admin_start' === $operation_source && ! empty( $cursor['read_window'] ) && empty( $cursor['window_pinned'] )
+				&& empty( $cursor['pending_run_id'] ) && ! empty( $cursor['typed_batches'][ $batch_index ] ) ) {
+				if ( ! self::prepare_start_window( $cursor ) ) {
+					self::schedule_flush( self::RETRY_SECONDS );
+					return self::get_status();
+				}
+				$batch_count = $cursor['batch_count'];
+			}
 			$typed_batch = $cursor['typed_batches'][ $batch_index ] ?? array();
 			$batch = empty( $typed_batch ) ? array_slice( $post_ids, $batch_index * self::MANUAL_INDEX_POSTS, self::MANUAL_INDEX_POSTS ) : array_column( $typed_batch, 'source_id' );
 			$raw_pending_run_id = $cursor['pending_run_id'] ?? '';
@@ -1214,6 +1227,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					'is_final' => $is_final,
 				);
 			}
+			$dispatch_started = hrtime( true );
 			$result = self::request_site_knowledge_sync(
 				$sync_mode,
 				$is_first_rebuild_batch ? array() : $batch,
@@ -1228,6 +1242,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$result = is_array( $result ) ? $result : array();
+			$slow_dispatch = hrtime( true ) - $dispatch_started >= 2000000000;
 			$run_id = self::cloud_run_id( $result );
 			if ( self::has_cloud_run_id( $result ) && '' === $run_id ) {
 				return self::record_full_index_delivery_failure(
@@ -1237,6 +1252,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			if ( '' !== $run_id ) {
 				$expected_cursor = $cursor;
+				if ( $slow_dispatch && isset( $cursor['read_window'] ) ) {
+					$cursor['read_pause'] = self::BATCH_PAUSE;
+					$cursor['read_window'] = self::BACKGROUND_ITEMS;
+					$cursor['fast_reads'] = 0;
+				}
 				$cursor['pending_run_id'] = $run_id;
 				$cursor['status'] = 'delivering';
 				$cursor['poll_generation'] = 0;
@@ -1244,12 +1264,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
 					return self::get_status();
 				}
-				self::schedule_flush( 30 );
+				self::schedule_flush( ! empty( $cursor['window_pinned'] ) && 10 === $cursor['read_pause'] ? 10 : 30 );
 				$status = self::record_delivery_result( true, 0, '' );
 				return self::record_manual_operation_progress( $cursor, 'delivering', 0, $status );
 			}
 
-			return self::complete_full_index_delivery_batch( $cursor, count( $batch ) );
+			return self::complete_full_index_delivery_batch( $cursor, count( $batch ), $slow_dispatch );
 		}
 
 		/**
@@ -1257,13 +1277,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 *
 		 * @param array<string,mixed> $cursor Delivery cursor.
 		 * @param int                 $sent Sent public document count.
+		 * @param bool $slow_dispatch Whether submission took at least two seconds.
 		 * @return array<string,mixed>
 		 */
-		private static function complete_full_index_delivery_batch( array $cursor, int $sent ): array {
+		private static function complete_full_index_delivery_batch( array $cursor, int $sent, bool $slow_dispatch = false ): array {
 			$expected_cursor = $cursor;
 			$batch_index = absint( $cursor['next_batch'] ?? 0 );
 			$batch_count = max( 1, absint( $cursor['batch_count'] ?? 1 ) );
 			$is_final = $batch_index === $batch_count - 1;
+			$pause = $cursor['read_pause'] ?? self::BATCH_PAUSE;
+			if ( isset( $cursor['read_window'] ) && ( $slow_dispatch || ! empty( $cursor['attempts'] ) || ! empty( $cursor['poll_generation'] ) ) ) {
+				$cursor['fast_reads'] = 0;
+				$cursor['read_window'] = self::BACKGROUND_ITEMS;
+				$pause = self::BATCH_PAUSE;
+			}
+			unset( $cursor['window_pinned'], $cursor['read_pause'], $cursor['poll_generation'] );
 			$cursor['next_batch'] = $batch_index + 1;
 			$cursor['attempts'] = 0;
 			$cursor['status'] = $is_final ? 'completed' : 'delivering';
@@ -1280,7 +1308,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
 					return self::get_status();
 				}
-				self::schedule_flush( self::BATCH_PAUSE );
+				self::schedule_flush( $pause );
 			}
 
 			$status = self::record_delivery_result( true, $sent, '' );
@@ -1764,7 +1792,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 		/** Read only requested identities, as a separate visitor; context=view alone is not anonymous. */
-		private static function guest_rows( string $route, array $ids ): array {
+		private static function guest_rows( string $route, array $ids, array $required = array() ): array {
 			$fields = array(
 				'posts' => 'id,type,status,title,content,link,_links,_embedded',
 				'pages' => 'id,type,status,title,content,link',
@@ -1776,7 +1804,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$query = '?context=view&_fields=' . $fields[ $route ] . '&include=' . implode( ',', array_map( 'absint', $chunk ) ) . '&per_page=' . count( $chunk );
 				$oversize = false;
 				$fallback_ids = in_array( $route, array( 'posts', 'pages' ), true ) ? $chunk : array();
+				if ( $required ) { $fallback_ids = array_values( array_intersect( $fallback_ids, $required ) ); }
 				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize );
+				if ( $oversize && $required && count( $chunk ) > self::BACKGROUND_ITEMS ) {
+					return self::guest_rows( $route, $fallback_ids );
+				}
 				if ( $oversize && count( $chunk ) > 1 && count( $chunk ) <= self::BACKGROUND_ITEMS ) {
 					foreach ( array_chunk( $chunk, (int) ceil( count( $chunk ) / 2 ) ) as $half ) {
 						$rows += self::guest_rows( $route, $half );
@@ -1794,7 +1826,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Only invoked for the current delivery, never while planning a site-wide cursor. */
-		private static function prime_documents( array $ids ): void {
+		private static function prime_documents( array $ids, array $required = array() ): void {
 			$groups = array();
 			$attachments = array();
 			foreach ( $ids as $id ) {
@@ -1809,7 +1841,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			self::$guest_media = self::guest_rows( 'media', $attachments ) + self::$guest_media;
 			foreach ( $groups as $type => $group ) {
-				foreach ( self::guest_rows( $type . 's', $group ) as $id => $row ) {
+				foreach ( self::guest_rows( $type . 's', $group, $required ) as $id => $row ) {
 					$post = get_post( $id );
 					if ( ! self::is_public_post( $post ) || $type !== $post->post_type || $type !== ( $row['type'] ?? null )
 						|| 'publish' !== ( $row['status'] ?? null ) || false !== ( $row['content']['protected'] ?? null ) ) { continue; }
@@ -1966,7 +1998,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return;
 			}
 
-			$timestamp = time() + max( 1, $delay );
+			$timestamp = time() + max( 0, $delay );
 			$next = wp_next_scheduled( self::FLUSH_HOOK, $args );
 			if ( false === $next ) {
 				wp_schedule_single_event( $timestamp, self::FLUSH_HOOK, $args );
@@ -3125,6 +3157,50 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( 0 === --$remaining ) { break; }
 			}
 			return $batches;
+		}
+
+		/** Combine only unsent refresh slices. Maintenance counts and attempted keys never move. */
+		private static function prepare_start_window( array &$cursor ): bool {
+			$index = $cursor['next_batch'];
+			$first = $cursor['typed_batches'][ $index ];
+			if ( 'media' === $first[0]['source_type'] ) { return true; }
+			$expected = $cursor;
+			$window = $first;
+			$type = $first[0]['source_type'];
+			$limit = min( 20, (int) $cursor['read_window'] );
+			// Only speculate on a single REST collection. Never multiply page requests.
+			if ( 1 === count( array_unique( array_column( $first, 'source_type' ) ) ) ) {
+				for ( $i = $index + 1; $i < $cursor['batch_count']; ++$i ) {
+					$more = $cursor['typed_batches'][ $i ];
+					if ( count( $window ) + count( $more ) > $limit || array_diff( array_column( $more, 'source_type' ), array( $type ) ) ) { break; }
+					$window = array_merge( $window, $more );
+				}
+			}
+			self::$guest_pressure = false;
+			$started = hrtime( true );
+			self::prime_documents( array_column( $window, 'source_id' ), array_column( $first, 'source_id' ) );
+			$elapsed = hrtime( true ) - $started;
+			$pressure = self::$guest_pressure || $elapsed >= 800000000;
+			$accepted = 0;
+			$bytes = 0;
+			foreach ( $window as $item ) {
+				$doc = self::$post_document_memo[ $item['source_id'] ] ?? null;
+				if ( ! $doc ) { break; }
+				$bytes += strlen( (string) wp_json_encode( $doc ) ) + 32;
+				if ( $bytes > 600000 ) { break; }
+				++$accepted;
+			}
+			$pressure = $pressure || $accepted < count( $window );
+			if ( ! $pressure && count( $window ) > count( $first ) ) {
+				array_splice( $cursor['typed_batches'], $index, (int) ceil( count( $window ) / self::BACKGROUND_ITEMS ), array( $window ) );
+				$cursor['batch_count'] = count( $cursor['typed_batches'] );
+			}
+			$fast = ! $pressure && $elapsed < 350000000 && $bytes < 300000;
+			$cursor['fast_reads'] = $fast ? min( 2, ( $cursor['fast_reads'] ?? 0 ) + 1 ) : 0;
+			$cursor['read_window'] = $pressure ? self::BACKGROUND_ITEMS : ( 2 === $cursor['fast_reads'] ? 20 : 12 );
+			$cursor['read_pause'] = $pressure ? self::BATCH_PAUSE : ( $fast ? 10 : 25 );
+			$cursor['window_pinned'] = true;
+			return self::compare_and_swap_full_index_delivery_cursor( $expected, $cursor );
 		}
 
 		/** Pack only the current edit slice against actual escaped wire bytes. */

@@ -1022,15 +1022,15 @@ maca_assert(
 );
 maca_queue_site_knowledge_inline_success( 51 );
 $first_recovery_batch = maca_run_site_knowledge_flush();
-maca_assert( 4 === $first_recovery_batch['last_index_action_sent_count'] && wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ) >= time() + 59, 'Low load: progress follows the actual slice and the next batch is scheduled a minute later.' );
-for ( $i = 1; $i < 51; $i++ ) { $final_recovery_batch = maca_run_site_knowledge_flush(); }
+maca_assert( 12 === $first_recovery_batch['last_index_action_sent_count'] && wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ) <= time() + 10, 'Start: progress follows the merged first slice and a fast read shortens the next delay.' );
+for ( $i = 1; $i < 51 && maca_legacy_full_cursor(); $i++ ) { $final_recovery_batch = maca_run_site_knowledge_flush(); }
 $recovery_body = json_decode( (string) $GLOBALS['maca_http_requests'][0]['args']['body'], true );
 maca_assert(
 	11 === $first_recovery_batch['dropped_count']
 	&& 0 === $final_recovery_batch['dropped_count']
 	&& 'completed' === $final_recovery_batch['last_index_action_status']
 	&& 'refresh' === $recovery_body['input']['sync_mode']
-	&& 51 === count( $GLOBALS['maca_http_requests'] ),
+	&& 11 === count( $GLOBALS['maca_http_requests'] ),
 	'Behavior: recovery re-sends existing public content without rebuilding or deleting, clearing historical warnings only after the final batch.'
 );
 
@@ -2022,6 +2022,52 @@ foreach ( $GLOBALS['maca_http_requests'] as $request ) {
 }
 maca_assert( 25 === count( $long_buffer_delivered ) && 25 === count( array_unique( $long_buffer_delivered ) ) && 0 === Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['buffer_count'], 'Full text: splitting normal changes acknowledges exactly the selected documents and retains later batches.' );
 $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
+
+// A start may combine unsent text slices, but never change an attempted writer.
+( static function () {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	foreach ( array( 'fast', 'slow', 'oversize', 'retry', 'busy' ) as $mode ) {
+		maca_reset_site_knowledge_bridge_state(); maca_seed_settings( true );
+		for ( $id = 1; $id <= 48; ++$id ) { maca_add_public_post_fixture( $id ); }
+		$reads = array();
+		$GLOBALS['guest_transport'] = static function ( $url, $args ) use ( &$reads, $mode ) {
+			parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
+			$ids = array_map( 'intval', explode( ',', $query['include'] ) );
+			$reads[] = $ids;
+			if ( 'slow' === $mode && 1 === count( $reads ) ) { usleep( 850000 ); }
+			if ( 'oversize' === $mode && count( $ids ) > 4 ) { return array( 'response' => array( 'code' => 200 ), 'body' => str_repeat( 'x', 1048576 ) ); }
+			if ( 'busy' === $mode ) { return array( 'response' => array( 'code' => 429 ) ); }
+			$rows = array();
+			foreach ( $ids as $id ) { $rows[] = array( 'id' => $id, 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => 'Title' ), 'content' => array( 'protected' => false, 'rendered' => 'Visitor ' . $id ) ); }
+			return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $rows ) );
+		};
+		$b::request_manual_index_operation( 'start' );
+		maca_assert( ! $reads && wp_next_scheduled( $b::FLUSH_HOOK ) <= time(), 'Start: immediately due for Core shutdown Cron without inline guest traffic.' );
+		if ( 'retry' === $mode ) { $GLOBALS['maca_http_response_queue'][] = new WP_Error( 'http_request_failed', 'Lost response' ); }
+		maca_queue_site_knowledge_inline_success( 15 );
+		maca_run_site_knowledge_flush();
+		if ( 'busy' === $mode ) {
+			maca_assert( 1 === count( $reads ) && ! $GLOBALS['maca_http_requests'] && wp_next_scheduled( $b::FLUSH_HOOK ) >= time() + 299, 'Start: overloaded REST backs off without fan-out or Cloud request.' );
+			continue;
+		}
+		$first = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true )['input'];
+		$fast = 'fast' === $mode || 'retry' === $mode;
+		maca_assert( range( 1, $fast ? 12 : 4 ) === array_column( $first['documents'], 'post_id' ), 'Start: bounded first slice on ' . $mode );
+		if ( 'retry' === $mode ) {
+			maca_run_site_knowledge_flush();
+			list( $a, $z ) = $GLOBALS['maca_http_requests'];
+			maca_assert( $a['args']['headers']['Idempotency-Key'] === $z['args']['headers']['Idempotency-Key'] && json_decode( $z['args']['body'], true )['input'] === $first, 'Start: a lost acknowledgement pins the original merged IDs and key.' );
+			continue;
+		}
+		$delay = wp_next_scheduled( $b::FLUSH_HOOK ) - time();
+		maca_assert( $fast ? $delay <= 10 : $delay >= 59, 'Start: pace follows actual guest pressure on ' . $mode );
+		for ( $tick = 1; $tick < 15 && maca_legacy_full_cursor(); ++$tick ) { maca_run_site_knowledge_flush(); }
+		$sent = array();
+		foreach ( $GLOBALS['maca_http_requests'] as $request ) { $sent[] = array_column( json_decode( $request['args']['body'], true )['input']['documents'], 'post_id' ); }
+		maca_assert( range( 1, 48 ) === array_merge( ...$sent ) && ( ! $fast || ( 20 === count( $sent[2] ) && count( $reads ) === count( $sent ) ) ), 'Start: ordered complete coverage, no synthetic probes on ' . $mode );
+	}
+	unset( $GLOBALS['guest_transport'] );
+} )();
 
 // Measure per-callback loopback pressure, not just signed Cloud requests.
 ( static function () {

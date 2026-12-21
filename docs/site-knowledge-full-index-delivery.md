@@ -8,7 +8,7 @@ The Addon remains a transport bridge:
 
 - WordPress is the source-content owner and selects at most 10,000 published
   typed post/page/media identities for one explicit administrator action.
-- New full cursors schedule at most four text objects or one image per batch through the existing
+- New full cursors plan slices of four texts or one image. Only explicit `start` may combine unsent text slices (up to 20) through the existing
   `POST /v1/runtime/execute` contract.
 - The administrator request only records one bounded local delivery cursor and
   schedules the existing Site Knowledge flush hook. Each Cron invocation sends
@@ -45,10 +45,25 @@ embedding execution, freshness, and diagnostics. Every request remains
   to find evictable edits instead of loading up to 500 bodies. Full planning
   requests IDs and attachment parent IDs only. Check actual public eligibility
   again at delivery; selection is not permission.
-- The next successful non-final full batch or ordinary remainder is scheduled
+- Except for adaptive `start`, the next successful non-final full batch or ordinary remainder is scheduled
   60 seconds later. WP-Cron may run later. This is a scheduling interval, not
   a global lock or a guaranteed time limit. No sleeping PHP worker. Receipt
   polling, failure backoff, explicit resumption and withdrawals remain separate.
+- Enabling delivery is not a start request. An explicit `start` makes the first
+  event due immediately (no inline visitor reads). Core can spawn Cron at shutdown;
+  traffic, Cron configuration and locks can delay it. An ordinary `refresh` can
+  become searchable after Cloud commits that batch, not merely after submission.
+  Automatic maintenance publishes only at completion. No readiness is inferred
+  from a receipt or a count. Rebuild still requires separate confirmation.
+- Start tries up to 12 consecutive same-type texts in one anonymous collection,
+  rising to 20 after two fast reads (<350 ms and <300,000 encoded bytes).
+  Fast reads target 10 seconds until next batch or first receipt check; moderate
+  reads target 25 seconds until next batch. At 800 ms, 512 KiB response,
+  incomplete data, >600,000 encoded bytes or fallback, keep only the first
+  slice and target 60 seconds. Slow submissions (>=2 seconds), retries and
+  repeated polls also slow subsequent batches. No extra benchmark requests.
+  Pin merged slices before sending; retries never regroup attempted IDs.
+  Initial batch count is an upper bound, not a completion estimate.
 - One anonymous request has a three-second timeout and a 1 MiB response cap.
   Never expand a REST-denied group larger than four into individual pages.
   Existing cursors keep their batch identities. Oversized legacy/caller groups
@@ -273,7 +288,7 @@ blocked 写成完成。
 无 parent 的图片本批保守不选。发送真实 url/title/alt/caption/description/modified_gmt
 及稳定 metadata fingerprint；无可索引文本则拒绝，不造 visual_summary、不抓图、不 OCR。
 
-full 使用同一 typed cursor，总上限 10,000、新建批次最多 4 篇正文或 1 张图片；post/page 批次之后发送图片
+full 使用同一 typed cursor，总上限 10,000、初始切片最多 4 篇正文或 1 张图片，仅管理员明确开始的非破坏性 start 可按匿名读取表现合并未发送的同类型正文至最多 20 篇；post/page 批次之后发送图片
 批次，首次 rebuild 清理后仍会交付合格图片。图片不进入 wire post_ids，恢复图片发送
 pure media_items refresh，避免清理父文章。普通混合 buffer 也先拆纯图片，再投递文字。
 post/page 恢复读取 Cloud comments_enabled，按当前公开批准评论的真实父关联生成内容；
