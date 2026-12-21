@@ -29,6 +29,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private const DEFAULT_POST_TYPES = array( 'post', 'page' );
 		private const MAX_BUFFER_ITEMS = 500;
 		private const MAX_BATCH_ITEMS = 25;
+		private const BACKGROUND_ITEMS = 4;
+		private const BATCH_PAUSE = 60;
+		private const IMAGE_TYPES = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
 		private const MAX_COMMENT_CHANGES = 200;
 		private const DEBOUNCE_SECONDS = 180;
 		private const RETRY_SECONDS = 300;
@@ -148,7 +151,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'buffer_truth' => 'local_delivery_durability_only',
 				'delivery_attempts' => absint( $buffer['attempts'] ?? 0 ),
 				'max_buffer_items' => self::MAX_BUFFER_ITEMS,
-				'batch_size' => self::MAX_BATCH_ITEMS,
+				'batch_size' => self::BACKGROUND_ITEMS,
 				'max_delivery_attempts' => self::MAX_DELIVERY_ATTEMPTS,
 				'max_run_polls' => self::MAX_RUN_POLLS,
 				'last_delivery_ok' => ! empty( $status['last_delivery_ok'] ),
@@ -394,6 +397,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( $marker !== ( $scope['articles'][ $id ] ?? null ) ) { continue; }
 				$next = self::deliver_article( $id, $marker, $scope );
 				self::store_article( $id, $marker, $next );
+				if ( ! $marker['withdraw'] ) { break; }
 			}
 			if ( array_filter( self::ready_articles(), static fn( $m ) => $m['polls'] < self::MAX_DELIVERY_ATTEMPTS ) ) { self::schedule_articles(); }
 		}
@@ -493,6 +497,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$bytes = self::guest_http( $url, $query, '', $status, $oversize );
 			if ( $fallback_ids && in_array( $status, array( 401, 403, 404, 405, 410 ), true ) ) {
 				if ( is_int( $fallback_ids ) ) { return self::guest_permalink( $fallback_ids ); }
+				// Never fan out a legacy or caller-owned large batch into individual page loads.
+				if ( count( $fallback_ids ) > self::BACKGROUND_ITEMS ) { return null; }
 				$rows = array();
 				foreach ( $fallback_ids as $id ) {
 					$row = self::guest_permalink( $id );
@@ -515,7 +521,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( array( 'scheme', 'host', 'port' ) as $field ) {
 				if ( ( $origin[ $field ] ?? null ) !== ( $target[ $field ] ?? null ) ) { return null; }
 			}
-			$args = array( 'cookies' => array(), 'redirection' => 0, 'timeout' => 5, 'limit_response_size' => 1048576, 'sslverify' => true );
+			$args = array( 'cookies' => array(), 'redirection' => 0, 'timeout' => 3, 'limit_response_size' => 1048576, 'sslverify' => true );
 			if ( defined( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' ) ) {
 				$ca = constant( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' );
 				if ( ! is_string( $ca ) || ! str_starts_with( $ca, '/' ) || ! is_file( $ca ) || ! is_readable( $ca ) ) { return null; }
@@ -858,16 +864,22 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::get_status();
 			}
 
-			$candidates = array_slice( $buffer['post_ids'], 0, self::MAX_BATCH_ITEMS );
+			$candidates = array_slice( $buffer['post_ids'], 0, self::BACKGROUND_ITEMS );
 			// A failing guest endpoint must not block an ID-only post withdrawal.
 			$withdrawals = array_filter( $candidates, static function ( $id ) {
 				$post = get_post( $id );
 				return 'attachment' !== ( $post->post_type ?? '' ) && ! self::is_public_post( $post );
 			} );
 			$candidates = $withdrawals ?: $candidates;
+			// Bound image reads/uploads without changing the order of pending edits.
+			foreach ( $candidates as $offset => $id ) {
+				if ( 'attachment' === ( get_post( $id )->post_type ?? '' ) ) {
+					$candidates = array_slice( $candidates, 0, max( 1, $offset ) );
+					break;
+				}
+			}
 			self::prime_documents( $candidates );
-			$batches = self::byte_bounded_batches( array_map( static fn( $id ) => array( 'source_id' => $id, 'source_type' => 'buffer' ), $candidates ) );
-			$post_ids = array_column( $batches[0] ?? array(), 'source_id' );
+			$post_ids = self::buffered_slice( $candidates );
 			$sent_fingerprints = self::delivery_fingerprints( $post_ids );
 			$changes = array_filter( $buffer['comment_changes'], static fn( $change ) => in_array( $change['post_id'], $post_ids, true ) );
 			uasort( $changes, static fn( $a, $b ) => ! empty( $b['withdraw'] ) <=> ! empty( $a['withdraw'] ) );
@@ -887,7 +899,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$remaining = array_unique( array_merge( $remaining, array_column( $pending, 'post_id' ) ) );
 			if ( ! self::save_buffer( $remaining, 0, true, null, $latest_buffer, $pending ) ) { self::schedule_flush( self::RETRY_SECONDS ); return self::get_status(); }
 			if ( ! empty( $remaining ) ) {
-				self::schedule_flush( self::RETRY_SECONDS );
+				self::schedule_flush( self::BATCH_PAUSE );
 			}
 
 			return self::record_delivery_result( true, count( $post_ids ), '' );
@@ -1047,7 +1059,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( 'blocked' === (string) ( $cursor['status'] ?? '' ) ) {
 					return;
 				}
-				self::schedule_flush( 1 );
+				self::schedule_flush( self::BATCH_PAUSE );
 				return;
 			}
 			if ( self::is_active_full_index_delivery( $cursor ) ) {
@@ -1073,7 +1085,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
 				return;
 			}
-			self::schedule_flush( 1 );
+			self::schedule_flush( self::BATCH_PAUSE );
 		}
 
 		/**
@@ -1268,7 +1280,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
 					return self::get_status();
 				}
-				self::schedule_flush( 1 );
+				self::schedule_flush( self::BATCH_PAUSE );
 			}
 
 			$status = self::record_delivery_result( true, $sent, '' );
@@ -1431,6 +1443,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$clean = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
 			$sources = self::source_lifecycle_summary()['items'];
 			$clean = array_values( array_filter( $clean, static function ( $id ) use ( $sources ) {
+				if ( ! $sources ) { return true; }
 				$post = get_post( $id );
 				$type = 'attachment' === ( $post->post_type ?? '' ) ? 'media' : ( $post->post_type ?? '' );
 				return ! isset( $sources[ $type . ':' . $id ] );
@@ -1447,20 +1460,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					self::schedule_flush( self::DEBOUNCE_SECONDS );
 					return false;
 				}
-				$parents = array_column( $buffer['comment_changes'], 'post_id' );
+				// Overflow can occur on an editor save. Never hydrate 500 post bodies to find an eviction.
+				$lookup = array( 'post__in' => $merged, 'fields' => 'ids', 'posts_per_page' => count( $merged ), 'no_found_rows' => true, 'orderby' => 'none' );
+				$public = array_fill_keys( get_posts( array( 'post_type' => self::post_types(), 'post_status' => 'publish', 'has_password' => false ) + $lookup ), true );
+				$media = array_fill_keys( get_posts( array( 'post_type' => 'attachment', 'post_status' => array( 'inherit', 'publish' ) ) + $lookup ), true );
+				$parents = array_fill_keys( array_column( $buffer['comment_changes'], 'post_id' ), true );
 				foreach ( $merged as $offset => $candidate ) {
 					if ( count( $merged ) <= self::MAX_BUFFER_ITEMS ) { break; }
-					$post = get_post( $candidate );
-					if ( ! in_array( $candidate, $parents, true ) && ( 'attachment' === ( $post->post_type ?? '' ) || self::is_public_post( $post ) ) ) {
-						unset( $merged[ $offset ] );
-					}
+					if ( ! isset( $parents[ $candidate ] ) && ( isset( $media[ $candidate ] ) || isset( $public[ $candidate ] ) ) ) { unset( $merged[ $offset ] ); }
 				}
 				if ( count( $merged ) > self::MAX_BUFFER_ITEMS ) {
 					// If every public candidate has comments, still prefer a withdrawal over an edit.
 					$protected = array_column( array_filter( $buffer['comment_changes'], static fn( $c ) => ! empty( $c['withdraw'] ) ), 'post_id' );
 					foreach ( $merged as $offset => $candidate ) {
 						if ( count( $merged ) <= self::MAX_BUFFER_ITEMS ) { break; }
-						if ( ! in_array( $candidate, $protected, true ) && self::is_public_post( get_post( $candidate ) ) ) { unset( $merged[ $offset ] ); }
+						if ( ! in_array( $candidate, $protected, true ) && isset( $public[ $candidate ] ) ) { unset( $merged[ $offset ] ); }
 					}
 				}
 				$merged = array_slice( array_values( $merged ), -self::MAX_BUFFER_ITEMS );
@@ -1734,6 +1748,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$posts = get_posts(
 					array(
 						'post_type' => self::post_types(),
+						'has_password' => false,
 						'post_status' => 'publish',
 						'posts_per_page' => self::MANUAL_MAX_POSTS,
 						'orderby' => 'modified',
@@ -1762,7 +1777,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$oversize = false;
 				$fallback_ids = in_array( $route, array( 'posts', 'pages' ), true ) ? $chunk : array();
 				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize );
-				if ( $oversize && count( $chunk ) > 1 ) {
+				if ( $oversize && count( $chunk ) > 1 && count( $chunk ) <= self::BACKGROUND_ITEMS ) {
 					foreach ( array_chunk( $chunk, (int) ceil( count( $chunk ) / 2 ) ) as $half ) {
 						$rows += self::guest_rows( $route, $half );
 					}
@@ -2108,7 +2123,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					'last_index_action_sent_count' => $sent_delta > 0
 						? min(
 							count( (array) ( $cursor['post_ids'] ?? array() ) ),
-							absint( $cursor['next_batch'] ?? 0 ) * self::MANUAL_INDEX_POSTS
+							absint( $status['last_index_action_sent_count'] ?? 0 ) + $sent_delta
 						)
 						: absint( $status['last_index_action_sent_count'] ?? 0 ),
 					'last_index_action_batch_count' => max( 1, absint( $cursor['batch_count'] ?? 1 ) ),
@@ -2979,7 +2994,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			return is_object( $post ) && 'attachment' === $post->post_type && in_array( $post->post_status, array( 'inherit', 'publish' ), true )
 				&& '' === $post->post_password && (int) $post->post_parent > 0
-				&& in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' ), true )
+				&& in_array( $post->post_mime_type, self::IMAGE_TYPES, true )
 				&& self::is_public_post( get_post( (int) $post->post_parent ) );
 		}
 
@@ -3078,57 +3093,54 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $payloads;
 		}
 
-		/** Public typed snapshot, with image-only batches after text batches. */
+		/** Plan with IDs only. Do not populate the object cache with a site's entire corpus. */
 		private static function full_typed_batches( array $post_ids ): array {
+			$sources = self::source_lifecycle_summary()['items'];
+			$base = array( 'posts_per_page' => self::MANUAL_MAX_POSTS, 'fields' => 'ids', 'no_found_rows' => true, 'has_password' => false, 'orderby' => 'ID', 'order' => 'ASC' );
+			$types = array();
+			if ( $post_ids ) {
+				foreach ( self::post_types() as $type ) {
+					$selected = get_posts( array( 'post_type' => $type, 'post__in' => $post_ids, 'post_status' => 'publish' ) + $base );
+					foreach ( $selected as $id ) { $types[ $id ] = $type; }
+				}
+			}
 			$posts = array();
-			$sources = self::source_lifecycle_summary()['items'];
 			foreach ( $post_ids as $id ) {
-				$post = get_post( $id );
-				if ( self::is_public_post( $post ) && ! isset( $sources[ $post->post_type . ':' . $id ] ) ) {
-					$posts[] = array( 'source_type' => $post->post_type, 'source_id' => $id );
+				if ( isset( $types[ $id ] ) && ! isset( $sources[ $types[ $id ] . ':' . $id ] ) ) {
+					$posts[] = array( 'source_type' => $types[ $id ], 'source_id' => $id );
 				}
 			}
-			$media = array();
-			$ids = get_posts( array( 'post_type' => 'attachment', 'post_status' => array( 'inherit', 'publish' ), 'posts_per_page' => self::MANUAL_MAX_POSTS, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC', 'no_found_rows' => true ) );
-			$sources = self::source_lifecycle_summary()['items'];
-			foreach ( $ids as $id ) {
-				$item = array( 'source_type' => 'media', 'source_id' => (int) $id );
-				if ( count( $posts ) + count( $media ) >= self::MANUAL_MAX_POSTS ) {
-					break;
-				}
-				if ( ! isset( $sources[ self::source_key( $item ) ] ) && self::eligible_source( $item ) ) {
-					$media[] = $item;
-				}
+			$batches = array_chunk( $posts, self::BACKGROUND_ITEMS );
+			if ( count( $posts ) >= self::MANUAL_MAX_POSTS ) { return $batches; }
+			$images = get_posts( array( 'post_type' => 'attachment', 'post_status' => array( 'inherit', 'publish' ),
+				'fields' => 'id=>parent', 'post_mime_type' => implode( ',', self::IMAGE_TYPES ), 'post_parent__not_in' => array( 0 ) ) + $base );
+			if ( ! $images ) { return $batches; }
+			$parents = get_posts( array( 'post_type' => self::post_types(), 'post_status' => 'publish', 'post__in' => array_values( array_unique( $images ) ) ) + $base );
+			$public = array_fill_keys( $parents, true );
+			$remaining = self::MANUAL_MAX_POSTS - count( $posts );
+			foreach ( $images as $id => $parent ) {
+				if ( ! isset( $public[ $parent ] ) || isset( $sources[ 'media:' . $id ] ) ) { continue; }
+				// A local image can require a separate 8 MiB upload. Never group these.
+				$batches[] = array( array( 'source_type' => 'media', 'source_id' => (int) $id ) );
+				if ( 0 === --$remaining ) { break; }
 			}
-			return array_merge( self::byte_bounded_batches( $posts ), self::byte_bounded_batches( $media ) );
+			return $batches;
 		}
 
-		/** Plan against escaped JSON bytes; dispatch rechecks the immutable payload. */
-		private static function byte_bounded_batches( array $items ): array {
-			$batches = array();
+		/** Pack only the current edit slice against actual escaped wire bytes. */
+		private static function buffered_slice( array $ids ): array {
 			$batch = array();
 			$bytes = 0;
-			foreach ( $items as $item ) {
-				$post = get_post( $item['source_id'] );
-				if ( 'buffer' === $item['source_type'] ) {
-					$source = 'attachment' === ( $post->post_type ?? '' ) ? self::media_document( $item['source_id'] )
-						: ( self::is_public_post( $post ) ? self::post_document( $post ) : array() );
-					$size = strlen( (string) wp_json_encode( $source ) ) + 32;
-				} else {
-					// Estimate only. Never render a whole site while creating a cursor.
-					$size = 'media' === $item['source_type'] ? 16000 : 1500 + strlen( (string) wp_json_encode( $post->post_content ?? '' ) );
-				}
-				// Reserve 300 KB for the envelope, comments and revision changes.
-				if ( $batch && ( $bytes + $size > 600000 || count( $batch ) >= self::MANUAL_INDEX_POSTS ) ) {
-					$batches[] = $batch;
-					$batch = array();
-					$bytes = 0;
-				}
-				$batch[] = $item;
+			foreach ( $ids as $id ) {
+				$post = get_post( $id );
+				$source = 'attachment' === ( $post->post_type ?? '' ) ? self::media_document( $id )
+					: ( self::is_public_post( $post ) ? self::post_document( $post ) : array() );
+				$size = strlen( (string) wp_json_encode( $source ) ) + 32;
+				if ( $batch && $bytes + $size > 600000 ) { break; }
+				$batch[] = $id;
 				$bytes += $size;
 			}
-			if ( $batch ) { $batches[] = $batch; }
-			return $batches;
+			return $batch;
 		}
 
 		/** Only successful WordPress attachment deletion supplies this event. */

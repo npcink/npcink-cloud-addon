@@ -124,8 +124,11 @@ if ( ! function_exists( 'get_posts' ) ) {
 			if ( false !== $modified_after && false !== $post_modified && ( $post_modified < $modified_after || ( $post_modified === $modified_after && empty( $date_query['inclusive'] ) ) ) ) {
 				continue;
 			}
-			$ids[] = absint( $post_id );
+			if ( 'id=>parent' === ( $args['fields'] ?? '' ) ) {
+				if ( in_array( $post->post_mime_type ?? '', explode( ',', $args['post_mime_type'] ), true ) && ! empty( $post->post_parent ) ) { $ids[ $post_id ] = (int) $post->post_parent; }
+			} else { $ids[] = absint( $post_id ); }
 		}
+		if ( 'id=>parent' === ( $args['fields'] ?? '' ) ) { return array_slice( $ids, 0, $limit, true ); }
 		if ( 'modified ID' === ( $args['orderby'] ?? '' ) ) {
 			usort( $ids, static function ( int $left, int $right ): int {
 				return array( $GLOBALS['maca_posts'][ $left ]->post_modified_gmt, $left )
@@ -144,6 +147,7 @@ if ( ! function_exists( 'get_post' ) ) {
 	 * @return object|null
 	 */
 	function get_post( int $post_id ) {
+		if ( isset( $GLOBALS['load_probe'] ) ) { ++$GLOBALS['load_probe']; }
 		return $GLOBALS['maca_posts'][ $post_id ] ?? null;
 	}
 }
@@ -169,7 +173,7 @@ if ( ! function_exists( 'get_permalink' ) ) {
 	 * @return string
 	 */
 	function get_permalink( int $post_id ): string {
-		return $GLOBALS['guest_permalink'] ?? 'https://example.test/?p=' . absint( $post_id );
+		return $GLOBALS['guest_permalink'] ?? home_url( '/?p=' . absint( $post_id ) );
 	}
 }
 
@@ -866,7 +870,7 @@ $exhausted_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFE
 $exhausted_health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 maca_assert(
 	'delivery_failed_retry_scheduled' === (string) ( $exhausted['last_error_code'] ?? '' )
-	&& array_merge( array( 8025 ), range( 8000, 8024 ) ) === (array) ( $exhausted_buffer['post_ids'] ?? array() )
+	&& array_merge( range( 8004, 8025 ), range( 8000, 8003 ) ) === (array) ( $exhausted_buffer['post_ids'] ?? array() )
 	&& 3 === absint( $exhausted_buffer['attempts'] ?? 0 )
 	&& $exhausted_buffer['retry_after'] >= time() + HOUR_IN_SECONDS - 1
 	&& 0 === absint( $exhausted_health['dropped_count'] ?? 0 ),
@@ -891,11 +895,11 @@ $still_offline = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_O
 maca_assert( 3 === $still_offline['attempts'] && 27 === count( $still_offline['post_ids'] ) && $still_offline['retry_after'] >= time() + HOUR_IN_SECONDS - 1, 'Behavior: prolonged failure keeps the bounded buffer and resets a single hourly recovery deadline without growing the fast-attempt counter.' );
 $still_offline['retry_after'] = time() - 1;
 update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, $still_offline );
-maca_queue_site_knowledge_inline_success( 2 );
+maca_queue_site_knowledge_inline_success( 7 );
 maca_run_site_knowledge_flush();
 $recovered = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-maca_assert( 0 === $recovered['attempts'] && 0 === $recovered['retry_after'] && 2 === count( $recovered['post_ids'] ), 'Behavior: successful recovery clears the cooldown and retry counter while preserving the remainder for normal delivery.' );
-maca_run_site_knowledge_flush();
+maca_assert( 0 === $recovered['attempts'] && 0 === $recovered['retry_after'] && 23 === count( $recovered['post_ids'] ), 'Behavior: successful recovery clears the cooldown and retry counter while preserving the remainder for normal delivery.' );
+for ( $i = 0; $i < 6; $i++ ) { maca_run_site_knowledge_flush(); }
 maca_assert( ! get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ), 'Behavior: all retained work is automatically drained after connectivity returns.' );
 
 // Deleted comment identities cannot be rediscovered by a published-post scan.
@@ -1016,16 +1020,17 @@ maca_assert(
 	&& 11 === Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['dropped_count'],
 	'Behavior: the recovery button selects old public content across batches, retains dropped facts, and avoids duplicate requests.'
 );
-maca_queue_site_knowledge_inline_success( 2 );
+maca_queue_site_knowledge_inline_success( 51 );
 $first_recovery_batch = maca_run_site_knowledge_flush();
-$final_recovery_batch = maca_run_site_knowledge_flush();
+maca_assert( 4 === $first_recovery_batch['last_index_action_sent_count'] && wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ) >= time() + 59, 'Low load: progress follows the actual slice and the next batch is scheduled a minute later.' );
+for ( $i = 1; $i < 51; $i++ ) { $final_recovery_batch = maca_run_site_knowledge_flush(); }
 $recovery_body = json_decode( (string) $GLOBALS['maca_http_requests'][0]['args']['body'], true );
 maca_assert(
 	11 === $first_recovery_batch['dropped_count']
 	&& 0 === $final_recovery_batch['dropped_count']
 	&& 'completed' === $final_recovery_batch['last_index_action_status']
 	&& 'refresh' === $recovery_body['input']['sync_mode']
-	&& 2 === count( $GLOBALS['maca_http_requests'] ),
+	&& 51 === count( $GLOBALS['maca_http_requests'] ),
 	'Behavior: recovery re-sends existing public content without rebuilding or deleting, clearing historical warnings only after the final batch.'
 );
 
@@ -1253,7 +1258,7 @@ $GLOBALS['maca_http_response_queue'][] = static function () use ( $replacement_c
 };
 $stale_flush_status = maca_run_site_knowledge_flush();
 maca_assert(
-	2 === absint( $stale_cursor['batch_count'] ?? 0 )
+	51 === absint( $stale_cursor['batch_count'] ?? 0 )
 	&& $replacement_cursor === maca_legacy_full_cursor()
 	&& false !== wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK )
 	&& 0 === absint( $stale_flush_status['last_index_action_sent_count'] ?? 0 ),
@@ -1517,7 +1522,7 @@ maca_seed_settings( true );
 for ( $post_id = 12000; $post_id < 12405; $post_id++ ) {
 	maca_add_public_post_fixture( $post_id );
 }
-for ( $run_number = 1; $run_number <= 3; $run_number++ ) {
+for ( $run_number = 1; $run_number <= 102; $run_number++ ) {
 	$GLOBALS['maca_http_response_queue'][] = array(
 		'response' => array( 'code' => 200 ),
 		'body' => wp_json_encode(
@@ -1550,12 +1555,7 @@ Npcink_Cloud_Site_Knowledge_Change_Bridge::maybe_schedule_automatic_rebuild(
 	)
 );
 $automatic_cursor = maca_legacy_full_cursor();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
+for ( $tick = 0; $tick < 204; $tick++ ) { maca_run_site_knowledge_flush(); }
 $automatic_bodies = array_map(
 	static function ( array $request ): array {
 		$body = json_decode( (string) ( $request['args']['body'] ?? '' ), true );
@@ -1584,23 +1584,20 @@ $automatic_idempotency_keys = array_map(
 	)
 );
 maca_assert(
-	3 === absint( $automatic_cursor['batch_count'] ?? 0 )
-	&& 3 === count( $automatic_bodies )
-	&& 3 === count( $automatic_status_requests )
-	&& array(
-		'site_knowledge_automatic_skm_automatic_123_0',
-		'site_knowledge_automatic_skm_automatic_123_1',
-		'site_knowledge_automatic_skm_automatic_123_2',
-	) === $automatic_idempotency_keys
+	102 === absint( $automatic_cursor['batch_count'] ?? 0 )
+	&& 102 === count( $automatic_bodies )
+	&& 102 === count( $automatic_status_requests )
+	&& array_map( static fn( $index ) => 'site_knowledge_automatic_skm_automatic_123_' . $index, range( 0, 101 ) ) === $automatic_idempotency_keys
+	&& range( 12000, 12404 ) === array_merge( ...array_map( static fn( $body ) => array_column( $body['input']['documents'], 'post_id' ), $automatic_bodies ) )
 	&& 'automatic_rebuild' === (string) ( $automatic_bodies[0]['input']['operation_source'] ?? '' )
 	&& 'rebuild' === (string) ( $automatic_bodies[0]['input']['sync_mode'] ?? '' )
 	&& 'full_sync' === (string) ( $automatic_bodies[0]['input']['maintenance']['action'] ?? '' )
 	&& 'skm_automatic_123' === (string) ( $automatic_bodies[0]['input']['maintenance']['request_id'] ?? '' )
 	&& 0 === absint( $automatic_bodies[0]['input']['maintenance']['batch_index'] ?? 99 )
 	&& false === (bool) ( $automatic_bodies[0]['input']['maintenance']['is_final'] ?? true )
-	&& 'refresh' === (string) ( $automatic_bodies[2]['input']['sync_mode'] ?? '' )
-	&& 2 === absint( $automatic_bodies[2]['input']['maintenance']['batch_index'] ?? 0 )
-	&& true === (bool) ( $automatic_bodies[2]['input']['maintenance']['is_final'] ?? false )
+	&& 'refresh' === (string) ( $automatic_bodies[101]['input']['sync_mode'] ?? '' )
+	&& 101 === absint( $automatic_bodies[101]['input']['maintenance']['batch_index'] ?? 0 )
+	&& true === (bool) ( $automatic_bodies[101]['input']['maintenance']['is_final'] ?? false )
 	&& array() === maca_legacy_full_cursor(),
 	'Behavior: Cloud maintenance intent becomes an automatic bounded full-sync cursor and completes without a site-admin action.'
 );
@@ -1663,7 +1660,7 @@ maca_assert(
 	&& false === strpos( (string) ( $redacted_document['content_excerpt'] ?? '' ), 'https://' )
 	&& false === strpos( (string) ( $redacted_document['content_excerpt'] ?? '' ), '@' )
 	&& false === strpos( (string) ( $redacted_document['content_excerpt'] ?? '' ), '138 0013 8000' )
-	&& 'https://example.test/?p=10901' === (string) ( $redacted_document['url'] ?? '' ),
+	&& home_url( '/?p=10901' ) === (string) ( $redacted_document['url'] ?? '' ),
 	'Behavior: public Site Knowledge manifests remove incidental contact data while preserving the canonical public post URL.'
 );
 
@@ -2025,6 +2022,40 @@ foreach ( $GLOBALS['maca_http_requests'] as $request ) {
 }
 maca_assert( 25 === count( $long_buffer_delivered ) && 25 === count( array_unique( $long_buffer_delivered ) ) && 0 === Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['buffer_count'], 'Full text: splitting normal changes acknowledges exactly the selected documents and retains later batches.' );
 $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
+
+// Measure per-callback loopback pressure, not just signed Cloud requests.
+( static function () {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	foreach ( array( 'full', 'edits' ) as $mode ) {
+		maca_reset_site_knowledge_bridge_state();
+		maca_seed_settings( true );
+		$reads = 0;
+		$GLOBALS['guest_transport'] = static function ( $url, $args ) use ( &$reads ) {
+			++$reads;
+			if ( $args['timeout'] > 3 ) { throw new RuntimeException( 'Excessive loopback timeout' ); }
+			if ( ! isset( $args['headers']['X-Npcink-Guest-Body'] ) ) { return array( 'response' => array( 'code' => 403 ) ); }
+			parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
+			$key = 'npcink-guest:' . $query['p'] . ':' . $args['headers']['X-Npcink-Guest-Body'];
+			return array( 'response' => array( 'code' => 200 ), 'body' => "<!--$key-->Guest text<!--/$key-->" );
+		};
+		for ( $id = 1; $id <= 200; ++$id ) {
+			maca_add_public_post_fixture( $id );
+			if ( 'edits' === $mode ) { $b::handle_saved_post( $id, get_post( $id ) ); }
+		}
+		$GLOBALS['load_probe'] = 0;
+		if ( 'full' === $mode ) { $b::request_manual_index_operation( 'start' ); }
+		maca_assert( 0 === $reads && 0 === $GLOBALS['load_probe'], 'Low load: no guest traffic on save or planning, no full post hydration while planning.' );
+		unset( $GLOBALS['load_probe'] );
+		maca_queue_site_knowledge_inline_success( 2 );
+		for ( $tick = 0; $tick < 2; ++$tick ) {
+			$reads = 0;
+			maca_run_site_knowledge_flush();
+			$input = json_decode( $GLOBALS['maca_http_requests'][ $tick ]['args']['body'], true )['input'];
+			maca_assert( ( 'full' === $mode ? 5 : 10 ) === $reads && range( 1 + 4 * $tick, 4 + 4 * $tick ) === array_column( $input['documents'], 'post_id' ), 'Low load: bounded visitor requests and ordered continuation on ' . $mode . ' tick ' . $tick );
+		}
+		unset( $GLOBALS['guest_transport'] );
+	}
+} )();
 
 // Public transport regression: the anonymous response, never the stored body, is authoritative.
 ( static function () {

@@ -8,12 +8,12 @@ The Addon remains a transport bridge:
 
 - WordPress is the source-content owner and selects at most 10,000 published
   typed post/page/media identities for one explicit administrator action.
-- The Addon estimates full batches locally against 600,000 escaped JSON bytes and at most 200 public manifests through the existing
+- New full cursors schedule at most four text objects or one image per batch through the existing
   `POST /v1/runtime/execute` contract.
 - The administrator request only records one bounded local delivery cursor and
   schedules the existing Site Knowledge flush hook. Each Cron invocation sends
   or polls at most one Cloud batch, so a large corpus does not hold the
-  administrator HTTP request open across many Cloud calls. Long bodies increase the batch count.
+  administrator HTTP request open across many Cloud calls. The final encoded request is still checked before sending.
 - A rebuild's first batch uses `sync_mode=rebuild` with empty `post_ids`, so
   Cloud clears the site's previous index before indexing that batch. Remaining
   batches use `sync_mode=refresh`.
@@ -39,6 +39,30 @@ Cloud continues to own queued execution, index lifecycle, vector storage,
 embedding execution, freshness, and diagnostics. Every request remains
 `suggestion_only` and cannot write WordPress content.
 
+## Customer machine load budget
+
+- Save hooks buffer changes, never render pages. When full, use ID-only queries
+  to find evictable edits instead of loading up to 500 bodies. Full planning
+  requests IDs and attachment parent IDs only. Check actual public eligibility
+  again at delivery; selection is not permission.
+- The next successful non-final full batch or ordinary remainder is scheduled
+  60 seconds later. WP-Cron may run later. This is a scheduling interval, not
+  a global lock or a guaranteed time limit. No sleeping PHP worker. Receipt
+  polling, failure backoff, explicit resumption and withdrawals remain separate.
+- One anonymous request has a three-second timeout and a 1 MiB response cap.
+  Never expand a REST-denied group larger than four into individual pages.
+  Existing cursors keep their batch identities. Oversized legacy/caller groups
+  may fail closed and require a smaller new selection, not silent truncation.
+  Native article delivery stops after one non-withdrawal per callback.
+- In a 200-post, single-type REST-denied fixture the first full callback went
+  from 208 visitor requests to 5; buffered edits went from 52 to 10 (including
+  the post-send recheck). Not global maxima: mixed routes, oversized responses,
+  comments and Cloud traffic differ. Small slices trade more total batch calls
+  and longer rebuilds for lower peaks. Ordinary edits remain buffered during
+  a full operation. Prefer incremental refresh over unnecessary rebuilds.
+- Roll back by pausing delivery and draining or reconciling outstanding receipts
+  before reverting the pacing commit. Never renumber an active cursor.
+
 ## Anonymous WordPress delivery (candidate based on `23e9e43`)
 
 - The installed official AI plugin 1.6.0 `Read_Content_Bodies` runs `the_content`
@@ -46,7 +70,7 @@ embedding execution, freshness, and diagnostics. Every request remains
   posts, pages, comments and media collections render `context=view` in a
   separate same-origin HTTPS request without login cookies, auth headers or
   redirects. Request only the selected IDs (25 per read); bisect oversized
-  responses. No loopback on save, admin searches or full-index planning.
+  responses only within a four-item slice. No loopback on save, admin searches or full-index planning.
 - This replaces delivery of database text and administrator-derived excerpts,
   including ordinary edits, full batches, restore and Toolbox refresh. The
   posted text/hash from Toolbox is not proof of guest access. Use guest titles,
@@ -108,7 +132,7 @@ re-reads each comment: approved public content is sanitized and capped at 1,800
 UTF-8 bytes; missing/unapproved comments produce exact `withdrawn_comment_ids`.
 A parent mismatch fails collection. The revision participates in the existing
 in-flight fingerprint, so a new comment change cannot be acknowledged by an
-older payload. A normal batch contains at most 25 parents and 25 comment changes. Only matching sent revisions are acknowledged; later revisions and unsent identities keep their parent buffered.
+older payload. A normal edit batch contains at most four parents and 25 comment changes. Only matching sent revisions are acknowledged; later revisions and unsent identities keep their parent buffered.
 Overflow uses the existing `dropped_count` attention diagnostic; this bounded
 bridge does not guarantee lossless capture under overflow or durable-storage limits.
 Comment and post withdrawals are excluded from a split pure-media payload.
@@ -249,7 +273,7 @@ blocked 写成完成。
 无 parent 的图片本批保守不选。发送真实 url/title/alt/caption/description/modified_gmt
 及稳定 metadata fingerprint；无可索引文本则拒绝，不造 visual_summary、不抓图、不 OCR。
 
-full 使用同一 typed cursor，总上限 10,000、每批最多 200；post/page 批次之后发送图片
+full 使用同一 typed cursor，总上限 10,000、新建批次最多 4 篇正文或 1 张图片；post/page 批次之后发送图片
 批次，首次 rebuild 清理后仍会交付合格图片。图片不进入 wire post_ids，恢复图片发送
 pure media_items refresh，避免清理父文章。普通混合 buffer 也先拆纯图片，再投递文字。
 post/page 恢复读取 Cloud comments_enabled，按当前公开批准评论的真实父关联生成内容；
@@ -305,7 +329,7 @@ operation can plan a fresh manifest after the old operation is resolved.
 Large restore selections also retain the existing payload/durability guard.
 Rebuild is still explicitly destructive; prefer refresh for safe replacement.
 
-Local behavior covers 605 Chinese long bodies through byte-sized batches,
+Local behavior covers 605 Chinese long bodies through bounded batches,
 late tail facts, UTF-8 boundaries, explicit partial delivery, accepted-run body
 compaction, and exact lost-response replay retention. This is local evidence,
 not CI, M4, production or customer relevance acceptance.
