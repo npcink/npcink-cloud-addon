@@ -1,5 +1,23 @@
 # Customer Journey Transport v1
 
+## 2026-12-21 · Legacy feedback boundary
+
+The native text model no longer creates a journey session or calls generation,
+failure or quality capture. Its only keys (`text_generation`, `editorial_notes`)
+matched neither legacy allowlist (`title_generation`, `content_summary`,
+`content_rewrite`), so these calls could not start a pending record. Do not
+infer an old key from a prompt or equate a response with adoption. Run IDs,
+errors, receipt recovery and WordPress review remain independent.
+
+The contract below describes legacy records, not evidence of live generation.
+`smoke-editor-native-feedback.php` injects an old key directly. Preserve pending
+save/expiry hooks, deletion, consent, buffered delivery and signed summary reads.
+Cloud still consumes quality records in Admin usage statistics. Retire those
+separately only after checking pending data, independent producers and readers.
+Reopen generation telemetry only for a verified native adoption signal. Compare
+`992c9cc:includes/class-cloud-wordpress-ai-text-model.php` for rollback; test
+standard text, editorial, errors and existing pending saves independently.
+
 ## Purpose
 
 The Cloud Addon records a minimal customer journey signal so pre-user and

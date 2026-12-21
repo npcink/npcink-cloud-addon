@@ -616,6 +616,13 @@ settings. WordPress owns normalization and scene instructions. Retired
 per-feature tasks and context fields are rejected; there is no fallback to an
 old contract. Other capabilities keep their own request shapes.
 
+For `text_generation` the Addon omits missing or blank `profile_id` instead of
+inventing `text.ai`. Cloud `0410e88e` resolves the operation to `wp-ai.short-text`
+with or without that hint. Explicit caller values still travel as before; they
+do not override Cloud routing. Other operations retain their defaults. If a
+supported server rejects omission, compare Addon `992c9cc` request guards and
+retest signed dispatch and receipt recovery before restoring the default.
+
 The method rejects generic chat or provider-control fields such as `messages`,
 `conversation_id`, `session_id`, `thread_id`, `tools`, `tool_calls`,
 `functions`, `function_call`, `stream`, credentials, cookies, nonces, and signed
