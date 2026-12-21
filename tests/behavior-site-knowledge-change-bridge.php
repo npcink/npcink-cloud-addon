@@ -26,6 +26,7 @@ $GLOBALS['maca_post_terms'] = array();
 // Separate guest REST and signed Cloud transports. Tests can independently redact guest data.
 if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	function wp_safe_remote_get( string $url, array $args ) {
+		if ( isset( $GLOBALS['guest_transport'] ) ) { return $GLOBALS['guest_transport']( $url, $args ); }
 		parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
 		if ( ! isset( $query['include'] ) ) {
 			$GLOBALS['maca_article_reads'][] = array( $url, $args );
@@ -168,7 +169,7 @@ if ( ! function_exists( 'get_permalink' ) ) {
 	 * @return string
 	 */
 	function get_permalink( int $post_id ): string {
-		return 'https://example.test/?p=' . absint( $post_id );
+		return $GLOBALS['guest_permalink'] ?? 'https://example.test/?p=' . absint( $post_id );
 	}
 }
 
@@ -2074,6 +2075,49 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$b::flush_buffer();
 	maca_assert( 2 === count( $GLOBALS['maca_http_requests'] ), 'Guest view: never dispatch the destructive first batch after an incomplete anonymous read.' );
 	unset( $GLOBALS['guest_filter'] );
+	// A REST denial may use only the target's actual anonymous main-loop output.
+	$GLOBALS['guest_permalink'] = home_url( '/?p=601' );
+	$GLOBALS['guest_transport'] = static function ( $url, $args ) {
+		if ( ! isset( $args['headers']['X-Npcink-Guest-Body'] ) ) {
+			return array( 'response' => array( 'code' => $GLOBALS['guest_status'] ), 'body' => '{}' );
+		}
+		++$GLOBALS['page_reads'];
+		$token = $args['headers']['X-Npcink-Guest-Body'];
+		if ( $url !== $GLOBALS['guest_permalink'] || $args['cookies'] || $args['redirection'] || ! $args['sslverify'] || isset( $args['headers']['Authorization'] ) || ! preg_match( '/^[a-f0-9]{32}$/D', $token ) ) { throw new RuntimeException( 'Unsafe guest permalink' ); }
+		$key = 'npcink-guest:' . $GLOBALS['guest_id'] . ':' . $token;
+		$html = "<!--$key--><p>Visitor only</p><div hidden>HIDDEN</div><!--/$key-->";
+		return array( 'response' => array( 'code' => 200 ), 'body' => '<title>Guest title</title>Sidebar' . str_repeat( $html, $GLOBALS['copies'] ) . 'Footer' );
+	};
+	$GLOBALS['copies'] = 1;
+	$GLOBALS['page_reads'] = 0;
+	$GLOBALS['guest_id'] = 601;
+	$read = static fn() => $b::public_source( array( 'source_type' => 'post', 'source_id' => 601 ) );
+	foreach ( array( 401, 403, 404, 405, 410 ) as $status ) {
+		$GLOBALS['guest_status'] = $status;
+		$doc = $read();
+		maca_assert( 'Visitor only' === ( $doc['content_excerpt'] ?? null ) && 'Guest title' === $doc['title'] && ! str_contains( wp_json_encode( $doc ), 'MEMBER_ONLY' ), 'Guest fallback: exact anonymous main loop on REST ' . $status );
+	}
+	$single = new ReflectionMethod( $b, 'anonymous_article' );
+	$single->setAccessible( true );
+	maca_assert( 'Visitor only' === ( $single->invoke( null, 601 )['content_excerpt'] ?? null ), 'Guest fallback: native article uses the same visitor reader.' );
+	$GLOBALS['guest_permalink'] = home_url( '/example-page/' );
+	$GLOBALS['guest_id'] = 602;
+	maca_assert( null === $read(), 'Guest fallback: wrong object is not proof.' );
+	maca_assert( 'Visitor only' === ( $b::public_source( array( 'source_type' => 'page', 'source_id' => 602 ) )['content_excerpt'] ?? null ), 'Guest fallback: pages support pretty permalinks.' );
+	$GLOBALS['guest_id'] = 601;
+	foreach ( array( 0, 2 ) as $copies ) {
+		$GLOBALS['copies'] = $copies;
+		maca_assert( null === $read(), 'Guest fallback: missing or ambiguous markers fail closed.' );
+	}
+	$count = $GLOBALS['page_reads'];
+	$GLOBALS['guest_permalink'] = 'https://elsewhere.example.test/';
+	maca_assert( null === $read() && $count === $GLOBALS['page_reads'], 'Guest fallback: never follow external permalinks.' );
+	$GLOBALS['guest_permalink'] = home_url( '/?p=601' );
+	foreach ( array( 200, 302, 429, 500, 503 ) as $status ) {
+		$GLOBALS['guest_status'] = $status;
+		maca_assert( null === $read() && $count === $GLOBALS['page_reads'], 'Guest fallback: no second read on malformed success, redirect, overload or server failure.' );
+	}
+	unset( $GLOBALS['guest_transport'], $GLOBALS['guest_permalink'] );
 	maca_reset_site_knowledge_bridge_state();
 	maca_seed_settings( true );
 	maca_add_public_post_fixture( 604 );

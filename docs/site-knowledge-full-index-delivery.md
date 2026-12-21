@@ -54,9 +54,21 @@ embedding execution, freshness, and diagnostics. Every request remains
   the cleaned body: Core's automatic excerpt can flatten hidden markup. Do not
   send an auto-caption for attachments with no explicit caption. Separate visual
   evidence, user-invoked editing and the development media grant remain distinct.
+- For posts and pages only, REST 401/403/404/405/410 permits one anonymous
+  same-origin HTTPS GET per selected permalink. Like Toolkit's public-page
+  reader, a request-specific marker identifies exactly one singular main-loop
+  `the_content` output in the returned HTML. No new endpoint, administrator
+  rendering or theme selector. A page title may include the site name; terms
+  are not inferred. Missing, duplicate or stale markers (including stripped
+  comments or cached pages), multipage output and empty bodies fail closed.
+  A successful REST response with a missing/protected row, a redirect, timeout,
+  TLS failure, 429 or 5xx is **not** a reason to try another path. Comments
+  and attachment metadata still require anonymous REST; if required by a
+  batch, their absence blocks that batch. Large sites should prefer REST for
+  batched reads. Reverting the fallback commit restores REST-only collection.
 - Anonymous REST visibility is not a simulation of all theme CSS or JavaScript.
   Membership restrictions must also apply to Core REST. Sites without same-origin
-  HTTPS, DOM, a working loopback or the supported Core routes cannot substitute
+  HTTPS, DOM or a working loopback cannot substitute
   database text. Unavailable, protected and mismatched rows stop collection;
   they are not delete evidence. Custom types without a verified route have no
   fallback. A later batch failing cannot undo earlier accepted rebuild batches.

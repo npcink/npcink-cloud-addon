@@ -62,6 +62,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function register(): void {
+			if ( isset( $_SERVER['HTTP_X_NPCINK_GUEST_BODY'] ) ) { add_action( 'template_redirect', array( __CLASS__, 'mark_guest_body' ) ); }
 			add_action( 'transition_post_status', array( __CLASS__, 'handle_post_status_transition' ), 10, 3 );
 			add_action( 'post_updated', array( __CLASS__, 'handle_password_added' ), 10, 3 );
 			add_action( 'save_post', array( __CLASS__, 'handle_saved_post' ), 20, 2 );
@@ -439,7 +440,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Never fall back to post_content, even when loopback or TLS fails. */
 		private static function anonymous_article( int $id ): ?array {
-			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content' );
+			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content', $id );
 			if ( $id !== ( $row['id'] ?? null ) || 'post' !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
 				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
 			$title = self::article_text( $row['title']['rendered'] ?? null, 500 );
@@ -448,7 +449,64 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $title, 'content_excerpt' => $body );
 		}
 
-		private static function guest_request( string $url, string $query, bool &$oversize = false ): ?array {
+		/** Mark only what WordPress prints in the anonymous singular main loop. */
+		public static function mark_guest_body(): void {
+			$token = $_SERVER['HTTP_X_NPCINK_GUEST_BODY'] ?? '';
+			if ( ! is_string( $token ) || ! preg_match( '/^[a-f0-9]{32}$/D', $token ) || is_user_logged_in()
+				|| ! is_singular( self::DEFAULT_POST_TYPES ) || is_preview() || is_feed() || is_embed() ) { return; }
+			$id = get_queried_object_id();
+			$post = get_post( $id );
+			if ( ! self::is_public_post( $post ) || ! is_post_publicly_viewable( $post ) ) { return; }
+			nocache_headers();
+			add_filter( 'the_content', static function ( $html ) use ( $id, $token ) {
+				if ( 1 !== ( $GLOBALS['numpages'] ?? 0 ) || ! is_main_query() || ! in_the_loop() || get_the_ID() !== $id || is_user_logged_in() ) { return $html; }
+				return "<!--npcink-guest:$id:$token-->" . $html . "<!--/npcink-guest:$id:$token-->";
+			}, PHP_INT_MAX );
+		}
+
+		/** Never infer the article from theme selectors, excerpts or surrounding page text. */
+		private static function guest_permalink( int $id ): ?array {
+			$post = get_post( $id );
+			if ( ! self::is_public_post( $post ) || ! in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) { return null; }
+			$url = get_permalink( $id );
+			if ( ! is_string( $url ) || ! str_starts_with( $url, home_url( '/' ) ) ) { return null; }
+			$token = bin2hex( random_bytes( 16 ) );
+			$page = self::guest_http( $url, '', $token );
+			$key = "npcink-guest:$id:$token";
+			$start = "<!--$key-->";
+			$end = "<!--/$key-->";
+			if ( null === $page || 1 !== substr_count( $page, $start ) || 1 !== substr_count( $page, $end ) ) { return null; }
+			$from = strpos( $page, $start ) + strlen( $start );
+			$to = strpos( $page, $end );
+			if ( $to <= $from || ! self::is_public_post( get_post( $id ) ) ) { return null; }
+			$html = substr( $page, $from, $to - $from );
+			if ( '' === trim( (string) self::visible_text( $html ) ) ) { return null; }
+			// Only use a title actually included in the anonymous response.
+			preg_match( '~<title\b[^>]*>([^<]*)</title>~i', $page, $title );
+			return array( 'id' => $id, 'type' => $post->post_type, 'status' => 'publish', 'link' => $url,
+				'title' => array( 'rendered' => $title[1] ?? '' ), 'content' => array( 'protected' => false, 'rendered' => $html ) );
+		}
+
+		/** Only missing/disabled routes permit one independent page read per post. */
+		private static function guest_request( string $url, string $query, int|array $fallback_ids, bool &$oversize = false ): ?array {
+			$status = 0;
+			$bytes = self::guest_http( $url, $query, '', $status, $oversize );
+			if ( $fallback_ids && in_array( $status, array( 401, 403, 404, 405, 410 ), true ) ) {
+				if ( is_int( $fallback_ids ) ) { return self::guest_permalink( $fallback_ids ); }
+				$rows = array();
+				foreach ( $fallback_ids as $id ) {
+					$row = self::guest_permalink( $id );
+					if ( null === $row ) { return null; }
+					$rows[] = $row;
+				}
+				return $rows;
+			}
+			if ( null === $bytes ) { return null; }
+			$row = json_decode( $bytes, true );
+			return is_array( $row ) ? $row : null;
+		}
+
+		private static function guest_http( string $url, string $query, string $token, int &$status = 0, bool &$oversize = false ): ?string {
 			$origin = wp_parse_url( home_url() );
 			$target = wp_parse_url( $url );
 			if ( ! is_array( $target ) || ! is_array( $origin ) || empty( $target['host'] ) || 'https' !== ( $target['scheme'] ?? '' )
@@ -463,17 +521,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! is_string( $ca ) || ! str_starts_with( $ca, '/' ) || ! is_file( $ca ) || ! is_readable( $ca ) ) { return null; }
 				$args['sslcertificates'] = $ca;
 			}
-			if ( isset( $target['query'] ) ) {
+			if ( '' !== $token ) {
+				$args['headers'] = array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html', 'Cache-Control' => 'no-cache' );
+			} elseif ( isset( $target['query'] ) ) {
 				// Core uses ?rest_route=... when pretty permalinks are disabled.
 				if ( ! preg_match( '~^rest_route=/wp/v2/(?:posts|pages|comments|media)(?:/[0-9]+)?/?$~D', rawurldecode( $target['query'] ) ) ) { return null; }
 				$query = '&' . substr( $query, 1 );
 			}
 			$response = wp_safe_remote_get( $url . $query, $args );
-			if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) { return null; }
+			if ( is_wp_error( $response ) ) { return null; }
+			$status = (int) wp_remote_retrieve_response_code( $response );
+			if ( 200 !== $status ) { return null; }
 			$bytes = wp_remote_retrieve_body( $response );
 			if ( strlen( $bytes ) >= $args['limit_response_size'] ) { $oversize = true; return null; }
-			$row = json_decode( $bytes, true );
-			return is_array( $row ) ? $row : null;
+			return $bytes;
 		}
 
 		private static function visible_text( $html ): ?string {
@@ -1699,7 +1760,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( array_chunk( array_unique( $ids ), self::MAX_BATCH_ITEMS ) as $chunk ) {
 				$query = '?context=view&_fields=' . $fields[ $route ] . '&include=' . implode( ',', array_map( 'absint', $chunk ) ) . '&per_page=' . count( $chunk );
 				$oversize = false;
-				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $oversize );
+				$fallback_ids = in_array( $route, array( 'posts', 'pages' ), true ) ? $chunk : array();
+				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize );
 				if ( $oversize && count( $chunk ) > 1 ) {
 					foreach ( array_chunk( $chunk, (int) ceil( count( $chunk ) / 2 ) ) as $half ) {
 						$rows += self::guest_rows( $route, $half );
