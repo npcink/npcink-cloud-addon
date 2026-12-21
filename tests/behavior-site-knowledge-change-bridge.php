@@ -2018,6 +2018,10 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 		}
 	}
 	maca_assert( 'a b c' === $project->invoke( null, '<p>a</p><pre>b</pre><p>c</p>', 49500 ), 'Native: unchanged public text keeps its original spacing.' );
+	foreach ( array( 500, 49500 ) as $limit ) {
+		$prefix = str_repeat( '字', $limit - 1 ) . '🌱';
+		maca_assert( $prefix === $project->invoke( null, '<p>' . $prefix . '尾</p>', $limit ), 'Native: limit projected text by Unicode code point, not byte.' );
+	}
 	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
 	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample, 500 ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
 	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c', 500 ), 'Native: retain comparison operands.' );
