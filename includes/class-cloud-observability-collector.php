@@ -138,6 +138,15 @@ if ( ! class_exists( 'Npcink_Cloud_Observability_Collector' ) ) {
 				return;
 			}
 
+			// Filter new cross-plugin reports only. Never filter retries or monitoring state.
+			$external = array( 'npcink-abilities-toolkit', 'npcink-governance-core', 'npcink-ai-client-adapter' );
+			if ( in_array( $normalized['plugin_slug'], $external, true ) ) {
+				if ( ! in_array( $normalized['status'] ?? '', array( 'error', 'failed' ), true )
+					|| in_array( $normalized['event_kind'], array( 'abilities.callback.denied', 'core.commit.preflight' ), true ) ) {
+					return;
+				}
+			}
+
 			if ( null === self::$pending_capture_events ) {
 				self::$pending_capture_events = array();
 			}
