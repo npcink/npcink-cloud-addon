@@ -23,6 +23,40 @@ $GLOBALS['maca_posts'] = array();
 $GLOBALS['maca_scheduled_events'] = array();
 $GLOBALS['maca_post_terms'] = array();
 
+// Separate guest REST and signed Cloud transports. Tests can independently redact guest data.
+if ( ! function_exists( 'wp_safe_remote_get' ) ) {
+	function wp_safe_remote_get( string $url, array $args ) {
+		parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
+		if ( ! isset( $query['include'] ) ) {
+			$GLOBALS['maca_article_reads'][] = array( $url, $args );
+			$reply = $GLOBALS['maca_article_reply'];
+			return is_callable( $reply ) ? $reply() : $reply;
+		}
+		if ( $args['cookies'] || ! empty( $args['headers'] ) || $args['redirection'] || ! $args['sslverify'] || 'view' !== $query['context'] ) { throw new RuntimeException( 'Not a visitor request' ); }
+		$rows = array();
+		foreach ( array_map( 'intval', explode( ',', $query['include'] ) ) as $id ) {
+			if ( str_contains( $url, '/comments?' ) ) {
+				$c = get_comment( $id );
+				foreach ( $GLOBALS['typed_public_comments'] ?? array() as $comments ) {
+					foreach ( $comments as $candidate ) { if ( (int) $candidate->comment_ID === $id ) { $c = $candidate; } }
+				}
+				$row = array( 'id' => $id, 'post' => (int) $c->comment_post_ID, 'status' => 'approved', 'content' => array( 'rendered' => $c->comment_content ), 'link' => 'https://example.test/comment/' . $id );
+			} else {
+				$p = get_post( $id );
+				$row = array( 'id' => $id, 'type' => $p->post_type, 'status' => $p->post_status, 'title' => array( 'rendered' => $p->post_title ?? '' ), 'content' => array( 'protected' => false, 'rendered' => $p->post_content ?? '' ), 'excerpt' => array( 'rendered' => $p->post_excerpt ?? '' ), 'link' => get_permalink( $id ) );
+				foreach ( $GLOBALS['maca_post_terms'][ $id ] ?? array() as $key => $names ) {
+					$row['_embedded']['wp:term'][] = array_map( static fn( $name ) => array( 'name' => $name, 'taxonomy' => $key ), $names );
+				}
+				if ( 'attachment' === $p->post_type ) {
+					$row += array( 'post' => $p->post_parent, 'source_url' => wp_get_attachment_url( $id ), 'alt_text' => get_post_meta( $id, '_wp_attachment_image_alt', true ), 'caption' => $row['excerpt'], 'description' => $row['content'] );
+				}
+			}
+			$rows[] = isset( $GLOBALS['guest_filter'] ) ? $GLOBALS['guest_filter']( $row ) : $row;
+		}
+		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $rows ) );
+	}
+}
+
 $delivery_text_method = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'bounded_text' );
 $delivery_text_method->setAccessible( true );
 foreach ( array( str_repeat( 'a', 1800 ), str_repeat( 'a', 1801 ), str_repeat( '汉', 900 ), str_repeat( 'a', 1799 ) . '汉' ) as $delivery_text ) {
@@ -1793,14 +1827,6 @@ $GLOBALS['maca_posts'][71001]->post_content = str_repeat( '汉', 18000 );
 $long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
 maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $long_source['delivery_evidence']['truncated'] && 1 === preg_match( '//u', $long_source['content_excerpt'] ), 'Full text: over-limit bodies stay valid UTF-8 and explicitly report partial delivery.' );
 
-// Native article projection: loopback and signed Cloud requests are separate, offline fixtures.
-if ( ! function_exists( 'wp_safe_remote_get' ) ) {
-	function wp_safe_remote_get( string $url, array $args ) {
-		$GLOBALS['maca_article_reads'][] = array( $url, $args );
-		$reply = $GLOBALS['maca_article_reply'];
-		return is_callable( $reply ) ? $reply() : $reply;
-	}
-}
 ( static function () {
 	maca_reset_site_knowledge_bridge_state();
 	maca_seed_settings( true );
@@ -1998,3 +2024,98 @@ foreach ( $GLOBALS['maca_http_requests'] as $request ) {
 }
 maca_assert( 25 === count( $long_buffer_delivered ) && 25 === count( array_unique( $long_buffer_delivered ) ) && 0 === Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['buffer_count'], 'Full text: splitting normal changes acknowledges exactly the selected documents and retains later batches.' );
 $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
+
+// Public transport regression: the anonymous response, never the stored body, is authoritative.
+( static function () {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	foreach ( array( 601 => 'post', 602 => 'page' ) as $id => $type ) {
+		maca_add_public_post_fixture( $id, $type );
+		$p = $GLOBALS['maca_posts'][ $id ];
+		$p->post_content = $p->post_title = $p->post_excerpt = 'MEMBER_ONLY';
+		$b::handle_saved_post( $id, $p );
+	}
+	$GLOBALS['guest_filter'] = static function ( $row ) {
+		$row['title']['rendered'] = 'Guest';
+		$row['excerpt']['rendered'] = 'HIDDEN';
+		$row['content']['rendered'] = '<p>Visible</p><div hidden>HIDDEN</div><span style="display:none">HIDDEN</span>[hide]HIDDEN[vip]HIDDEN[/vip][/hide]';
+		return $row;
+	};
+	maca_queue_site_knowledge_inline_success();
+	$b::flush_buffer();
+	$wire = $GLOBALS['maca_http_requests'][0]['args']['body'] ?? '';
+	maca_assert( array( 'Visible', 'Visible' ) === array_column( json_decode( $wire, true )['input']['documents'] ?? array(), 'content_excerpt' ) && ! str_contains( $wire, 'MEMBER_ONLY' ) && ! str_contains( $wire, 'HIDDEN' ), 'Guest view: posts and pages use only visible rendered fields.' );
+	foreach ( array( 'id' => 700, 'status' => 'private', 'content' => array( 'protected' => true, 'rendered' => 'private' ) ) as $field => $value ) {
+		$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( $field => $value ) );
+		$b::handle_saved_post( 601, get_post( 601 ) );
+		$b::flush_buffer();
+		maca_assert( 1 === count( $GLOBALS['maca_http_requests'] ) && 1 === $b::health_snapshot()['buffer_count'], 'Guest view: invalid ' . $field . ' is neither a withdrawal nor a raw fallback.' );
+	}
+	$GLOBALS['guest_filter'] = static function ( $row ) {
+		$row['title']['rendered'] = 'Guest';
+		$row['content']['rendered'] = 'Visitor projection';
+		return $row;
+	};
+	maca_queue_site_knowledge_inline_success();
+	$payload = array( 'ability_name' => 'npcink-cloud/site-knowledge-sync', 'contract_version' => 'site_knowledge_sync.v1', 'execution_pattern' => 'whole_run_offload',
+		'input' => array( 'contract_version' => 'site_knowledge_sync.v1', 'sync_mode' => 'refresh', 'write_posture' => 'suggestion_only', 'post_ids' => array( 601 ),
+			'documents' => array( array( 'post_id' => 601, 'content_excerpt' => 'MEMBER_ONLY', 'content_hash' => 'STORED_HASH' ) ) ) );
+	Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
+	$wire = $GLOBALS['maca_http_requests'][1]['args']['body'] ?? '';
+	maca_assert( str_contains( $wire, 'Visitor projection' ) && ! str_contains( $wire, 'MEMBER_ONLY' ) && ! str_contains( $wire, 'STORED_HASH' ), 'Toolbox: ignore supplied raw body and stored hash.' );
+	$stale = $b::public_source( array( 'source_type' => 'post', 'source_id' => 601 ) );
+	$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( 'content' => array( 'protected' => false, 'rendered' => 'Now restricted' ) ) );
+	$check = new ReflectionMethod( $b, 'replay_still_public' );
+	$check->setAccessible( true );
+	maca_assert( ! $check->invoke( null, array( 'documents' => array( $stale ) ) ), 'Guest view: an old snapshot cannot be replayed once visibility changes.' );
+	$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( 'id' => 999 ) );
+	$b::request_manual_index_operation( 'rebuild' );
+	$b::flush_buffer();
+	maca_assert( 2 === count( $GLOBALS['maca_http_requests'] ), 'Guest view: never dispatch the destructive first batch after an incomplete anonymous read.' );
+	unset( $GLOBALS['guest_filter'] );
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	maca_add_public_post_fixture( 604 );
+	get_post( 604 )->post_status = 'private';
+	$b::handle_post_status_transition( 'private', 'publish', get_post( 604 ) );
+	for ( $i = 1001; $i <= 1500; $i++ ) {
+		maca_add_public_post_fixture( $i );
+		$b::handle_saved_post( $i, get_post( $i ) );
+	}
+	maca_assert( in_array( 604, get_option( $b::BUFFER_OPTION )['post_ids'], true ), 'Overflow: preserve private withdrawal ahead of ordinary edits.' );
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	maca_add_public_post_fixture( 603 );
+	for ( $i = 1; $i <= 201; $i++ ) {
+		$c = (object) array( 'comment_ID' => $i, 'comment_post_ID' => 603, 'comment_approved' => 1 === $i ? '0' : '1', 'comment_content' => str_repeat( '😀', 450 ) );
+		$GLOBALS['maca_comments'][ $i ] = $c;
+		$b::handle_comment_status_transition( 1 === $i ? 'unapproved' : 'approved', 1 === $i ? 'approved' : 'unapproved', $c );
+	}
+	maca_queue_site_knowledge_inline_success( 10 );
+	for ( $i = 0; $i < 10 && $b::health_snapshot()['buffer_count']; ++$i ) { $b::flush_buffer(); }
+	$ids = $withdrawals = array();
+	foreach ( $GLOBALS['maca_http_requests'] as $request ) {
+		$wire = $request['args']['body'];
+		$input = json_decode( $wire, true )['input'];
+		maca_assert( strlen( $wire ) < 900000, 'Comments: escaped request fits wire budget.' );
+		$ids = array_merge( $ids, array_column( $input['comments'] ?? array(), 'comment_id' ) );
+		$withdrawals = array_merge( $withdrawals, $input['withdrawn_comment_ids'] );
+	}
+	maca_assert( array( 1 ) === $withdrawals && 199 === count( array_unique( $ids ) ) && 199 === count( $ids ) && ! $b::health_snapshot()['buffer_count'], 'Comments: preserve withdrawal and acknowledge only the sent revisions.' );
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	$scope = $b::lifecycle_scope();
+	update_option( 'npcink_cloud_native_article_scope', $scope );
+	$GLOBALS['maca_wp_environment_type'] = 'local';
+	$markers = array();
+	for ( $i = 1; $i <= 500; ++$i ) { $markers[ $i ] = array( 'key' => 'article_' . $i, 'revision' => $i, 'withdraw' => false, 'polls' => 120 ); }
+	update_option( $b::MAINTENANCE_OPTION, array( '_lifecycle' => array( 'scopes' => array( $scope => array( 'articles' => $markers, 'dispatches' => array(), 'sources' => array(), 'operations' => array() ) ) ) ) );
+	maca_add_public_post_fixture( 602 );
+	get_post( 602 )->post_status = 'private';
+	$b::handle_post_status_transition( 'private', 'publish', get_post( 602 ) );
+	$markers = get_option( $b::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $scope ]['articles'];
+	maca_assert( count( $markers ) <= 500 && ! empty( $markers[602]['withdraw'] ), 'Native: exhausted uploads cannot block a new withdrawal.' );
+	maca_reset_site_knowledge_bridge_state();
+} )();
+maca_seed_settings( true );

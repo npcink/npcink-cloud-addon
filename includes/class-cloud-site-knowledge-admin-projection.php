@@ -78,7 +78,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Projection' ) ) {
 				}
 			}
 			foreach ( $selection as $key => $item ) {
-				$public = (bool) Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( $item );
+				$public = (bool) Npcink_Cloud_Site_Knowledge_Change_Bridge::eligible_source( $item );
 				if ( ! $excluded && ( ! $public || isset( $sources[ $key ] ) ) ) { continue; }
 				$post = get_post( $item['source_id'] );
 				$items[ $key ] = array_merge( $item, array(

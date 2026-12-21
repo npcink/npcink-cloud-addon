@@ -151,7 +151,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			$idempotency_key = 'site_knowledge_' . str_replace( '.', '_', $contract_version ) . '_' . $operation_id;
 
 			$result = 'site_knowledge_sync.v1' === $contract_version
-				? Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload )
+				? Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_toolbox_refresh( $payload )
 				: $client->execute_runtime( $payload, $trace_id, $idempotency_key );
 			if ( is_wp_error( $result ) || ! is_array( $result ) ) {
 				return $result;

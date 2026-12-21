@@ -1085,3 +1085,18 @@ maca_assert( $stored['source_fingerprint'] === $uncertain['source_fingerprint'],
 unlink( $local_file ); rmdir( $upload_base );
 
 require_once __DIR__ . '/behavior-site-knowledge-receipt-recovery.php';
+
+// Guest metadata can differ from the values available to the local administrator.
+$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
+$GLOBALS['maca_posts'][501]->post_excerpt = '';
+$GLOBALS['guest_filter'] = static function ( $row ) {
+	$row['caption']['rendered'] = 'AUTO_EXCERPT_LEAK';
+	$row['description']['rendered'] = 'Guest description<div hidden>MEMBER_ONLY</div>';
+	$row['alt_text'] = 'Guest alternative';
+	return $row;
+};
+Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_attachment_change( 501 );
+maca_run_site_knowledge_flush();
+$guest_image = $cloud->mutations[0]['input']['media_items'][0];
+maca_assert( '' === $guest_image['caption'] && 'Guest description' === $guest_image['description'] && 'Guest alternative' === $guest_image['alt'], 'Guest view: omit auto-caption and use only rendered attachment metadata.' );
+unset( $GLOBALS['guest_filter'], $GLOBALS['wpdb'] );

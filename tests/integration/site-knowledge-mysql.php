@@ -24,3 +24,31 @@ if ( is_wp_error( $result ) ) {
 }
 
 WP_CLI::success( sprintf( 'WordPress %s / MySQL %s verified ordered Site Knowledge reconciliation across 51 same-second rows and a newer row.', get_bloginfo( 'version' ), $db_version ) );
+
+// A second PHP process must win over the stale option cache of a finishing Cron worker.
+$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+$key = $bridge::BUFFER_OPTION;
+$swap = new ReflectionMethod( $bridge, 'swap_buffer' );
+if ( PHP_VERSION_ID < 80100 ) { $swap->setAccessible( true ); }
+if ( false !== get_option( $key ) || ! $swap->invoke( null, array(), array( 'post_ids' => array( 1 ) ) ) ) {
+	WP_CLI::error( 'Expected an empty disposable delivery buffer.' );
+}
+try {
+	$stale = get_option( $key );
+	$worker = <<<'WORKER'
+$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+$method = new ReflectionMethod( $b, 'swap_buffer' );
+if ( PHP_VERSION_ID < 80100 ) { $method->setAccessible( true ); }
+if ( ! $method->invoke( null, get_option( $b::BUFFER_OPTION ), array( 'post_ids' => array( 1, 2 ) ) ) ) {
+	WP_CLI::error( 'Independent append failed.' );
+}
+WORKER;
+	$process = proc_open( array( PHP_BINARY, dirname( __DIR__, 2 ) . '/scripts/run-wp-cli.php', '--path=' . ABSPATH, '--skip-packages', 'eval', $worker ), array(), $pipes );
+	if ( ! is_resource( $process ) || 0 !== proc_close( $process ) || $swap->invoke( null, $stale, null )
+		|| $swap->invoke( null, array(), $stale ) || array( 1, 2 ) !== get_option( $key )['post_ids'] ) {
+		WP_CLI::error( 'Stale delivery overwrote a concurrent change.' );
+	}
+	WP_CLI::success( 'Concurrent append survives a stale acknowledgement and a stale first insert.' );
+} finally {
+	delete_option( $key );
+}

@@ -54,6 +54,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @var array<int,array<string,mixed>>
 		 */
 		private static array $post_document_memo = array();
+		private static array $guest_media = array();
 
 		/**
 		 * Registers content change hooks and delivery cron hooks.
@@ -347,7 +348,17 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				unset( $scope['articles'][ $id ] );
 				if ( null !== $marker ) {
-					if ( count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) { return false; }
+					if ( count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) {
+						// Reclaim only inactive uploads. Never evict an in-flight writer or removal.
+						foreach ( $scope['articles'] as $other => $stale ) {
+							if ( $stale['withdraw'] || ( empty( $stale['failed'] ) && $stale['polls'] < self::MAX_RUN_POLLS )
+								|| $stale['key'] === ( $before['_lifecycle']['owner']['key'] ?? '' ) ) { continue; }
+							unset( $scope['articles'][ $other ], $scope['dispatches'][ $stale['key'] ] );
+							$scope['retired_uploads'] = ( $scope['retired_uploads'] ?? 0 ) + 1;
+							break;
+						}
+						if ( count( $scope['articles'] ) >= self::MAX_BUFFER_ITEMS ) { return false; }
+					}
 					// Allocate with the marker CAS, not at delivery. An HTTP retry keeps its revision.
 					if ( $old !== $marker['key'] ) {
 						$scope['article_revision'] = max( (int) ( microtime( true ) * 1000000 ), ( $scope['article_revision'] ?? 0 ) + 1 );
@@ -428,11 +439,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Never fall back to post_content, even when loopback or TLS fails. */
 		private static function anonymous_article( int $id ): ?array {
-			$url = rest_url( 'wp/v2/posts/' . $id );
+			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content' );
+			if ( $id !== ( $row['id'] ?? null ) || 'post' !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
+				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
+			$title = self::article_text( $row['title']['rendered'] ?? null, 500 );
+			$body = self::article_text( $row['content']['rendered'] ?? null, self::MAX_ARTICLE_BODY_CHARS );
+			if ( null === $title || null === $body || '' === $title . $body ) { return null; }
+			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $title, 'content_excerpt' => $body );
+		}
+
+		private static function guest_request( string $url, string $query, bool &$oversize = false ): ?array {
 			$origin = wp_parse_url( home_url() );
 			$target = wp_parse_url( $url );
 			if ( ! is_array( $target ) || ! is_array( $origin ) || empty( $target['host'] ) || 'https' !== ( $target['scheme'] ?? '' )
-				|| isset( $target['user'] ) || isset( $target['pass'] ) || isset( $target['fragment'] ) || isset( $target['query'] )
+				|| isset( $target['user'] ) || isset( $target['pass'] ) || isset( $target['fragment'] )
 				|| ! class_exists( 'DOMDocument' ) ) { return null; }
 			foreach ( array( 'scheme', 'host', 'port' ) as $field ) {
 				if ( ( $origin[ $field ] ?? null ) !== ( $target[ $field ] ?? null ) ) { return null; }
@@ -443,18 +463,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! is_string( $ca ) || ! str_starts_with( $ca, '/' ) || ! is_file( $ca ) || ! is_readable( $ca ) ) { return null; }
 				$args['sslcertificates'] = $ca;
 			}
-			$response = wp_safe_remote_get( $url . '?context=view&_fields=id,type,status,title,content', $args );
+			if ( isset( $target['query'] ) ) {
+				// Core uses ?rest_route=... when pretty permalinks are disabled.
+				if ( ! preg_match( '~^rest_route=/wp/v2/(?:posts|pages|comments|media)(?:/[0-9]+)?/?$~D', rawurldecode( $target['query'] ) ) ) { return null; }
+				$query = '&' . substr( $query, 1 );
+			}
+			$response = wp_safe_remote_get( $url . $query, $args );
 			if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) { return null; }
-			$row = json_decode( wp_remote_retrieve_body( $response ), true );
-			if ( $id !== ( $row['id'] ?? null ) || 'post' !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
-				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
-			$title = self::article_text( $row['title']['rendered'] ?? null, 500 );
-			$body = self::article_text( $row['content']['rendered'] ?? null, self::MAX_ARTICLE_BODY_CHARS );
-			if ( null === $title || null === $body || '' === $title . $body ) { return null; }
-			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $title, 'content_excerpt' => $body );
+			$bytes = wp_remote_retrieve_body( $response );
+			if ( strlen( $bytes ) >= $args['limit_response_size'] ) { $oversize = true; return null; }
+			$row = json_decode( $bytes, true );
+			return is_array( $row ) ? $row : null;
 		}
 
-		private static function article_text( $html, int $limit ): ?string {
+		private static function visible_text( $html ): ?string {
 			if ( ! is_string( $html ) || str_contains( $html, "\0" ) ) { return null; }
 			$dom = new DOMDocument();
 			if ( ! $dom->loadHTML( '<meta charset="utf-8"><body>' . $html . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) { return null; }
@@ -469,6 +491,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
 				$node->appendChild( $dom->createTextNode( ' ' ) );
 			}
+			// Some guest responses still contain unexpanded visibility shortcodes.
 			$text = $dom->textContent;
 			$pattern = '~\[\s*(/?)\s*(content_hide|ssecret|reply|pwd_protected_post|wppay|wxcaptcha|hide|hidden|pay|vip|member|login|private|restrict|b2_hide|zrz_hide|password|paywall|download_hide|members_only|zrz_file|b2_file|b2_coupon)\b[^\]]*(?:\]|$)~i';
 			if ( false === preg_match_all( $pattern, $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) { return null; }
@@ -489,6 +512,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				elseif ( array_pop( $stack ) !== $name ) { return null; }
 			}
 			if ( ! $stack ) { $visible .= substr( $text, $start ); }
+			return $visible;
+		}
+
+		private static function article_text( $html, int $limit ): ?string {
+			$visible = self::visible_text( $html );
+			if ( null === $visible ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $visible );
 			if ( null === $plain || 0 !== preg_match( '~</?[a-z][^>]*>|-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
 			// Keep the surrounding public text; never ship credential assignments.
@@ -610,7 +639,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Captures bounded delivery identity/revision, not comment content. */
-		private static function buffer_comment_change( int $comment_id, int $post_id ): void {
+		private static function buffer_comment_change( int $comment_id, int $post_id, int $tries = 3 ): void {
 			if ( ! self::buffer_post_ids( array( $post_id ) ) || $comment_id < 1 ) {
 				return;
 			}
@@ -626,18 +655,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$comment->comment_approved ?? 'missing',
 				$comment->comment_content ?? '',
 			) ) );
-			$item = array( 'post_id' => $post_id, 'revision' => $revision );
+			$item = array( 'post_id' => $post_id, 'revision' => $revision, 'withdraw' => ! in_array( (string) ( $comment->comment_approved ?? '' ), array( '1', 'approved', 'approve' ), true ) );
 			if ( ( $changes[ $comment_id ] ?? null ) === $item ) {
 				return;
 			}
 			$changes[ $comment_id ] = $item;
 			if ( count( $changes ) > self::MAX_COMMENT_CHANGES ) {
 				self::record_dropped_changes( count( $changes ) - self::MAX_COMMENT_CHANGES );
+				uasort( $changes, static fn( $a, $b ) => ! empty( $a['withdraw'] ) <=> ! empty( $b['withdraw'] ) );
 				$changes = array_slice( $changes, -self::MAX_COMMENT_CHANGES, null, true );
 			}
-			$raw = get_option( self::BUFFER_OPTION, array() );
-			$raw['comment_changes'] = $changes;
-			update_option( self::BUFFER_OPTION, $raw, false );
+			if ( ! self::save_buffer( $buffer['post_ids'], $buffer['attempts'], false, null, $buffer, $changes ) ) {
+				if ( $tries > 0 ) { self::buffer_comment_change( $comment_id, $post_id, $tries - 1 ); }
+				else { self::record_dropped_changes( 1 ); }
+			}
 		}
 
 		/**
@@ -709,7 +740,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return array<string,mixed>|WP_Error
 		 */
 		public static function request_public_post_refresh( int $post_id ) {
-			self::$post_document_memo = array();
+			self::$post_document_memo = self::$guest_media = array();
 
 			if ( ! self::is_enabled() ) {
 				return new WP_Error( 'cloud_site_knowledge_delivery_disabled', __( 'Site Knowledge delivery is disabled locally.', 'npcink-cloud-addon' ) );
@@ -733,7 +764,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				self::flush_articles();
 				return self::get_status();
 			}
-			self::$post_document_memo = array();
+			self::$post_document_memo = self::$guest_media = array();
 
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return self::record_delivery_result( false, 0, __( 'Connect this site first.', 'npcink-cloud-addon' ), 'cloud_addon_unverified' );
@@ -766,17 +797,34 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::get_status();
 			}
 
-			$batches = self::byte_bounded_batches( array_map( static function ( $id ) { return array( 'source_id' => $id, 'source_type' => 'buffer' ); }, array_slice( $buffer['post_ids'], 0, self::MAX_BATCH_ITEMS ) ) );
+			$candidates = array_slice( $buffer['post_ids'], 0, self::MAX_BATCH_ITEMS );
+			// A failing guest endpoint must not block an ID-only post withdrawal.
+			$withdrawals = array_filter( $candidates, static function ( $id ) {
+				$post = get_post( $id );
+				return 'attachment' !== ( $post->post_type ?? '' ) && ! self::is_public_post( $post );
+			} );
+			$candidates = $withdrawals ?: $candidates;
+			self::prime_documents( $candidates );
+			$batches = self::byte_bounded_batches( array_map( static fn( $id ) => array( 'source_id' => $id, 'source_type' => 'buffer' ), $candidates ) );
 			$post_ids = array_column( $batches[0] ?? array(), 'source_id' );
 			$sent_fingerprints = self::delivery_fingerprints( $post_ids );
-			$result = self::request_site_knowledge_sync( 'refresh', $post_ids, 'change_bridge' );
+			$changes = array_filter( $buffer['comment_changes'], static fn( $change ) => in_array( $change['post_id'], $post_ids, true ) );
+			uasort( $changes, static fn( $a, $b ) => ! empty( $b['withdraw'] ) <=> ! empty( $a['withdraw'] ) );
+			$sent = array_slice( $changes, 0, self::MAX_BATCH_ITEMS, true );
+			$result = self::request_site_knowledge_sync( 'refresh', $post_ids, 'change_bridge', null, '', array(), array(), $sent );
 			if ( is_wp_error( $result ) ) {
 				return self::retry_buffer( $buffer, $post_ids, $result->get_error_message() );
 			}
 
+			if ( function_exists( 'wp_cache_delete' ) ) { wp_cache_delete( self::BUFFER_OPTION, 'options' ); }
 			$latest_buffer = self::get_buffer();
 			$remaining = self::remaining_after_delivery( $latest_buffer['post_ids'], $post_ids, $sent_fingerprints );
-			self::save_buffer( $remaining, 0, true );
+			$pending = $latest_buffer['comment_changes'];
+			foreach ( $sent as $id => $revision ) {
+				if ( $revision === ( $pending[ $id ] ?? null ) ) { unset( $pending[ $id ] ); }
+			}
+			$remaining = array_unique( array_merge( $remaining, array_column( $pending, 'post_id' ) ) );
+			if ( ! self::save_buffer( $remaining, 0, true, null, $latest_buffer, $pending ) ) { self::schedule_flush( self::RETRY_SECONDS ); return self::get_status(); }
 			if ( ! empty( $remaining ) ) {
 				self::schedule_flush( self::RETRY_SECONDS );
 			}
@@ -1314,7 +1362,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param bool $allow_eviction Whether live changes may replace older buffered ids.
 		 * @return bool Whether every change was retained in the bounded buffer.
 		 */
-		private static function buffer_post_ids( array $post_ids, bool $allow_eviction = true ): bool {
+		private static function buffer_post_ids( array $post_ids, bool $allow_eviction = true, int $tries = 3 ): bool {
 			if ( ! self::is_enabled() ) {
 				return false;
 			}
@@ -1332,23 +1380,42 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 			$buffer = self::get_buffer();
 			$merged = array_values( array_unique( array_merge( $buffer['post_ids'], $clean ) ) );
-			$dropped = 0;
-			if ( count( $merged ) > self::MAX_BUFFER_ITEMS ) {
-					// Re-read capacity here too: reconciliation must never evict live changes.
-					if ( ! $allow_eviction ) {
-						self::schedule_flush( self::DEBOUNCE_SECONDS );
-						return false;
+			$dropped = max( 0, count( $merged ) - self::MAX_BUFFER_ITEMS );
+			if ( $dropped ) {
+				if ( ! $allow_eviction ) {
+					self::schedule_flush( self::DEBOUNCE_SECONDS );
+					return false;
+				}
+				$parents = array_column( $buffer['comment_changes'], 'post_id' );
+				foreach ( $merged as $offset => $candidate ) {
+					if ( count( $merged ) <= self::MAX_BUFFER_ITEMS ) { break; }
+					$post = get_post( $candidate );
+					if ( ! in_array( $candidate, $parents, true ) && ( 'attachment' === ( $post->post_type ?? '' ) || self::is_public_post( $post ) ) ) {
+						unset( $merged[ $offset ] );
 					}
-					$dropped = count( $merged ) - self::MAX_BUFFER_ITEMS;
-					$merged = array_slice( $merged, -1 * self::MAX_BUFFER_ITEMS );
-					self::record_dropped_changes( $dropped );
+				}
+				if ( count( $merged ) > self::MAX_BUFFER_ITEMS ) {
+					// If every public candidate has comments, still prefer a withdrawal over an edit.
+					$protected = array_column( array_filter( $buffer['comment_changes'], static fn( $c ) => ! empty( $c['withdraw'] ) ), 'post_id' );
+					foreach ( $merged as $offset => $candidate ) {
+						if ( count( $merged ) <= self::MAX_BUFFER_ITEMS ) { break; }
+						if ( ! in_array( $candidate, $protected, true ) && self::is_public_post( get_post( $candidate ) ) ) { unset( $merged[ $offset ] ); }
+					}
+				}
+				$merged = array_slice( array_values( $merged ), -self::MAX_BUFFER_ITEMS );
 			}
 			if ( $merged === array_values( $buffer['post_ids'] ) ) {
+				if ( $dropped ) { self::record_dropped_changes( $dropped ); }
 				self::schedule_flush( self::DEBOUNCE_SECONDS );
-				return true;
+				return ! array_diff( $clean, $merged );
 			}
 
-			self::save_buffer( $merged, absint( $buffer['attempts'] ?? 0 ), empty( $buffer['post_ids'] ) );
+			if ( ! self::save_buffer( $merged, $buffer['attempts'], empty( $buffer['post_ids'] ), null, $buffer ) ) {
+				if ( $tries > 0 ) { return self::buffer_post_ids( $post_ids, $allow_eviction, $tries - 1 ); }
+				self::record_dropped_changes( count( $clean ) );
+				return false;
+			}
+			if ( $dropped ) { self::record_dropped_changes( $dropped ); }
 			if ( ! $allow_eviction && ! empty( array_diff( $merged, self::get_buffer()['post_ids'] ) ) ) {
 				return false;
 			}
@@ -1366,7 +1433,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			);
 			self::schedule_flush( self::DEBOUNCE_SECONDS );
 
-			return $dropped < 1;
+			return ! array_diff( $clean, $merged );
 		}
 
 		/**
@@ -1432,7 +1499,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			 * @param string              $idempotency_key Stable batch idempotency key.
 		 * @return array<string,mixed>|WP_Error
 		 */
-			private static function request_site_knowledge_sync( string $sync_mode, array $post_ids, string $operation_source = 'change_bridge', ?array $document_post_ids = null, string $idempotency_key = '', array $maintenance = array(), array $typed_batch = array() ) {
+			private static function request_site_knowledge_sync( string $sync_mode, array $post_ids, string $operation_source = 'change_bridge', ?array $document_post_ids = null, string $idempotency_key = '', array $maintenance = array(), array $typed_batch = array(), array $sent_comments = array() ) {
 				$sync_mode = sanitize_key( $sync_mode );
 				if ( ! in_array( $sync_mode, array( 'refresh', 'rebuild', 'delete' ), true ) ) {
 					return new WP_Error(
@@ -1450,6 +1517,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				} ) );
 				$limit    = 'change_bridge' === $operation_source ? self::MAX_BATCH_ITEMS : self::MANUAL_INDEX_POSTS;
 				$documents = 'delete' === $sync_mode ? array() : self::collect_documents( $document_post_ids, $limit );
+				if ( null === $documents ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
 				$withdrawn_posts = array();
 				if ( 'refresh' === $sync_mode ) {
 					$delivered = array_column( $documents, 'post_id' );
@@ -1491,7 +1559,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					$payload['input']['withdrawn_post_ids'] = $withdrawn_posts;
 					$payload['input']['withdrawn_comment_ids'] = array();
 					if ( 'change_bridge' === $operation_source ) {
-						foreach ( self::get_buffer()['comment_changes'] as $id => $change ) {
+						$approved = array();
+						foreach ( $sent_comments as $id => $change ) {
 							$parent_id = absint( $change['post_id'] ?? 0 );
 							if ( ! in_array( $parent_id, $post_ids, true ) || absint( $id ) < 1 ) {
 								continue;
@@ -1504,13 +1573,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 								$payload['input']['withdrawn_comment_ids'][] = absint( $id );
 								continue;
 							}
-							$payload['input']['comments'][] = array(
-								'comment_id' => absint( $id ),
-								'post_id' => $parent_id,
-								'comment_status' => 'approved',
-								'content_excerpt' => self::bounded_text( (string) $comment->comment_content, self::MAX_DOCUMENT_CHARS ),
-								'url' => function_exists( 'get_comment_link' ) ? get_comment_link( $comment ) : '',
-							);
+							$approved[ $id ] = $parent_id;
+						}
+						$rows = self::guest_rows( 'comments', array_keys( $approved ) );
+						foreach ( $approved as $id => $parent_id ) {
+							$document = self::guest_comment( $rows[ $id ] ?? array(), $parent_id );
+							if ( ! $document ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+							$payload['input']['comments'][] = $document;
 						}
 					}
 				}
@@ -1520,8 +1589,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( isset( $sources['media:' . $id] ) ) { continue; }
 					$post = get_post( $id );
 					if ( is_object( $post ) && 'attachment' === $post->post_type ) {
-						$item = self::public_source( array( 'source_type' => 'media', 'source_id' => $id ) );
-						if ( $item ) { $media[] = $item; }
+						if ( ! self::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) ) ) { continue; }
+						$item = self::media_document( $id );
+						if ( ! $item ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+						$media[] = $item;
 					}
 				}
 				if ( $media ) {
@@ -1572,25 +1643,22 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * Collects bounded public document manifests.
 		 *
 		 * @param array<int,int> $post_ids Post ids.
-		 * @return array<int,array<string,mixed>>
+		 * @return array<int,array<string,mixed>>|null
 		 */
-			private static function collect_documents( array $post_ids, int $limit = self::MAX_BATCH_ITEMS ): array {
-				if ( ! function_exists( 'get_post' ) ) {
-					return array();
-				}
-
-				$documents = array();
-				foreach ( array_slice( array_values( array_unique( array_map( 'absint', $post_ids ) ) ), 0, max( 1, $limit ) ) as $post_id ) {
-					$post = get_post( $post_id );
-					if ( ! self::is_public_post( $post ) || isset( self::source_lifecycle_summary()['items'][ $post->post_type . ':' . $post_id ] ) ) {
-						continue;
-				}
-
-				$documents[] = self::post_document( $post );
+		private static function collect_documents( array $post_ids, int $limit = self::MAX_BATCH_ITEMS ): ?array {
+			$documents = array();
+			$sources = self::source_lifecycle_summary()['items'];
+			$ids = array_slice( $post_ids, 0, $limit );
+			self::prime_documents( $ids );
+			foreach ( $ids as $id ) {
+				$post = get_post( $id );
+				if ( ! self::is_public_post( $post ) || isset( $sources[ $post->post_type . ':' . $id ] ) ) { continue; }
+				$document = self::$post_document_memo[ $id ] ?? array();
+				if ( ! $document ) { return null; }
+				$documents[] = $document;
 			}
-
-				return $documents;
-			}
+			return $documents;
+		}
 
 			/**
 			 * Returns bounded public post/page ids for manual index operations.
@@ -1619,79 +1687,83 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					: array();
 			}
 
-		/**
-		 * Builds one public post/page manifest.
-		 *
-		 * @param mixed $post Post object.
-		 * @return array<string,mixed>
-		 */
-		private static function post_document( $post ): array {
-			$post_id = self::post_id_from_value( $post );
-			if ( $post_id > 0 && isset( self::$post_document_memo[ $post_id ] ) ) {
-				return self::$post_document_memo[ $post_id ];
-			}
-
-			$delivery_evidence = array();
-			$content = self::bounded_text( (string) ( $post->post_content ?? '' ), self::MAX_POST_TEXT_BYTES, $delivery_evidence );
-
-			$document = array(
-				'id' => 'wp_post_' . $post_id,
-				'source' => 'wordpress',
-				'kind' => 'post',
-				'post_id' => $post_id,
-				'post_type' => sanitize_key( (string) ( $post->post_type ?? '' ) ),
-				'post_status' => sanitize_key( (string) ( $post->post_status ?? '' ) ),
-				'title' => self::post_title( $post ),
-				'url' => self::post_url( $post_id ),
-				'modified_gmt' => sanitize_text_field( (string) ( $post->post_modified_gmt ?? '' ) ),
-				'excerpt' => self::bounded_text( (string) ( $post->post_excerpt ?? '' ), 300 ),
-				'content_excerpt' => $content,
-				'delivery_evidence' => $delivery_evidence,
-				'taxonomies' => self::post_taxonomies( $post_id ),
+		/** Read only requested identities, as a separate visitor; context=view alone is not anonymous. */
+		private static function guest_rows( string $route, array $ids ): array {
+			$fields = array(
+				'posts' => 'id,type,status,title,content,link,_links,_embedded',
+				'pages' => 'id,type,status,title,content,link',
+				'comments' => 'id,post,status,content,link',
+				'media' => 'id,post,status,title,caption,description,alt_text,source_url',
 			);
-
-			if ( $post_id > 0 ) {
-				self::$post_document_memo[ $post_id ] = $document;
-			}
-
-			return $document;
-		}
-
-		/**
-		 * Collects bounded existing WordPress category and tag names for index metadata.
-		 *
-		 * @param int $post_id Post id.
-		 * @return array<string,array<int,string>>
-		 */
-		private static function post_taxonomies( int $post_id ): array {
-			$taxonomies = array(
-				'category' => array(),
-				'post_tag' => array(),
-			);
-			if ( ! function_exists( 'wp_get_post_terms' ) ) {
-				return $taxonomies;
-			}
-
-			foreach ( array_keys( $taxonomies ) as $taxonomy ) {
-				$terms = wp_get_post_terms( $post_id, $taxonomy, array( 'fields' => 'names' ) );
-				if ( is_wp_error( $terms ) || ! is_array( $terms ) ) {
+			$rows = array();
+			foreach ( array_chunk( array_unique( $ids ), self::MAX_BATCH_ITEMS ) as $chunk ) {
+				$query = '?context=view&_fields=' . $fields[ $route ] . '&include=' . implode( ',', array_map( 'absint', $chunk ) ) . '&per_page=' . count( $chunk );
+				$oversize = false;
+				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $oversize );
+				if ( $oversize && count( $chunk ) > 1 ) {
+					foreach ( array_chunk( $chunk, (int) ceil( count( $chunk ) / 2 ) ) as $half ) {
+						$rows += self::guest_rows( $route, $half );
+					}
 					continue;
 				}
-				$names = array();
-				foreach ( $terms as $term_name ) {
-					$name = self::bounded_text( (string) $term_name, 50 );
-					if ( '' === $name || in_array( $name, $names, true ) ) {
-						continue;
-					}
-					$names[] = $name;
-					if ( count( $names ) >= self::MAX_TAXONOMY_TERMS ) {
-						break;
-					}
+				if ( ! is_array( $response ) || array_values( $response ) !== $response ) { return array(); }
+				foreach ( $response as $row ) {
+					$id = $row['id'] ?? null;
+					if ( ! is_array( $row ) || ! is_int( $id ) || ! in_array( $id, $chunk, true ) || isset( $rows[ $id ] ) ) { return array(); }
+					$rows[ $id ] = $row;
 				}
-				$taxonomies[ $taxonomy ] = $names;
 			}
+			return $rows;
+		}
 
-			return $taxonomies;
+		/** Only invoked for the current delivery, never while planning a site-wide cursor. */
+		private static function prime_documents( array $ids ): void {
+			$groups = array();
+			$attachments = array();
+			foreach ( $ids as $id ) {
+				$post = get_post( $id );
+				if ( 'attachment' === ( $post->post_type ?? '' ) && ! isset( self::$guest_media[ $id ] ) && self::eligible_source( array( 'source_id' => $id, 'source_type' => 'media' ) ) ) {
+					$attachments[] = $id;
+					self::$guest_media[ $id ] = array();
+				}
+				if ( ! self::is_public_post( $post ) || isset( self::$post_document_memo[ $id ] ) ) { continue; }
+				self::$post_document_memo[ $id ] = array();
+				if ( in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) { $groups[ $post->post_type ][] = $id; }
+			}
+			self::$guest_media = self::guest_rows( 'media', $attachments ) + self::$guest_media;
+			foreach ( $groups as $type => $group ) {
+				foreach ( self::guest_rows( $type . 's', $group ) as $id => $row ) {
+					$post = get_post( $id );
+					if ( ! self::is_public_post( $post ) || $type !== $post->post_type || $type !== ( $row['type'] ?? null )
+						|| 'publish' !== ( $row['status'] ?? null ) || false !== ( $row['content']['protected'] ?? null ) ) { continue; }
+					$body = self::visible_text( $row['content']['rendered'] ?? null );
+					$title = self::visible_text( $row['title']['rendered'] ?? null );
+					if ( null === $body || null === $title || '' === trim( $title . $body ) ) { continue; }
+					$delivery_evidence = array();
+					$content = self::bounded_text( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
+					$terms = array( 'category' => array(), 'post_tag' => array() );
+					foreach ( (array) ( $row['_embedded']['wp:term'] ?? array() ) as $taxonomy ) {
+						foreach ( (array) $taxonomy as $term ) {
+							$key = $term['taxonomy'] ?? null;
+							if ( is_string( $key ) && isset( $terms[ $key ] ) && count( $terms[ $key ] ) < self::MAX_TAXONOMY_TERMS && is_string( $term['name'] ?? null ) ) {
+								$terms[ $key ][] = self::bounded_text( $term['name'], 50 );
+							}
+						}
+					}
+					self::$post_document_memo[ $id ] = array(
+						'id' => 'wp_post_' . $id, 'source' => 'wordpress', 'kind' => 'post', 'post_id' => $id,
+						'post_type' => $type, 'post_status' => 'publish', 'title' => self::bounded_text( $title, 200 ),
+						'url' => self::guest_link( $row ), 'modified_gmt' => sanitize_text_field( (string) ( $post->post_modified_gmt ?? '' ) ),
+						'excerpt' => self::bounded_text( $content, 300 ),
+						'content_excerpt' => $content, 'delivery_evidence' => $delivery_evidence, 'taxonomies' => $terms,
+					);
+				}
+			}
+		}
+
+		private static function post_document( $post ): array {
+			self::prime_documents( array( (int) $post->ID ) );
+			return self::$post_document_memo[ $post->ID ] ?? array();
 		}
 
 		/**
@@ -1722,7 +1794,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$post = function_exists( 'get_post' ) ? get_post( $post_id ) : null;
 			if ( is_object( $post ) && 'attachment' === $post->post_type ) {
 				// ALT and other delivered media metadata can change without a post revision.
-				$document = self::public_source( array( 'source_type' => 'media', 'source_id' => $post_id ) ) ?? array( 'post_id' => $post_id, 'missing' => true );
+				$document = self::media_document( $post_id ) ?? array( 'post_id' => $post_id, 'missing' => true );
 			} else {
 				$document = self::is_public_post( $post ) ? self::post_document( $post ) : array( 'post_id' => $post_id, 'missing' => true );
 			}
@@ -1751,8 +1823,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private static function remaining_after_delivery( array $buffered_post_ids, array $attempted_post_ids, array $sent_fingerprints ): array {
 			// The verification below must observe post state as of after the
 			// remote delivery, not the memoized pre-send documents.
-			self::$post_document_memo = array();
+			self::$post_document_memo = self::$guest_media = array();
 
+			if ( function_exists( 'wp_cache_delete' ) ) {
+				foreach ( $attempted_post_ids as $id ) {
+					wp_cache_delete( $id, 'posts' );
+					wp_cache_delete( $id, 'post_meta' );
+				}
+			}
+			self::prime_documents( $attempted_post_ids );
 			$attempted_lookup = array_fill_keys( array_map( 'absint', $attempted_post_ids ), true );
 			$remaining = array();
 			foreach ( $buffered_post_ids as $post_id ) {
@@ -1766,11 +1845,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 
 				$sent_fingerprint = (string) ( $sent_fingerprints[ $post_id ] ?? '' );
-				// A separate PHP writer cannot invalidate this request's object cache.
-				if ( function_exists( 'wp_cache_delete' ) ) {
-					wp_cache_delete( $post_id, 'posts' );
-					wp_cache_delete( $post_id, 'post_meta' );
-				}
 				$current_fingerprint = self::delivery_fingerprint( $post_id );
 				if ( '' === $sent_fingerprint || ! hash_equals( $sent_fingerprint, $current_fingerprint ) ) {
 					$remaining[] = $post_id;
@@ -1798,7 +1872,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$post_ids = array_merge( array_diff( $post_ids, $attempted_post_ids ), array_intersect( $post_ids, $attempted_post_ids ) );
 				$delay = HOUR_IN_SECONDS;
 			}
-			self::save_buffer( $post_ids, $attempts, false, $attempts >= self::MAX_DELIVERY_ATTEMPTS ? time() + $delay : 0 );
+			self::save_buffer( $post_ids, $attempts, false, $attempts >= self::MAX_DELIVERY_ATTEMPTS ? time() + $delay : 0, $latest_buffer );
 			self::schedule_flush( $delay );
 
 			return self::record_delivery_result( false, 0, $error, 'delivery_failed_retry_scheduled' );
@@ -2006,6 +2080,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$post_ids = isset( $value['post_ids'] ) && is_array( $value['post_ids'] ) ? $value['post_ids'] : $value;
 
 			return array(
+				'_raw' => $value,
 				'post_ids' => array_values( array_filter( array_map( 'absint', is_array( $post_ids ) ? $post_ids : array() ) ) ),
 				'attempts' => absint( $value['attempts'] ?? 0 ),
 				'retry_after' => absint( $value['retry_after'] ?? 0 ),
@@ -2021,29 +2096,38 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param int            $attempts Delivery attempts.
 		 * @param bool           $new_delivery Start a new accepted-delivery interval.
 		 * @param int|null       $retry_after Recovery deadline; null preserves the current deadline.
-		 * @return void
 		 */
-		private static function save_buffer( array $post_ids, int $attempts, bool $new_delivery = false, ?int $retry_after = null ): void {
+		private static function save_buffer( array $post_ids, int $attempts, bool $new_delivery, ?int $retry_after, array $buffer, ?array $changes = null ): bool {
 			$post_ids = array_values( array_unique( array_filter( array_map( 'absint', $post_ids ) ) ) );
-			if ( empty( $post_ids ) ) {
-				delete_option( self::BUFFER_OPTION );
-				return;
-			}
-
-			$changes = array_filter( self::get_buffer()['comment_changes'], static function ( $item ) use ( $post_ids ) { return in_array( absint( $item['post_id'] ?? 0 ), $post_ids, true ); } );
-			$delivery_id = $new_delivery ? wp_generate_uuid4() : self::get_buffer()['delivery_id'];
-			update_option(
-				self::BUFFER_OPTION,
-				array(
-					'post_ids' => $post_ids,
-					'comment_changes' => $changes,
-					'delivery_id' => $delivery_id,
-					'attempts' => max( 0, $attempts ),
-					'retry_after' => $new_delivery ? 0 : ( $retry_after ?? self::get_buffer()['retry_after'] ),
-					'updated_at' => gmdate( 'c' ),
-				),
-				false
+			$changes = array_filter( $changes ?? $buffer['comment_changes'], static fn( $item ) => in_array( absint( $item['post_id'] ?? 0 ), $post_ids, true ) );
+			$next = ! $post_ids ? null : array(
+				'post_ids' => $post_ids, 'comment_changes' => $changes,
+				'delivery_id' => $new_delivery ? wp_generate_uuid4() : $buffer['delivery_id'],
+				'attempts' => max( 0, $attempts ),
+				'retry_after' => $new_delivery ? 0 : ( $retry_after ?? $buffer['retry_after'] ),
+				'updated_at' => gmdate( 'c' ),
 			);
+			return self::swap_buffer( $buffer['_raw'], $next );
+		}
+
+		/** Compare the exact serialized snapshot, including comment revisions. Never upsert a stale first write. */
+		private static function swap_buffer( array $before, ?array $next ): bool {
+			global $wpdb;
+			if ( ! isset( $wpdb->options ) || ! method_exists( $wpdb, 'query' ) ) {
+				if ( $before !== get_option( self::BUFFER_OPTION, array() ) ) { return false; }
+				return null === $next ? delete_option( self::BUFFER_OPTION ) : update_option( self::BUFFER_OPTION, $next, false );
+			}
+			if ( null === $next ) {
+				$sql = $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, self::BUFFER_OPTION, serialize( $before ) );
+			} elseif ( ! $before ) {
+				$sql = $wpdb->prepare( "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $wpdb->options, self::BUFFER_OPTION, serialize( $next ) );
+			} else {
+				$sql = $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND HEX(option_value) = HEX(%s)', $wpdb->options, serialize( $next ), self::BUFFER_OPTION, serialize( $before ) );
+			}
+			$changed = $wpdb->query( $sql );
+			wp_cache_delete( self::BUFFER_OPTION, 'options' );
+			if ( ! $before || ! $changed ) { wp_cache_delete( 'notoptions', 'options' ); }
+			return 1 === $changed || ( 0 === $changed && $next === get_option( self::BUFFER_OPTION, null ) );
 		}
 
 		/**
@@ -2109,6 +2193,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function lifecycle_error( string $code ): WP_Error {
+			if ( 'anonymous_read_failed' === $code ) {
+				return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'Public source collection is incomplete; retry without withdrawing existing indexes.', 'npcink-cloud-addon' ) );
+			}
+			if ( 'payload_invalid' === $code || 'restore_payload_limit' === $code ) {
+				return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
+			}
 			return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'Site Knowledge needs verification before this request can continue.', 'npcink-cloud-addon' ), array( 'status' => 409 ) );
 		}
 
@@ -2138,7 +2228,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::lifecycle_error( 'not_verified' );
 			}
 			foreach ( $items as $item ) {
-				if ( 'withdraw_media' === $action ? 'media' !== $item['source_type'] : ! self::public_source( $item ) ) {
+				if ( 'withdraw_media' === $action ? 'media' !== $item['source_type'] : ! self::eligible_source( $item ) ) {
 					return self::lifecycle_error( 'source_not_public' );
 				}
 			}
@@ -2187,6 +2277,100 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			self::schedule_flush( 1 );
 			return array( 'operation_id' => $id, 'status' => 'pending', 'selected_count' => count( $items ) );
+		}
+
+		/** Toolbox supplies the selection, not the public text or its hash. */
+		public static function dispatch_toolbox_refresh( array $payload ) {
+			if ( ! self::is_enabled() ) { return self::lifecycle_error( 'not_verified' ); }
+			$payload = self::suppress_payload( $payload, self::source_lifecycle_summary()['items'] );
+			if ( is_wp_error( $payload ) ) { return $payload; }
+			$input = $payload['input'];
+			$documents = $input['documents'] ?? array();
+			$comments = $input['comments'] ?? array();
+			if ( ! is_array( $documents ) || ! is_array( $comments ) || count( $documents ) + count( $comments ) > 150 ) {
+				return self::lifecycle_error( 'payload_invalid' );
+			}
+			$posts = $parents = array();
+			foreach ( $documents as $document ) {
+				if ( isset( $document['comment_id'] ) ) { $comments[] = $document; continue; }
+				$id = $document['post_id'] ?? null;
+				if ( ! is_int( $id ) || $id < 1 ) { return self::lifecycle_error( 'source_not_public' ); }
+				$posts[ $id ] = $id;
+			}
+			foreach ( $comments as $comment ) {
+				$id = $comment['comment_id'] ?? null;
+				$parent = $comment['post_id'] ?? null;
+				if ( ! is_int( $id ) || $id < 1 || ! is_int( $parent ) || ! isset( $posts[ $parent ] ) ) { return self::lifecycle_error( 'source_not_public' ); }
+				$parents[ $id ] = $parent;
+			}
+			if ( count( $posts ) > 50 || count( $parents ) > 100 ) { return self::lifecycle_error( 'payload_invalid' ); }
+			self::$post_document_memo = self::$guest_media = array();
+			self::prime_documents( $posts );
+			if ( ! empty( $input['media_items'] ) ) {
+				if ( ! is_array( $input['media_items'] ) || count( $input['media_items'] ) > self::MANUAL_INDEX_POSTS ) { return self::lifecycle_error( 'payload_invalid' ); }
+				$ids = array_column( $input['media_items'], 'attachment_id' );
+				if ( count( array_filter( $ids, 'is_int' ) ) !== count( $input['media_items'] ) ) { return self::lifecycle_error( 'source_not_public' ); }
+				self::prime_documents( $ids );
+				foreach ( $input['media_items'] as $offset => $media ) {
+					$current = self::media_document( $media['attachment_id'] );
+					if ( ! $current ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+					// Preserve separately authorized visual evidence, never caller-supplied WP text.
+					$evidence = array( 'visual_summary', 'visible_text', 'subject_tags', 'alt_text_basis', 'vision_contract_version', 'vision_source', 'vision_model_id', 'vision_run_id', 'confidence', 'uncertainty_flags' );
+					$input['media_items'][ $offset ] = $current + array_intersect_key( $media, array_flip( $evidence ) );
+				}
+				$payload['input'] = $input;
+			}
+			if ( ! $documents && ! $comments ) { return self::dispatch_mutation( $payload ); }
+			$input['documents'] = array();
+			unset( $input['comments'] );
+			$limits = $input['payload_limits'] ?? array();
+			if ( ! is_array( $limits ) || count( $posts ) > (int) ( $input['max_posts'] ?? 50 ) || count( $parents ) > (int) ( $limits['max_comment_documents'] ?? 100 ) ) { return self::lifecycle_error( 'payload_invalid' ); }
+			$limit = min( 30000, max( 1, (int) ( $limits['content_excerpt_chars'] ?? 30000 ) ) );
+			foreach ( $posts as $id ) {
+				$doc = self::$post_document_memo[ $id ] ?? array();
+				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+				// Keep the original caller's smaller field set and text ceiling.
+				unset( $doc['delivery_evidence'], $doc['taxonomies'], $doc['source'], $doc['kind'], $doc['id'] );
+				$doc['content_excerpt'] = function_exists( 'mb_substr' ) ? mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' ) : self::bounded_text( $doc['content_excerpt'], $limit );
+				$doc['excerpt'] = self::bounded_text( $doc['content_excerpt'], 300 );
+				$input['documents'][] = $doc;
+			}
+			$rows = self::guest_rows( 'comments', array_keys( $parents ) );
+			foreach ( $parents as $id => $parent ) {
+				$doc = self::guest_comment( $rows[ $id ] ?? array(), $parent );
+				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+				$input['documents'][] = $doc;
+			}
+			if ( strlen( (string) wp_json_encode( $input['documents'] ) ) > min( 750000, (int) ( $limits['max_payload_bytes'] ?? 750000 ) ) ) {
+				return self::lifecycle_error( 'payload_invalid' );
+			}
+			$payload['input'] = $input;
+			return self::dispatch_mutation( $payload );
+		}
+
+		/** A durable receipt can outlive guest visibility. A replay must never enlarge it. */
+		private static function replay_still_public( array $input ): bool {
+			$documents = $input['documents'] ?? array();
+			$comments = $input['comments'] ?? array();
+			$media = $input['media_items'] ?? array();
+			if ( ! $documents && ! $comments && ! $media ) { return true; }
+			if ( ! self::is_enabled() ) { return false; }
+			self::$post_document_memo = self::$guest_media = array();
+			self::prime_documents( array_merge( array_column( $documents, 'post_id' ), array_column( $media, 'attachment_id' ) ) );
+			foreach ( $documents as $doc ) {
+				if ( $doc !== ( self::$post_document_memo[ $doc['post_id'] ?? 0 ] ?? null ) ) { return false; }
+			}
+			$rows = self::guest_rows( 'comments', array_column( $comments, 'comment_id' ) );
+			foreach ( $comments as $doc ) {
+				$current = self::guest_comment( $rows[ $doc['comment_id'] ?? 0 ] ?? array(), (int) ( $doc['post_id'] ?? 0 ) );
+				unset( $doc['created_gmt'] );
+				if ( $current !== $doc ) { return false; }
+			}
+			foreach ( $media as $doc ) {
+				unset( $doc['source_artifact_id'] );
+				if ( $doc !== self::media_document( (int) ( $doc['attachment_id'] ?? 0 ) ) ) { return false; }
+			}
+			return true;
 		}
 
 		/** Every mutation path registers immutable payload/key BEFORE HTTP. */
@@ -2253,6 +2437,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			if ( ! empty( $entry['run_id'] ) ) {
 				return array( 'data' => array( 'run_id' => $entry['run_id'], 'status' => 'accepted' ) );
+			}
+			if ( 'old_replay' === $purpose && ! self::replay_still_public( $payload['input'] ?? array() ) ) {
+				return self::lifecycle_error( 'anonymous_read_failed' );
 			}
 			$source_fingerprint = $entry['source_fingerprint'] ?? $fingerprint;
 			// A lost acceptance response must replay the exact durable body, even
@@ -2678,7 +2865,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		private static function advance_source_restore( array $op, array $scope ) {
 			foreach ( $op['items'] as $item ) {
-				if ( ! self::public_source( $item ) || ! self::is_enabled() ) {
+				if ( ! self::eligible_source( $item ) || ! self::is_enabled() ) {
 					return self::lifecycle_error( 'restore_not_indexable' );
 				}
 			}
@@ -2690,7 +2877,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$payloads = self::source_restore_payloads( $op['items'], $presence['comments_enabled'] );
 				return is_wp_error( $payloads ) ? $payloads : array( 'restore_payloads' => $payloads, 'restore_comments_enabled' => $presence['comments_enabled'] );
 			}
+			// A local snapshot may predate a membership change or this upgrade. Do not resend stale text.
 			foreach ( $op['restore_payloads'] as $index => $payload ) {
+				$key = self::lifecycle_key( $op, 'restore_' . $index );
+				if ( empty( $scope['dispatches'][ $key ]['run_id'] ) && ! self::replay_still_public( $payload['input'] ) ) {
+					return self::lifecycle_error( 'restore_not_indexable' );
+				}
 				$witness = self::operation_run( $op, $scope, 'restore_' . $index, $payload );
 				if ( is_wp_error( $witness ) || ! $witness['succeeded'] ) {
 					return is_wp_error( $witness ) ? $witness : self::lifecycle_error( 'restore_failed' );
@@ -2717,25 +2909,42 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return array( 'status' => 'completed', 'reason' => '', 'observed_at' => $presence['observed_at'] );
 		}
 
-		/** Real WordPress public identity; attachment inherit alone is never proof. */
-		public static function public_source( array $item ) {
+		/** Local selection and save hooks must not perform loopback I/O. Not authority to send. */
+		public static function eligible_source( array $item ): bool {
 			$post = get_post( $item['source_id'] );
 			if ( 'media' !== $item['source_type'] ) {
-				unset( self::$post_document_memo[ $item['source_id'] ] );
-				return self::is_public_post( $post ) && $post->post_type === $item['source_type'] ? self::post_document( $post ) : null;
+				return self::is_public_post( $post ) && $post->post_type === $item['source_type'];
 			}
-			if ( ! is_object( $post ) || 'attachment' !== $post->post_type || ! in_array( $post->post_status, array( 'inherit', 'publish' ), true ) || ! empty( $post->post_password ) || ! in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' ), true ) || ! self::is_public_post( get_post( (int) $post->post_parent ) ) ) {
-				return null;
-			}
-			$url = wp_get_attachment_url( $item['source_id'] );
-			$alt = (string) get_post_meta( $item['source_id'], '_wp_attachment_image_alt', true );
-			$title = self::bounded_text( (string) $post->post_title, 500 );
-			$caption = self::bounded_text( (string) $post->post_excerpt, 1000 );
-			$description = self::bounded_text( (string) $post->post_content, self::MAX_DOCUMENT_CHARS );
+			return is_object( $post ) && 'attachment' === $post->post_type && in_array( $post->post_status, array( 'inherit', 'publish' ), true )
+				&& '' === $post->post_password && (int) $post->post_parent > 0
+				&& in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' ), true )
+				&& self::is_public_post( get_post( (int) $post->post_parent ) );
+		}
+
+		public static function public_source( array $item ) {
+			if ( ! self::eligible_source( $item ) ) { return null; }
+			$id = $item['source_id'];
+			unset( self::$post_document_memo[ $id ], self::$guest_media[ $id ] );
+			return 'media' === $item['source_type'] ? self::media_document( $id ) : ( self::post_document( get_post( $id ) ) ?: null );
+		}
+
+		private static function media_document( int $id ): ?array {
+			if ( ! self::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) ) ) { return null; }
+			self::prime_documents( array( $id ) );
+			$row = self::$guest_media[ $id ] ?? array();
+			$post = get_post( $id );
+			$url = wp_get_attachment_url( $id );
+			if ( (int) $post->post_parent !== ( $row['post'] ?? null ) || $url !== ( $row['source_url'] ?? null )
+				|| ! in_array( $row['status'] ?? null, array( 'inherit', 'publish' ), true ) ) { return null; }
+			$alt = self::visible_text( $row['alt_text'] ?? '' ) ?? '';
+			$title = self::bounded_text( self::visible_text( $row['title']['rendered'] ?? '' ) ?? '', 500 );
+			// An auto-excerpt can flatten hidden description markup into apparent plain text.
+			$caption = '' === trim( $post->post_excerpt ) ? '' : self::bounded_text( self::visible_text( $row['caption']['rendered'] ?? '' ) ?? '', 1000 );
+			$description = self::bounded_text( self::visible_text( $row['description']['rendered'] ?? '' ) ?? '', self::MAX_DOCUMENT_CHARS );
 			if ( ! is_string( $url ) || ! preg_match( '#\Ahttps?://#', $url ) || '' === trim( $title . $alt . $caption . $description ) ) {
 				return null;
 			}
-			$media = array( 'attachment_id' => $item['source_id'], 'mime_type' => $post->post_mime_type, 'url' => $url, 'title' => $title, 'alt' => self::bounded_text( $alt, 1000 ), 'caption' => $caption, 'description' => $description, 'modified_gmt' => $post->post_modified_gmt );
+			$media = array( 'attachment_id' => $id, 'mime_type' => $post->post_mime_type, 'url' => $url, 'title' => $title, 'alt' => self::bounded_text( $alt, 1000 ), 'caption' => $caption, 'description' => $description, 'modified_gmt' => $post->post_modified_gmt );
 			$encoded = wp_json_encode( $media );
 			if ( ! is_string( $encoded ) ) {
 				return null;
@@ -2744,13 +2953,28 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $media;
 		}
 
+		private static function guest_link( array $row ): string {
+			$link = $row['link'] ?? '';
+			return is_string( $link ) && strlen( $link ) <= 2048 ? esc_url_raw( $link ) : '';
+		}
+
+		private static function guest_comment( array $row, int $parent ): ?array {
+			if ( $parent !== ( $row['post'] ?? null ) || 'approved' !== ( $row['status'] ?? null ) ) { return null; }
+			$text = self::visible_text( $row['content']['rendered'] ?? null );
+			if ( null === $text || '' === trim( $text ) ) { return null; }
+			return array( 'comment_id' => $row['id'], 'post_id' => $parent, 'comment_status' => 'approved',
+				'content_excerpt' => self::bounded_text( $text, self::MAX_DOCUMENT_CHARS ), 'url' => self::guest_link( $row ) );
+		}
+
 		private static function source_restore_payloads( array $items, bool $comments_enabled ) {
+			self::$post_document_memo = self::$guest_media = array();
+			self::prime_documents( array_column( $items, 'source_id' ) );
 			$documents = array();
 			$media = array();
 			$comments = array();
 			foreach ( $items as $item ) {
-				$source = self::public_source( $item );
-				if ( ! $source ) {
+				$source = 'media' === $item['source_type'] ? self::media_document( $item['source_id'] ) : ( self::$post_document_memo[ $item['source_id'] ] ?? null );
+				if ( ! $source || ! self::eligible_source( $item ) ) {
 					return self::lifecycle_error( 'restore_not_indexable' );
 				}
 				if ( 'media' === $item['source_type'] ) {
@@ -2762,11 +2986,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( ! function_exists( 'get_comments' ) ) {
 						return self::lifecycle_error( 'comments_unavailable' );
 					}
-					foreach ( get_comments( array( 'post_id' => $item['source_id'], 'status' => 'approve', 'type' => 'comment', 'number' => 201 ) ) as $comment ) {
+					$local = get_comments( array( 'post_id' => $item['source_id'], 'status' => 'approve', 'type' => 'comment', 'number' => 201 ) );
+					if ( count( $local ) + count( $comments ) + count( $documents ) > self::MANUAL_INDEX_POSTS ) { return self::lifecycle_error( 'comments_delivery_limit' ); }
+					$rows = self::guest_rows( 'comments', array_map( 'absint', array_column( $local, 'comment_ID' ) ) );
+					foreach ( $local as $comment ) {
 						if ( (int) $comment->comment_post_ID !== $item['source_id'] || ! in_array( (string) $comment->comment_approved, array( '1', 'approve', 'approved' ), true ) ) {
 							return self::lifecycle_error( 'comments_invalid' );
 						}
-						$comments[] = array( 'comment_id' => (int) $comment->comment_ID, 'post_id' => $item['source_id'], 'comment_status' => 'approved', 'content_excerpt' => self::bounded_text( (string) $comment->comment_content, self::MAX_DOCUMENT_CHARS ), 'url' => get_comment_link( $comment ), 'created_gmt' => $comment->comment_date_gmt );
+						$guest = self::guest_comment( $rows[ $comment->comment_ID ] ?? array(), $item['source_id'] );
+						if ( ! $guest ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+						$comments[] = $guest + array( 'created_gmt' => $comment->comment_date_gmt );
 					}
 				}
 			}
@@ -2805,7 +3034,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( count( $posts ) + count( $media ) >= self::MANUAL_MAX_POSTS ) {
 					break;
 				}
-				if ( ! isset( $sources[ self::source_key( $item ) ] ) && self::public_source( $item ) ) {
+				if ( ! isset( $sources[ self::source_key( $item ) ] ) && self::eligible_source( $item ) ) {
 					$media[] = $item;
 				}
 			}
@@ -2819,11 +3048,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$bytes = 0;
 			foreach ( $items as $item ) {
 				$post = get_post( $item['source_id'] );
-				$source = 'attachment' === ( $post->post_type ?? '' )
-					? self::public_source( array( 'source_type' => 'media', 'source_id' => $item['source_id'] ) )
-					: ( self::is_public_post( $post ) ? self::post_document( $post ) : array() );
-				$size = strlen( (string) wp_json_encode( $source ) ) + 32;
-				if ( 'buffer' !== $item['source_type'] ) { unset( self::$post_document_memo[ $item['source_id'] ] ); }
+				if ( 'buffer' === $item['source_type'] ) {
+					$source = 'attachment' === ( $post->post_type ?? '' ) ? self::media_document( $item['source_id'] )
+						: ( self::is_public_post( $post ) ? self::post_document( $post ) : array() );
+					$size = strlen( (string) wp_json_encode( $source ) ) + 32;
+				} else {
+					// Estimate only. Never render a whole site while creating a cursor.
+					$size = 'media' === $item['source_type'] ? 16000 : 1500 + strlen( (string) wp_json_encode( $post->post_content ?? '' ) );
+				}
 				// Reserve 300 KB for the envelope, comments and revision changes.
 				if ( $batch && ( $bytes + $size > 600000 || count( $batch ) >= self::MANUAL_INDEX_POSTS ) ) {
 					$batches[] = $batch;
@@ -2905,13 +3137,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( is_wp_error( $result ) ) { return $result; }
 			}
 			$buffer = self::get_buffer();
-			self::save_buffer( array_values( array_diff( $buffer['post_ids'], $missing ) ), $buffer['attempts'] );
+			self::save_buffer( array_values( array_diff( $buffer['post_ids'], $missing ) ), $buffer['attempts'], false, null, $buffer );
 			return true;
 		}
 
 		public static function handle_attachment_change( int $id ): void {
 			$item = array( 'source_type' => 'media', 'source_id' => $id );
-			if ( self::is_enabled() && self::public_source( $item ) ) {
+			if ( self::is_enabled() && self::eligible_source( $item ) ) {
 				self::buffer_post_ids( array( $id ) );
 			}
 		}
@@ -3147,34 +3379,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			return $value;
-		}
-
-		/**
-		 * Returns a sanitized post title.
-		 *
-		 * @param mixed $post Post object.
-		 * @return string
-		 */
-		private static function post_title( $post ): string {
-			if ( function_exists( 'get_the_title' ) ) {
-				return self::bounded_text( (string) get_the_title( self::post_id_from_value( $post ) ), 200 );
-			}
-
-			return self::bounded_text( (string) ( $post->post_title ?? '' ), 200 );
-		}
-
-		/**
-		 * Returns a public post URL.
-		 *
-		 * @param int $post_id Post id.
-		 * @return string
-		 */
-		private static function post_url( int $post_id ): string {
-			if ( function_exists( 'get_permalink' ) ) {
-				return esc_url_raw( (string) get_permalink( $post_id ) );
-			}
-
-			return '';
 		}
 
 		/**

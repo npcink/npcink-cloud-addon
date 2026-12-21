@@ -8,7 +8,7 @@ The Addon remains a transport bridge:
 
 - WordPress is the source-content owner and selects at most 10,000 published
   typed post/page/media identities for one explicit administrator action.
-- The Addon plans batches against 600,000 escaped JSON bytes and at most 200 public manifests through the existing
+- The Addon estimates full batches locally against 600,000 escaped JSON bytes and at most 200 public manifests through the existing
   `POST /v1/runtime/execute` contract.
 - The administrator request only records one bounded local delivery cursor and
   schedules the existing Site Knowledge flush hook. Each Cron invocation sends
@@ -39,6 +39,41 @@ Cloud continues to own queued execution, index lifecycle, vector storage,
 embedding execution, freshness, and diagnostics. Every request remains
 `suggestion_only` and cannot write WordPress content.
 
+## Anonymous WordPress delivery (candidate based on `23e9e43`)
+
+- The installed official AI plugin 1.6.0 `Read_Content_Bodies` runs `the_content`
+  with the caller's privileges. It is not an anonymous reader. WordPress Core's
+  posts, pages, comments and media collections render `context=view` in a
+  separate same-origin HTTPS request without login cookies, auth headers or
+  redirects. Request only the selected IDs (25 per read); bisect oversized
+  responses. No loopback on save, admin searches or full-index planning.
+- This replaces delivery of database text and administrator-derived excerpts,
+  including ordinary edits, full batches, restore and Toolbox refresh. The
+  posted text/hash from Toolbox is not proof of guest access. Use guest titles,
+  body, link, embedded terms and comment content. Generate excerpts only from
+  the cleaned body: Core's automatic excerpt can flatten hidden markup. Do not
+  send an auto-caption for attachments with no explicit caption. Separate visual
+  evidence, user-invoked editing and the development media grant remain distinct.
+- Anonymous REST visibility is not a simulation of all theme CSS or JavaScript.
+  Membership restrictions must also apply to Core REST. Sites without same-origin
+  HTTPS, DOM, a working loopback or the supported Core routes cannot substitute
+  database text. Unavailable, protected and mismatched rows stop collection;
+  they are not delete evidence. Custom types without a verified route have no
+  fallback. A later batch failing cannot undo earlier accepted rebuild batches.
+- Ordinary buffer writes compare the exact serialized snapshot; inserts cannot
+  overwrite a simultaneous writer. Prefer withdrawals on overflow. Keep the
+  existing 500/200 bounds and report dropped changes when capacity is exhausted.
+  Reclaim stopped native refresh markers under pressure without retrying paid
+  work or evicting the current owner. Old snapshots that no longer match the
+  guest view are not replayed; unresolved writers require receipt reconciliation.
+- Regression: `php tests/behavior-site-knowledge-change-bridge.php`, plus
+  `tests/integration/site-knowledge-mysql.php` on a disposable MySQL 8.4 site.
+  Before rollout verify real site TLS, guest-vs-member output and Cloud receipts.
+  No historical purge or automatic rebuild. On rollback pause delivery first,
+  preserve receipts and restore the prior package; do not restart raw delivery.
+  Reopen the reader choice only on an upstream anonymous contract or a concrete
+  site failure, not by adding theme-specific parsers.
+
 ## Refresh replacement and explicit withdrawal (2026-10-28 candidate)
 
 Ordinary refresh sends prepared public sources for replacement. An omitted
@@ -61,7 +96,7 @@ re-reads each comment: approved public content is sanitized and capped at 1,800
 UTF-8 bytes; missing/unapproved comments produce exact `withdrawn_comment_ids`.
 A parent mismatch fails collection. The revision participates in the existing
 in-flight fingerprint, so a new comment change cannot be acknowledged by an
-older payload. A normal batch contains at most 25 parents and 200 comments.
+older payload. A normal batch contains at most 25 parents and 25 comment changes. Only matching sent revisions are acknowledged; later revisions and unsent identities keep their parent buffered.
 Overflow uses the existing `dropped_count` attention diagnostic; this bounded
 bridge does not guarantee lossless capture under overflow or durable-storage limits.
 Comment and post withdrawals are excluded from a split pure-media payload.
