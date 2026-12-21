@@ -630,7 +630,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
 			// Do not consume a second assignment inside a bare value. An unquoted
 			// Authorization header requires both a scheme and data in the same block.
-			$bare = '(?!Bearer[ ]*\n)[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
+			$bare = '(?![^\n]*(?:Bearer[ ]*\n|' . $field . '))[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
 			$complete = '(?:' . $quoted . '|(?(1)[a-z][a-z0-9._-]*[ ]+)' . $bare . ')[ ]*(?=\n|$)';
 			$plain = preg_replace( '~' . $field . '\s*+(?:' . $complete . '|.*$)~isu', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }

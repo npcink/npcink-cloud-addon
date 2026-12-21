@@ -1996,6 +1996,9 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( '开头 [已省略] 中间 [已省略] 结尾' === $project->invoke( null, '<p>开头 token=FIRST</p><p>中间</p><p hidden>隐藏</p><p>密码：SECOND</p><p>结尾</p>', 49500 ), 'Native: recheck subsequent paragraphs and retain visibility exclusions.' );
 	maca_assert( null === $project->invoke( null, '<p>-----BEGIN RSA</p><p>PRIVATE KEY-----</p>', 49500 ), 'Native: paragraph breaks cannot bypass a private key header.' );
 	foreach ( array(
+		'<p>token=one<br>Bearer</p><p>SYNTHETIC_ONLY</p>',
+		'<p>token=one<br>api</p><p>key=SYNTHETIC_ONLY</p>',
+		'<p>token=one<br>password</p><p>: SYNTHETIC_ONLY</p>',
 		'<p>token=one<br>Authorization: Bearer</p><p>SYNTHETIC_ONLY</p>',
 		'<p>Authorization: ApiKey</p><p>SYNTHETIC_ONLY</p>',
 		'<p>Authorization: UnknownScheme</p><p>SYNTHETIC_ONLY</p>',
