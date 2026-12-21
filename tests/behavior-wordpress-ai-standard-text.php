@@ -101,6 +101,7 @@ namespace {
 			$result instanceof \WordPress\AiClient\Results\DTO\GenerativeAiResult
 			&& 'run_standard' === $result->id
 			&& '{"value":"Candidate"}' === $result->candidates[0]->message->parts[0]->getText()
+			&& ! array_key_exists( 'profile_id', $body )
 			&& 'text_generation' === ( $operation['task'] ?? '' )
 			&& 'Draft source.' === ( $scene['source_text'] ?? '' )
 			&& 'Native system instruction.' === ( $scene['system_instruction'] ?? '' )

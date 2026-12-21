@@ -143,6 +143,10 @@ foreach ( array(
 		$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
 			maca_wordpress_operation_request( $profile_task, $profile_scene, $options ), 'site_test', 'https://wordpress.example.test', '0.1.3-test'
 		);
+		if ( 'text_generation' === $profile_task && '' === trim( (string) $provided_profile ) ) {
+			maca_assert( is_array( $normalized ) && ! array_key_exists( 'profile_id', $normalized ), 'Standard text leaves implicit profile selection to Cloud.' );
+			continue;
+		}
 		$expected = '' === trim( (string) $provided_profile ) ? 'text.ai' : $provided_profile;
 		maca_assert( ! is_wp_error( $normalized ) && 'text' === $normalized['execution_kind'] && $expected === $normalized['profile_id'], $profile_task . ' defaults only missing or blank profiles: ' . json_encode( $options ) );
 	}

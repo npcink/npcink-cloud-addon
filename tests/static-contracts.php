@@ -62,6 +62,11 @@ $wpai_metadata_directory = maca_read( $root . '/includes/class-cloud-wordpress-a
 $wpai_provider = maca_read( $root . '/includes/class-cloud-wordpress-ai-provider.php' );
 $wpai_scene_model = maca_read( $root . '/includes/class-cloud-wordpress-ai-scene-model.php' );
 $wpai_text_model = maca_read( $root . '/includes/class-cloud-wordpress-ai-text-model.php' );
+maca_assert(
+	false === strpos( $wpai_text_model, 'Npcink_Cloud_Customer_Journey' )
+	&& false === strpos( $wpai_text_model, 'Npcink_Cloud_Editor_Assist_Quality' ),
+	'Static: native text and editorial calls must not fabricate legacy task journeys or adoption.'
+);
 $wpai_vision_text_model = maca_read( $root . '/includes/class-cloud-wordpress-ai-vision-text-model.php' );
 $wpai_bundle_scope = $wordpress_ai_connector . $wpai_alt_text_handoff . $wpai_availability
 	. $wpai_image_model . $wpai_metadata_directory . $wpai_provider

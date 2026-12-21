@@ -388,12 +388,12 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$is_alt_text = 'alt_text_suggest' === $task;
 			$is_image_editing = 'image_editing' === $task;
 			$profile_id = self::normalize_identifier( (string) ( $request['profile_id'] ?? '' ) );
-			if ( '' === $profile_id ) {
+			if ( '' === $profile_id && 'text_generation' !== $task ) {
 				$profile_id = $is_image_editing ? 'wp-ai.image-editing' : ( $is_alt_text ? 'vision.ai' : 'text.ai' );
 			}
 			$contains_pii = self::wordpress_ai_scene_contains_obvious_pii( $scene_request );
 
-			return array(
+			$payload = array(
 				'site_id'             => $site_id,
 				'ability_name'        => 'npcink-cloud/connector-runtime',
 				'ability_family'      => ( $is_alt_text || $is_image_editing ) ? 'vision' : 'text',
@@ -401,7 +401,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'channel'             => 'editor',
 				'execution_kind'      => ( $is_alt_text || $is_image_editing ) ? ( $is_image_editing ? 'image_generation' : 'vision' ) : 'text',
 				'execution_pattern'   => 'inline',
-				'profile_id'          => $profile_id,
 				'input'               => array(
 					'site_url'           => $site_url,
 					'platform_kind'      => 'wordpress',
@@ -420,6 +419,10 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'timeout_seconds'     => min( self::WP_AI_CONNECTOR_MAX_TIMEOUT_SECONDS, max( 1, $timeout_seconds ) ),
 				'retry_max'           => 'workspace_readonly' === $task ? 0 : min( 1, $retry_max ),
 			);
+			if ( '' !== $profile_id ) {
+				$payload['profile_id'] = $profile_id;
+			}
+			return $payload;
 		}
 
 		/**

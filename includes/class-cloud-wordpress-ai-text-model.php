@@ -75,17 +75,6 @@ if (
 				? $this->standard_text_request( $text )
 				: $this->editorial_notes_request( $text, $context_input );
 
-			$journey_input = $ability_name === (string) ( $ability_context['ability_id'] ?? '' )
-				&& is_array( $ability_context['input'] ?? null )
-				? $ability_context['input']
-				: array();
-			$journey_session_id = Npcink_Cloud_Customer_Journey::build_session_id( $task, $journey_input );
-			Npcink_Cloud_Customer_Journey::capture_generation(
-				$task,
-				'started',
-				$journey_session_id
-			);
-
 			$started = Npcink_Cloud_WordPress_AI_Connector::runtime_timer_start();
 			$trace_id = 'trace_wp_ai_connector_' . wp_generate_uuid4();
 			if ( $standard ) {
@@ -130,12 +119,6 @@ if (
 				if ( self::TEXT_RECOVERY_PENDING === $error_code ) {
 					self::throw_user_facing( $response->get_error_message() );
 				}
-				Npcink_Cloud_Customer_Journey::capture_generation_failure(
-					$task,
-					$journey_session_id,
-					$duration_ms,
-					$response->get_error_code()
-				);
 				if ( self::TEXT_RECOVERY_UNAVAILABLE === $error_code ) {
 					self::throw_user_facing( $response->get_error_message() );
 				}
@@ -163,12 +146,6 @@ if (
 					$run_in_progress ? 'Cloud run was still in progress.' : 'Cloud response did not include valid text output.'
 				);
 				Npcink_Cloud_WordPress_AI_Connector::maybe_log_wordpress_ai_request_evidence( $log_event );
-				Npcink_Cloud_Customer_Journey::capture_generation_failure(
-					$task,
-					$journey_session_id,
-					$duration_ms,
-					$run_in_progress ? 'cloud_wp_ai_run_in_progress' : 'cloud_wp_ai_output_missing'
-				);
 				if ( $run_in_progress ) {
 					self::throw_user_facing( Npcink_Cloud_WordPress_AI_Connector::user_facing_connector_error( 'runtime_run_in_progress', 'cloud_wp_ai_run_in_progress' ) );
 				}
@@ -179,28 +156,6 @@ if (
 			$cloud_run_id = Npcink_Cloud_WordPress_AI_Connector::cloud_run_id_from_response( $response );
 			Npcink_Cloud_WordPress_AI_Connector::record_cloud_run_id( $cloud_run_id );
 			$run_id = '' !== $cloud_run_id ? $cloud_run_id : wp_generate_uuid4();
-			Npcink_Cloud_Customer_Journey::capture_generation(
-				$task,
-				'succeeded',
-				$journey_session_id,
-				$duration_ms,
-				$run_id
-			);
-			if (
-				class_exists( 'Npcink_Cloud_Editor_Assist_Quality' )
-				&& $ability_name === (string) ( $ability_context['ability_id'] ?? '' )
-				&& is_array( $ability_context['input'] ?? null )
-			) {
-				Npcink_Cloud_Editor_Assist_Quality::record_generation(
-					$ability_name,
-					$task,
-					$ability_context['input'],
-					$run_id,
-					$output_text,
-					$duration_ms,
-					$journey_session_id
-				);
-			}
 
 			return new \WordPress\AiClient\Results\DTO\GenerativeAiResult(
 				$run_id,
