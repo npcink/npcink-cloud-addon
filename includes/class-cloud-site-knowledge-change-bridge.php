@@ -599,6 +599,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $visible ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $visible );
 			if ( null === $plain || 0 !== preg_match( '~-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			// Literal credential elements and form values are not plain key=value assignments.
+			// Do not guess the end of a quoted attribute or nested credential element.
+			$plain = preg_replace( '~<input\b(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i', '[已省略]', $plain );
+			if ( null === $plain || 0 !== preg_match( '~<input\b~i', $plain ) ) { return null; }
+			// As for other credential assignments, keep the prefix, never the ambiguous remainder.
+			$plain = preg_replace( '~<(?=[a-z])[^<>]*(?:password|passwd|authorization|api[_ -]?key|secret|token|密码|密钥).*$~iu', '[已省略]', $plain );
+			if ( null === $plain ) { return null; }
 			// Keep the surrounding public text; never ship credential assignments.
 			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：].*$~i', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }
