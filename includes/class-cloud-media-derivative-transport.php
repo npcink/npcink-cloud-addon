@@ -16,7 +16,6 @@ if ( ! class_exists( 'Npcink_Cloud_Media_Derivative_Transport' ) ) {
 	 * Converts local media derivative request contracts into signed Cloud jobs.
 	 */
 	final class Npcink_Cloud_Media_Derivative_Transport {
-		private const GOVERNANCE_MAX_ITEMS = 10;
 		private const MAX_STATUS_ERROR_CODE_BYTES = 128;
 		private const MAX_STATUS_ERROR_MESSAGE_BYTES = 500;
 		private const MAX_STATUS_ERROR_STAGE_BYTES = 64;
