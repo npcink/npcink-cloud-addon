@@ -1070,12 +1070,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<div data-npcink-connection-summary><?php self::render_connection_summary( $settings, $state, $entitlement, $site_knowledge ); ?></div>
 				<?php
 				$can_open_editor = current_user_can( 'edit_posts' ) && ! empty( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
-				$first_connection = (bool) get_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT );
+				$ready = 'ok' === (string) $service_health['severity'] && empty( $credit_metric['low'] ) && empty( $credit_metric['exhausted'] ) && empty( $capability_attention );
+				$first_connection = $ready && $can_open_editor && get_current_user_id() > 0
+					&& get_current_user_id() === (int) get_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT );
 				?>
 				<?php if ( $first_connection ) { delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ); } ?>
 				<div data-npcink-credit-attention aria-live="polite"><?php self::render_credit_attention( $entitlement ); ?></div>
 				<div data-npcink-capability-attention aria-live="polite"><?php self::render_capability_attention(); ?></div>
-				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo 'ok' === (string) $service_health['severity'] && empty( $credit_metric['low'] ) && empty( $credit_metric['exhausted'] ) && empty( $capability_attention ) ? '' : ' hidden'; ?>><?php self::render_status_line( $first_connection && $can_open_editor ? __( 'Connected. Enable the features you want in Settings → AI, then try them on a post with content.', 'npcink-cloud-addon' ) : __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
+				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo $ready ? '' : ' hidden'; ?>><?php self::render_status_line( $first_connection && $can_open_editor ? __( 'Connected. Enable the features you want in Settings → AI, then try them on a post with content.', 'npcink-cloud-addon' ) : __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
 				<?php if ( $can_open_editor ) : ?>
 					<p class="npcink-cloud-editor-entry"><a class="<?php echo $first_connection ? 'button button-primary' : 'npcink-cloud-text-action'; ?>" href="<?php echo esc_url( admin_url( $first_connection ? 'edit.php' : 'post-new.php' ) ); ?>"><?php echo $first_connection ? esc_html__( 'Choose or create a post', 'npcink-cloud-addon' ) : esc_html__( 'Use AI in the post editor', 'npcink-cloud-addon' ); ?></a></p>
 				<?php endif; ?>
