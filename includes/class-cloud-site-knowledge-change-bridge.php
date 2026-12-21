@@ -268,7 +268,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return;
 			}
 
-			if ( $was_public || $is_public ) {
+			if ( ( $was_public && ! $is_public ) || ( $is_public && in_array( $post_type, self::DEFAULT_POST_TYPES, true ) ) ) {
 				self::buffer_post_ids( array( $post_id ) );
 			}
 		}
@@ -298,7 +298,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function handle_saved_post( int $post_id, $post ): void {
-			if ( self::is_public_post( $post ) ) {
+			if ( self::is_public_post( $post ) && in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) {
 				self::mark_article( $post_id, $post, false );
 				self::buffer_post_ids( array( $post_id ) );
 			}
@@ -531,7 +531,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( array( 'scheme', 'host', 'port' ) as $field ) {
 				if ( ( $origin[ $field ] ?? null ) !== ( $target[ $field ] ?? null ) ) { return null; }
 			}
-			$args = array( 'cookies' => array(), 'redirection' => 0, 'timeout' => 3, 'limit_response_size' => 1048576, 'sslverify' => true );
+			$args = array( 'headers' => array( 'Cache-Control' => 'no-cache' ), 'cookies' => array(), 'redirection' => 0, 'timeout' => 3, 'limit_response_size' => 1048576, 'sslverify' => true );
 			if ( defined( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' ) ) {
 				$ca = constant( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' );
 				if ( ! is_string( $ca ) || ! str_starts_with( $ca, '/' ) || ! is_file( $ca ) || ! is_readable( $ca ) ) { return null; }
@@ -539,7 +539,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			if ( '' !== $token ) {
 				self::$guest_pressure = true;
-				$args['headers'] = array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html', 'Cache-Control' => 'no-cache' );
+				$args['headers'] += array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html' );
 			} elseif ( isset( $target['query'] ) ) {
 				// Core uses ?rest_route=... when pretty permalinks are disabled.
 				if ( ! preg_match( '~^rest_route=/wp/v2/(?:posts|pages|comments|media)(?:/[0-9]+)?/?$~D', rawurldecode( $target['query'] ) ) ) { return null; }
@@ -565,7 +565,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					&& ! in_array( $node->tagName, array( 'script', 'style', 'template', 'noscript', 'iframe', 'form', 'object' ), true )
 					&& ! preg_match( '/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0\b/i', $node->getAttribute( 'style' ) )
 					&& ! preg_match( '/\b(hidden|hide|content_hide|screen-reader-text|d-none)\b/i', $node->getAttribute( 'class' ) ) ) { continue; }
-				$node->parentNode->removeChild( $node );
+				$node->parentNode?->removeChild( $node );
 			}
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
 				$node->appendChild( $dom->createTextNode( ' ' ) );
@@ -719,6 +719,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Captures bounded delivery identity/revision, not comment content. */
 		private static function buffer_comment_change( int $comment_id, int $post_id, int $tries = 3 ): void {
+			$parent = get_post( $post_id );
+			if ( self::is_public_post( $parent ) && ! in_array( $parent->post_type, self::DEFAULT_POST_TYPES, true ) ) { return; }
 			if ( ! self::buffer_post_ids( array( $post_id ) ) || $comment_id < 1 ) {
 				return;
 			}
@@ -1086,6 +1088,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 			$post_ids = self::all_public_post_ids();
 			$typed_batches = self::full_typed_batches( $post_ids );
+			if ( ! $typed_batches && ! self::readable_post_types() ) { return; }
 			$batch_count = max( 1, count( $typed_batches ) );
 			$cursor = array(
 				'status' => 'queued',
@@ -1581,7 +1584,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			global $wpdb;
 			$modified_gmt = (string) ( $cursor['modified_gmt'] ?? '' );
 			$post_id = absint( $cursor['post_id'] ?? 0 );
-			$post_types = array_merge( self::post_types(), array( 'attachment' ) );
+			$post_types = array_merge( self::readable_post_types(), array( 'attachment' ) );
 
 			if ( ! is_object( $wpdb ) || empty( $wpdb->posts ) || ! method_exists( $wpdb, 'prepare' ) || ! method_exists( $wpdb, 'get_results' ) ) {
 				return null;
@@ -1782,13 +1785,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			 * @return array<int,int>
 			 */
 			private static function all_public_post_ids(): array {
-				if ( ! function_exists( 'get_posts' ) ) {
+				$types = self::readable_post_types();
+				if ( ! $types || ! function_exists( 'get_posts' ) ) {
 					return array();
 				}
 
 				$posts = get_posts(
 					array(
-						'post_type' => self::post_types(),
+						'post_type' => $types,
 						'has_password' => false,
 						'post_status' => 'publish',
 						'posts_per_page' => self::MANUAL_MAX_POSTS,
@@ -1808,7 +1812,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private static function guest_rows( string $route, array $ids, array $required = array() ): array {
 			$fields = array(
 				'posts' => 'id,type,status,title,content,link,_links,_embedded',
-				'pages' => 'id,type,status,title,content,link',
+				'pages' => 'id,type,status,title,content,link,_links,_embedded',
 				'comments' => 'id,post,status,content,link',
 				'media' => 'id,post,status,title,caption,description,alt_text,source_url',
 			);
@@ -1816,9 +1820,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( array_chunk( array_unique( $ids ), self::MAX_BATCH_ITEMS ) as $chunk ) {
 				$query = '?context=view&_fields=' . $fields[ $route ] . '&include=' . implode( ',', array_map( 'absint', $chunk ) ) . '&per_page=' . count( $chunk );
 				$oversize = false;
-				$fallback_ids = in_array( $route, array( 'posts', 'pages' ), true ) ? $chunk : array();
+				$text_route = in_array( $route, array( 'posts', 'pages' ), true );
+				$fallback_ids = $text_route ? $chunk : array();
 				if ( $required ) { $fallback_ids = array_values( array_intersect( $fallback_ids, $required ) ); }
-				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( 'posts' === $route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize, $required[0] ?? 0 );
+				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( $text_route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize, $required[0] ?? 0 );
 				if ( $oversize && $required && count( $chunk ) > self::BACKGROUND_ITEMS ) {
 					return self::guest_rows( $route, $fallback_ids, $required );
 				}
@@ -3146,7 +3151,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$base = array( 'posts_per_page' => self::MANUAL_MAX_POSTS, 'fields' => 'ids', 'no_found_rows' => true, 'has_password' => false, 'orderby' => 'ID', 'order' => 'ASC' );
 			$types = array();
 			if ( $post_ids ) {
-				foreach ( self::post_types() as $type ) {
+				foreach ( self::readable_post_types() as $type ) {
 					$selected = get_posts( array( 'post_type' => $type, 'post__in' => $post_ids, 'post_status' => 'publish' ) + $base );
 					foreach ( $selected as $id ) { $types[ $id ] = $type; }
 				}
@@ -3162,7 +3167,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$images = get_posts( array( 'post_type' => 'attachment', 'post_status' => array( 'inherit', 'publish' ),
 				'fields' => 'id=>parent', 'post_mime_type' => implode( ',', self::IMAGE_TYPES ), 'post_parent__not_in' => array( 0 ) ) + $base );
 			if ( ! $images ) { return $batches; }
-			$parents = get_posts( array( 'post_type' => self::post_types(), 'post_status' => 'publish', 'post__in' => array_values( array_unique( $images ) ) ) + $base );
+			$readable = self::readable_post_types();
+			if ( ! $readable ) { return $batches; }
+			$parents = get_posts( array( 'post_type' => $readable, 'post_status' => 'publish', 'post__in' => array_values( array_unique( $images ) ) ) + $base );
 			$public = array_fill_keys( $parents, true );
 			$remaining = self::MANUAL_MAX_POSTS - count( $posts );
 			foreach ( $images as $id => $parent ) {
@@ -3458,6 +3465,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$post_types = array_values( array_unique( array_filter( array_map( 'sanitize_key', $post_types ) ) ) );
 
 			return empty( $post_types ) ? self::DEFAULT_POST_TYPES : $post_types;
+		}
+
+		/** Restrict new plans, not visibility: a missing reader is never withdrawal evidence. */
+		private static function readable_post_types(): array {
+			return array_values( array_intersect( self::post_types(), self::DEFAULT_POST_TYPES ) );
 		}
 
 		/**

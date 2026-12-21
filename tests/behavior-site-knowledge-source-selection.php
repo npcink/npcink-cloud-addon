@@ -59,7 +59,16 @@ foreach ( array( '#0', '#0125', '#-1', '#125x', '#128', '#129', '#99999999999999
 	$render->invoke( null, array( 'delivery_enabled' => true ), Npcink_Cloud_Addon_Settings::get_settings(), true );
 	$html = (string) ob_get_clean();
 	maca_assert( $queries === ( $GLOBALS['maca_post_queries'] ?? array() ) && 1 === substr_count( $html, 'value="start"' ) && ! str_contains( $html, 'site_knowledge_first' ) && ! str_contains( $html, 'How to prepare' ), 'Starting requires one action without a post picker.' );
+	$hook = 'npcink_cloud_addon_site_knowledge_post_types';
+	$filters = $GLOBALS['maca_filters'];
+	add_filter( $hook, static fn() => array( 'book' ) );
+	maca_add_public_post_fixture( 13, 'book' );
+	$b::handle_saved_post( 13, get_post( 13 ) );
+	$b::handle_comment_posted( 91, 1, array( 'comment_post_ID' => 13 ) );
+	maca_assert( is_wp_error( $b::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $b::health_snapshot()['buffer_count'], 'Unsupported-only filters cannot widen the plan or block the edit buffer.' );
+	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
 	$b::request_manual_index_operation( 'start' );
+	$GLOBALS['maca_filters'] = $filters;
 	$ids = array_column( array_merge( ...maca_legacy_full_cursor()['typed_batches'] ), 'source_id' );
 	maca_assert( array_merge( array( 1 ), range( 5, 12 ) ) === $ids, 'Automatic ordering respects exclusions and visibility.' );
 	$GLOBALS['maca_options'] = $options;

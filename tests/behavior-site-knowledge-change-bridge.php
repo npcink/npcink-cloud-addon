@@ -33,7 +33,8 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 			$reply = $GLOBALS['maca_article_reply'];
 			return is_callable( $reply ) ? $reply() : $reply;
 		}
-		if ( $args['cookies'] || ! empty( $args['headers'] ) || $args['redirection'] || ! $args['sslverify'] || 'view' !== $query['context'] ) { throw new RuntimeException( 'Not a visitor request' ); }
+		if ( $args['cookies'] || array( 'Cache-Control' => 'no-cache' ) !== $args['headers'] || $args['redirection'] || ! $args['sslverify'] || 'view' !== $query['context'] ) { throw new RuntimeException( 'Not a visitor request' ); }
+		if ( str_contains( $url, '/pages?' ) && ( 'wp:term' !== ( $query['_embed'] ?? '' ) || ! str_contains( $query['_fields'], '_embedded' ) ) ) { throw new RuntimeException( 'Missing public page terms' ); }
 		$rows = array();
 		foreach ( array_map( 'intval', explode( ',', $query['include'] ) ) as $id ) {
 			if ( str_contains( $url, '/comments?' ) ) {
@@ -1887,7 +1888,7 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	$flush_article();
 	$payload = $last_payload();
 	list( $url, $args ) = end( $GLOBALS['maca_article_reads'] );
-	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && empty( $args['headers'] ), 'Native: bounded anonymous HTTPS view without cookies or auth.' );
+	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && array( 'Cache-Control' => 'no-cache' ) === $args['headers'], 'Native: bounded anonymous HTTPS view without cookies or auth.' );
 	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'source_revision' => $article_marker()['revision'], 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
 		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 [已省略] [已省略] 尾部 [已省略]' ) ),
 		'withdrawn_post_ids' => array(), 'contract_version' => 'native_article_change.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false );
@@ -2126,7 +2127,7 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$GLOBALS['guest_filter'] = static function ( $row ) {
 		$row['title']['rendered'] = 'Guest';
 		$row['excerpt']['rendered'] = 'HIDDEN';
-		$row['content']['rendered'] = '<p>Visible</p><div hidden>HIDDEN</div><span style="display:none">HIDDEN</span>[hide]HIDDEN[vip]HIDDEN[/vip][/hide]';
+		$row['content']['rendered'] = '<p>Visible</p><div hidden><span hidden>HIDDEN</span></div><span style="display:none">HIDDEN</span>[hide]HIDDEN[vip]HIDDEN[/vip][/hide]';
 		return $row;
 	};
 	maca_queue_site_knowledge_inline_success();
