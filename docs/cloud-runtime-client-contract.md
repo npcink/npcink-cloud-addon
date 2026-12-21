@@ -853,3 +853,7 @@ not parent `status`, to distinguish complete and partial processing. Match
 item positions to the persisted source order. A successful item can be
 unavailable after artifact expiry; nothing downloads, regenerates, or adopts
 artifacts on a status read. The receipt is not an approval or a write plan.
+
+## Smart Ask 双图预览（2026-12-21，开发候选）
+
+基线 `1c8bb43`。Toolbox `5950f6d6` 的 `Smart_Ask_Media_Batch_Preview` 仍需要双图提交和只读找回；旧 `23e9e43` 的 `/media/batches` 包含已退役的执行标识，保持拒绝。仅复用签名传输、按键找回及产物校验，绑定新 `/v1/runtime/media/preview-batches` 及其精确 run ID 查询，拒绝历史回执。仅显式开发试点，不触发规划、审批、写入、逐张回退或自动重发。验证默认关闭、签名、错误响应、跨任务混淆及恢复；回退关闭试点，保留记录。
