@@ -131,6 +131,13 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 		 * @return array<string,mixed>|WP_Error
 		 */
 		public function execute_runtime( array $payload, string $trace_id = '', string $idempotency_key = '' ) {
+			$task = $payload['input']['operation_contract']['task'] ?? null;
+			if ( is_string( $task ) ) {
+				$retired = Npcink_Cloud_Runtime_Request_Guards::retired_text_task_error( $task );
+				if ( is_wp_error( $retired ) ) {
+					return $retired;
+				}
+			}
 			if ( '' === $idempotency_key ) {
 				$idempotency_key = 'runtime_' . wp_generate_uuid4();
 			}
@@ -219,77 +226,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 			$response = $this->request( 'POST', '/v1/runtime/execute', $payload, $idempotency_key, $trace_id );
 
 			return $this->project_runtime_execute_failure( $response );
-		}
-
-		/**
-		 * Executes one bounded Toolbox article audio generation runtime request.
-		 *
-		 * This method signs and dispatches the Cloud runtime request only.
-		 * Toolbox keeps review UX and Core-governed adoption planning; the addon
-		 * must not import audio, write playback metadata, or own regeneration
-		 * jobs.
-		 *
-		 * @param array<string,mixed> $request Toolbox audio generation request.
-		 * @param string              $trace_id Optional trace id.
-		 * @param string              $idempotency_key Optional idempotency key.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function execute_toolbox_audio_generation_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-			$payload = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_audio_generation_request( $request );
-			if ( is_wp_error( $payload ) ) {
-				return $payload;
-			}
-
-			if ( '' === $idempotency_key ) {
-				$idempotency_key = 'toolbox_audio_generation_' . wp_generate_uuid4();
-			}
-
-			return $this->request( 'POST', '/v1/runtime/execute', $payload, $idempotency_key, $trace_id );
-		}
-
-		/**
-		 * Executes one bounded Toolbox Site Ops Cloud analysis request.
-		 *
-		 * The addon only signs and dispatches the Cloud runtime/detail request.
-		 * Toolbox keeps the local Site Check product surface, and Core remains
-		 * the owner for any later proposal or WordPress write.
-		 *
-		 * @param array<string,mixed> $request Toolbox site_ops_cloud_analysis_request.v1 artifact.
-		 * @param string              $trace_id Optional trace id.
-		 * @param string              $idempotency_key Optional idempotency key.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function execute_toolbox_site_ops_cloud_analysis_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-			$payload = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_site_ops_cloud_analysis_request( $request );
-			if ( is_wp_error( $payload ) ) {
-				return $payload;
-			}
-
-			if ( '' === $idempotency_key ) {
-				$idempotency_key = 'toolbox_site_ops_cloud_analysis_' . wp_generate_uuid4();
-			}
-
-			return $this->request( 'POST', '/v1/runtime/execute', $payload, $idempotency_key, $trace_id );
-		}
-
-		/**
-		 * Executes one metadata-only media governance audit.
-		 *
-		 * @param array<string,mixed> $request Exact media governance audit request.
-		 * @param string              $trace_id Optional trace id.
-		 * @param string              $idempotency_key Optional idempotency key.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function execute_toolbox_media_governance_audit_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-			$payload = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_media_governance_audit_request( $request );
-			if ( is_wp_error( $payload ) ) {
-				return $payload;
-			}
-			if ( '' === $idempotency_key ) {
-				$idempotency_key = 'toolbox_media_governance_audit_' . wp_generate_uuid4();
-			}
-
-			return $this->request( 'POST', '/v1/runtime/execute', $payload, $idempotency_key, $trace_id );
 		}
 
 		/**
@@ -550,9 +486,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 		 */
 		public function create_media_job( array $payload, string $trace_id = '', string $idempotency_key = '' ) {
 			$required_keys = array( 'request_contract_version', 'operation', 'source_artifact_id', 'params', 'result_ttl_minutes' );
-			$allowed_keys  = array_merge( $required_keys, array( 'watermark_artifact_id', 'batch_context', 'governance', 'processing_purpose' ) );
-			$has_governance = array_key_exists( 'governance', $payload );
-			$has_batch_context = array_key_exists( 'batch_context', $payload );
+			$allowed_keys  = array_merge( $required_keys, array( 'watermark_artifact_id', 'processing_purpose' ) );
 			if (
 				array() !== array_diff( $required_keys, array_keys( $payload ) )
 				|| array() !== array_diff( array_keys( $payload ), $allowed_keys )
@@ -562,7 +496,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 				|| ! is_array( $payload['params'] ?? null )
 				|| 30 !== ( $payload['result_ttl_minutes'] ?? null )
 				|| ( isset( $payload['watermark_artifact_id'] ) && 1 !== preg_match( Npcink_Cloud_Runtime_Request_Guards::MEDIA_ARTIFACT_ID_PATTERN, (string) $payload['watermark_artifact_id'] ) )
-				|| $has_governance !== $has_batch_context
 				|| ( array_key_exists( 'processing_purpose', $payload ) && ! Npcink_Cloud_Discoverability_Pause::is_save_as_new_media_job( $payload ) )
 			) {
 				return new WP_Error(
@@ -570,37 +503,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 					__( 'Media jobs require the exact artifact-referenced media_job_request.v1 contract.', 'npcink-cloud-addon' ),
 					array( 'status' => 400 )
 				);
-			}
-			if ( $has_governance ) {
-				$params = $payload['params'];
-				$batch = is_array( $payload['batch_context'] ) ? $payload['batch_context'] : array();
-				$governance = is_array( $payload['governance'] ) ? $payload['governance'] : array();
-				$batch_keys = array( 'batch_id', 'item_index', 'item_count', 'chunk_size' );
-				$governance_keys = array( 'contract_version', 'candidate_id', 'snapshot_id', 'source_sha256', 'evidence_revision', 'minimum_savings_basis_points', 'require_dimensions_unchanged', 'skip_if_not_beneficial', 'retain_originals' );
-				if (
-					count( $batch_keys ) !== count( $batch )
-					|| array() !== array_diff( $batch_keys, array_keys( $batch ) )
-					|| array() !== array_diff( array_keys( $batch ), $batch_keys )
-					|| count( $governance_keys ) !== count( $governance )
-					|| array() !== array_diff( $governance_keys, array_keys( $governance ) )
-					|| array() !== array_diff( array_keys( $governance ), $governance_keys )
-					|| 'webp' !== ( $params['target_format'] ?? null )
-					|| 'preserve' !== ( $params['resize_mode'] ?? null )
-					|| isset( $params['crop'], $params['watermark'], $payload['watermark_artifact_id'] )
-					|| 'media_governance_canary.v1' !== ( $governance['contract_version'] ?? null )
-					|| 1500 !== ( $governance['minimum_savings_basis_points'] ?? null )
-					|| true !== ( $governance['require_dimensions_unchanged'] ?? null )
-					|| true !== ( $governance['skip_if_not_beneficial'] ?? null )
-					|| true !== ( $governance['retain_originals'] ?? null )
-					|| (int) ( $batch['item_count'] ?? 0 ) < 1
-					|| (int) ( $batch['item_count'] ?? 0 ) > 10
-				) {
-					return new WP_Error(
-						'cloud_media_governance_canary_contract_invalid',
-						__( 'Media governance canary jobs require the exact bounded preserve-WebP contract.', 'npcink-cloud-addon' ),
-						array( 'status' => 400 )
-					);
-				}
 			}
 			if ( '' === $idempotency_key ) {
 				$idempotency_key = 'media_job_' . wp_generate_uuid4();
@@ -764,51 +666,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 			}
 
 			return $this->request( 'GET', '/v1/runs/' . rawurlencode( $run_id ) . '/result', null, '', $trace_id );
-		}
-
-		/**
-		 * Reads recent Nightly Inspection run cards for the current site.
-		 *
-		 * @param int    $limit Maximum run cards to read.
-		 * @param string $trace_id Optional trace id.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function get_recent_nightly_inspection_runs( int $limit = 10, string $trace_id = '' ) {
-			$limit = max( 1, min( 50, absint( $limit ) ) );
-
-			return $this->request( 'GET', '/v1/runs/nightly-inspection/recent?limit=' . rawurlencode( (string) $limit ), null, '', $trace_id );
-		}
-
-		/**
-		 * Queues a Cloud-owned retry for one terminal Nightly Inspection run.
-		 *
-		 * @param string              $run_id Cloud source run id.
-		 * @param array<string,mixed> $input Runtime input payload for the retry.
-		 * @param string              $trace_id Optional trace id.
-		 * @param string              $idempotency_key Required idempotency key.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function retry_run( string $run_id, array $input, string $trace_id = '', string $idempotency_key = '' ) {
-			$run_id = Npcink_Cloud_Runtime_Request_Guards::normalize_identifier( $run_id );
-			if ( '' === $run_id ) {
-				return new WP_Error(
-					'cloud_runtime_run_missing',
-					__( 'Cloud run_id is required.', 'npcink-cloud-addon' )
-				);
-			}
-			if ( '' === $idempotency_key ) {
-				$idempotency_key = 'runtime_retry_' . wp_generate_uuid4();
-			}
-
-			return $this->request(
-				'POST',
-				'/v1/runs/' . rawurlencode( $run_id ) . '/retry',
-				array(
-					'input' => $input,
-				),
-				$idempotency_key,
-				$trace_id
-			);
 		}
 
 		/**
@@ -1082,10 +939,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 			}
 			if ( 'POST' === $method && '/v1/runtime/execute' === $path ) {
 				$paused = Npcink_Cloud_Discoverability_Pause::runtime_error( $payload ?? array() );
-				if ( is_wp_error( $paused ) ) { return $paused; }
-			}
-			if ( 'POST' === $method && preg_match( '#^/v1/runs/[^/]+/retry$#', $path ) ) {
-				$paused = Npcink_Cloud_Discoverability_Pause::feature_error( 'cloud_inspection' );
 				if ( is_wp_error( $paused ) ) { return $paused; }
 			}
 
@@ -1746,29 +1599,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 				(string) ( $this->config['base_url'] ?? '' ),
 				$message
 			);
-		}
-
-		/**
-		 * @internal Fixed request for the gated media batch transport.
-		 * @param array<string,mixed> $payload Ordered source references and quality.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function request_media_batch_admission( array $payload, string $key, string $trace_id ) {
-			if ( ! Npcink_Cloud_Media_Batch_Transport::is_enabled() ) {
-				return new WP_Error( 'cloud_media_batch_pilot_disabled', '', array( 'status' => 409 ) );
-			}
-			return $this->request( 'POST', '/v1/runtime/media/batches', $payload, $key, $trace_id );
-		}
-
-		/**
-		 * @internal Fixed batch-only status read.
-		 * @return array<string,mixed>|WP_Error
-		 */
-		public function request_media_batch_status( string $run_id, string $trace_id ) {
-			if ( ! Npcink_Cloud_Media_Batch_Transport::is_enabled() ) {
-				return new WP_Error( 'cloud_media_batch_pilot_disabled', '', array( 'status' => 409 ) );
-			}
-			return $this->request( 'GET', '/v1/runtime/media/batches/' . rawurlencode( $run_id ), null, '', $trace_id );
 		}
 	}
 }

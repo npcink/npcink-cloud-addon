@@ -224,16 +224,11 @@ if (
 		}
 
 		/**
-		 * Enforce the pause before an opaque upstream prompt leaves WordPress.
+		 * Only the native AI namespace may use this text path.
 		 */
 		private static function assert_standard_text_ability_allowed( string $name ): void {
 			if ( ! str_starts_with( $name, 'ai/' ) ) {
 				self::throw_user_facing( Npcink_Cloud_WordPress_AI_Connector::user_facing_connector_error( 'scene_not_supported', 'cloud_wp_ai_scene_not_supported' ) );
-			}
-			// Editorial notes still uses the legacy path: that path owns both review
-			// type filtering and the result filter during the specialist pause.
-			if ( Npcink_Cloud_Discoverability_Pause::is_task_paused( str_replace( '-', '_', substr( $name, 3 ) ) ) ) {
-				self::throw_user_facing( Npcink_Cloud_WordPress_AI_Connector::user_facing_connector_error( 'task_contract_rejected', 'cloud_feature_paused' ) );
 			}
 		}
 

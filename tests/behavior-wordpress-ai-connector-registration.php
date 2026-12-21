@@ -378,15 +378,9 @@ maca_assert(
 	'Disabled WordPress AI connector exposure does not change preferred AI model lists.'
 );
 
-if ( ! function_exists( '__return_false' ) ) {
-    function __return_false() { return false; }
-}
-Npcink_Cloud_Discoverability_Pause::register_hooks();
-$GLOBALS['maca_options']['wpai_feature_meta-description_enabled'] = '1';
-maca_assert( false === apply_filters( 'wpai_feature_meta-description_enabled', true ) && '1' === get_option( 'wpai_feature_meta-description_enabled' ), 'Official feature filter disables the entry while retaining the saved preference.' );
-
-$pause_features = apply_filters( 'wpai_default_feature_classes', array( 'meta-description' => 'Meta_Class', 'title-generation' => 'Title_Class', 'slug-generation' => 'Slug_Class' ) );
-maca_assert( array( 'title-generation' => 'Title_Class', 'slug-generation' => 'Slug_Class' ) === $pause_features, 'Only the dedicated metadata feature entry is removed from the host feature list.' );
+$host_features = array( 'meta-description' => 'Meta_Class', 'title-generation' => 'Title_Class' );
+maca_assert( $host_features === apply_filters( 'wpai_default_feature_classes', $host_features ), 'The connector leaves the host feature list intact.' );
+maca_assert( true === apply_filters( 'wpai_feature_meta-description_enabled', true ), 'The connector does not disable native text features.' );
 
 // The active frame, rather than a PHP class name, supplies provider identity.
 Npcink_Cloud_WordPress_AI_Connector::begin_wordpress_ai_ability_context( 'ai/block-container-label-generation', array( 'content' => 'Outer content' ) );

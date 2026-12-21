@@ -87,10 +87,10 @@ $nested_secret = npcink_cloud_addon_execute_toolbox_site_helper_runtime(
 		'input' => array( 'api_key' => 'must-not-pass' ),
 	)
 );
-$excessive_timeout = npcink_cloud_addon_submit_toolbox_nightly_inspection(
+$excessive_timeout = npcink_cloud_addon_execute_toolbox_site_helper_runtime(
 	array(
-		'ability_name' => 'npcink-toolbox/analyze-nightly-content-batch',
-		'contract_version' => 'cloud_batch_runtime_request.v1',
+		'ability_name' => 'npcink-toolbox/ai-site-helper',
+		'contract_version' => 'hosted_ai_site_helper.v1',
 		'input' => array(),
 		'timeout_seconds' => 61,
 	)

@@ -368,91 +368,6 @@ if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_image_generation_run
 	}
 }
 
-if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_audio_generation_runtime' ) ) {
-	/**
-	 * Executes a bounded Toolbox article audio generation runtime request.
-	 *
-	 * This helper is transport-only for Toolbox audio candidates. It does not
-	 * import media, write playback metadata, create adoption plans, or manage
-	 * audio regeneration jobs.
-	 *
-	 * @param array<string,mixed> $request Toolbox audio generation request.
-	 * @param string              $trace_id Optional trace id.
-	 * @param string              $idempotency_key Optional idempotency key.
-	 * @return array<string,mixed>|WP_Error
-	 */
-	function npcink_cloud_addon_execute_toolbox_audio_generation_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		if ( ! $client ) {
-			return new WP_Error(
-				'cloud_runtime_unconfigured',
-				__( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		return $client->execute_toolbox_audio_generation_runtime(
-			$request,
-			$trace_id,
-			$idempotency_key
-		);
-	}
-}
-
-if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime' ) ) {
-	/**
-	 * Executes a bounded Toolbox Site Check Cloud analysis runtime request.
-	 *
-	 * This helper is transport-only for optional Site Check Cloud detail. It
-	 * does not create local run state, Core proposals, scheduled jobs, or
-	 * WordPress writes.
-	 *
-	 * @param array<string,mixed> $request Toolbox site_ops_cloud_analysis_request.v1 artifact.
-	 * @param string              $trace_id Optional trace id.
-	 * @param string              $idempotency_key Optional idempotency key.
-	 * @return array<string,mixed>|WP_Error
-	 */
-	function npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		if ( ! $client ) {
-			return new WP_Error(
-				'cloud_runtime_unconfigured',
-				__( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		return $client->execute_toolbox_site_ops_cloud_analysis_runtime(
-			$request,
-			$trace_id,
-			$idempotency_key
-		);
-	}
-}
-
-if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_media_governance_audit_runtime' ) ) {
-	/**
-	 * Executes a bounded metadata-only media governance audit.
-	 *
-	 * @param array<string,mixed> $request Exact audit request.
-	 * @param string              $trace_id Optional trace id.
-	 * @param string              $idempotency_key Optional idempotency key.
-	 * @return array<string,mixed>|WP_Error
-	 */
-	function npcink_cloud_addon_execute_toolbox_media_governance_audit_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		if ( ! $client ) {
-			return new WP_Error(
-				'cloud_runtime_unconfigured',
-				__( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		return $client->execute_toolbox_media_governance_audit_runtime( $request, $trace_id, $idempotency_key );
-	}
-}
-
 if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_web_search_runtime' ) ) {
 	/**
 	 * Executes a bounded Toolbox managed web search runtime request.
@@ -647,38 +562,6 @@ if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_site_helper_runtime'
 	}
 }
 
-if ( ! function_exists( 'npcink_cloud_addon_submit_toolbox_nightly_inspection' ) ) {
-	/**
-	 * Submits the fixed Toolbox Nightly Inspection runtime contract.
-	 *
-	 * @param array<string,mixed> $runtime_payload Exact Nightly Inspection payload.
-	 * @param string              $trace_id Optional trace id.
-	 * @param string              $idempotency_key Optional idempotency key.
-	 * @return array<string,mixed>|WP_Error
-	 */
-	function npcink_cloud_addon_submit_toolbox_nightly_inspection( array $runtime_payload, string $trace_id = '', string $idempotency_key = '' ) {
-		$validated = npcink_cloud_addon_validate_toolbox_runtime_payload( $runtime_payload, array( 'ability_name', 'contract_version', 'profile_id', 'execution_kind', 'execution_pattern', 'input', 'data_classification', 'storage_mode', 'retention_ttl', 'timeout_seconds', 'http_timeout_seconds', 'connect_timeout_seconds', 'retry_max', 'policy' ), 262144 );
-		if ( is_wp_error( $validated ) ) { return $validated; }
-		if (
-			'npcink-toolbox/analyze-nightly-content-batch' !== (string) ( $runtime_payload['ability_name'] ?? '' )
-			|| 'cloud_batch_runtime_request.v1' !== (string) ( $runtime_payload['contract_version'] ?? '' )
-		) {
-			return new WP_Error( 'cloud_toolbox_nightly_inspection_contract_invalid', __( 'Nightly Inspection requires its fixed runtime contract.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-		}
-
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		return $client ? $client->execute_runtime( $runtime_payload, $trace_id, $idempotency_key ) : new WP_Error( 'cloud_runtime_unconfigured', __( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-	}
-}
-
-if ( ! function_exists( 'npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs' ) ) {
-	/** @return array<string,mixed>|WP_Error */
-	function npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs( int $limit = 10, string $trace_id = '' ) {
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		return $client ? $client->get_recent_nightly_inspection_runs( $limit, $trace_id ) : new WP_Error( 'cloud_runtime_unconfigured', __( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-	}
-}
-
 if ( ! function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run' ) ) {
 	/** @return array<string,mixed>|WP_Error */
 	function npcink_cloud_addon_get_toolbox_runtime_run( string $run_id, string $trace_id = '' ) {
@@ -692,14 +575,6 @@ if ( ! function_exists( 'npcink_cloud_addon_get_toolbox_runtime_run_result' ) ) 
 	function npcink_cloud_addon_get_toolbox_runtime_run_result( string $run_id, string $trace_id = '' ) {
 		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
 		return $client ? $client->get_run_result( $run_id, $trace_id ) : new WP_Error( 'cloud_runtime_unconfigured', __( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
-	}
-}
-
-if ( ! function_exists( 'npcink_cloud_addon_retry_toolbox_nightly_inspection' ) ) {
-	/** @param array<string,mixed> $input @return array<string,mixed>|WP_Error */
-	function npcink_cloud_addon_retry_toolbox_nightly_inspection( string $run_id, array $input, string $trace_id = '', string $idempotency_key = '' ) {
-		$client = Npcink_Cloud_Runtime_Client_Factory::configured();
-		return $client ? $client->retry_run( $run_id, $input, $trace_id, $idempotency_key ) : new WP_Error( 'cloud_runtime_unconfigured', __( 'Npcink Cloud is not configured.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 	}
 }
 
@@ -908,7 +783,6 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		Npcink_Cloud_Site_Knowledge_Runtime_Bridge::register();
 		Npcink_Cloud_Addon_Localization::register();
 		Npcink_Cloud_AI_Plugin_Localization::register();
-		Npcink_Cloud_Discoverability_Pause::register_hooks();
 		Npcink_Cloud_WordPress_AI_Connector::register();
 		Npcink_Cloud_Settings_Page::register();
 	}
@@ -1021,7 +895,6 @@ if ( ! function_exists( 'npcink_cloud_addon_filter_plugin_action_links' ) ) {
 	}
 }
 
-require_once __DIR__ . '/class-cloud-media-batch-transport.php';
 
 add_action( 'plugins_loaded', 'npcink_cloud_addon_bootstrap', 20 );
 add_action( 'admin_init', 'npcink_cloud_addon_maybe_dismiss_activation_notice' );

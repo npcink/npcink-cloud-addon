@@ -510,92 +510,16 @@ foreach ( array( 'quality', 'profile' ) as $auto_safe_invalid_case ) {
 	);
 }
 
-$governance_ability = maca_ability_fixture();
-$governance_ability['cloud_job_payload']['governance'] = array(
-	'contract_version'               => 'media_governance_canary.v1',
-	'candidate_id'                   => 'mgc_0123456789abcdef01234567',
-	'snapshot_id'                    => 'scan_20260831',
-	'source_sha256'                  => 'sha256:' . str_repeat( 'a', 64 ),
-	'evidence_revision'              => 'refs_20260831',
-	'minimum_savings_basis_points'   => 1500,
-	'require_dimensions_unchanged'   => true,
-	'skip_if_not_beneficial'         => true,
-	'retain_originals'               => true,
-);
-$governance_ability['cloud_job_payload']['batch_context'] = array(
-	'batch_id'   => 'media-governance-canary',
-	'item_index' => 1,
-	'item_count' => 10,
-	'chunk_size' => 10,
-);
-
-maca_reset_test_state();
-maca_seed_settings( true );
-$GLOBALS['maca_http_response_queue'][] = array(
-	'response' => array( 'code' => 200 ),
-	'headers'  => array( 'Content-Type' => 'application/json' ),
-	'body'     => wp_json_encode(
-		array(
-			'status' => 'ok',
-			'data'   => array(
-				'run_id'            => 'run_media_governance_dispatch',
-				'status'            => 'queued',
-				'trace_id'          => 'trace-governance-dispatch',
-				'idempotent_replay' => false,
-				'result'            => array(),
-			),
-		)
-	),
-);
-$governance_dispatch = Npcink_Cloud_Media_Derivative_Transport::dispatch_from_ability_response(
-	$governance_ability,
-	array(
-		'artifact_id' => 'art_' . str_repeat( '1', 32 ),
-		'expires_at'  => maca_future_expiry(),
-	),
-	'trace-governance-dispatch',
-	'governance-dispatch'
-);
-$governance_job_request = $GLOBALS['maca_http_requests'][0] ?? array();
-$governance_job_body = json_decode( (string) ( $governance_job_request['args']['body'] ?? '' ), true );
-maca_assert(
-	is_array( $governance_dispatch )
-	&& 1 === count( $GLOBALS['maca_http_requests'] )
-	&& array( 'request_contract_version', 'operation', 'source_artifact_id', 'params', 'batch_context', 'governance', 'result_ttl_minutes' ) === array_keys( $governance_job_body )
-	&& 'webp' === ( $governance_job_body['params']['target_format'] ?? null )
-	&& 'preserve' === ( $governance_job_body['params']['resize_mode'] ?? null )
-	&& 10 === ( $governance_job_body['batch_context']['item_count'] ?? null )
-	&& 1500 === ( $governance_job_body['governance']['minimum_savings_basis_points'] ?? null )
-	&& ! isset( $governance_job_body['params']['crop'], $governance_job_body['params']['watermark'], $governance_job_body['watermark_artifact_id'] ),
-	'Behavior: governance canary dispatch adds only the strict preserve-WebP batch and evidence extensions.'
-);
-
-foreach ( array( 'item_count', 'crop', 'watermark', 'format', 'unknown_governance_field' ) as $invalid_governance_case ) {
+foreach ( array( 'batch_context', 'governance' ) as $retired_field ) {
 	maca_reset_test_state();
 	maca_seed_settings( true );
-	$invalid_governance_ability = $governance_ability;
-	if ( 'item_count' === $invalid_governance_case ) {
-		$invalid_governance_ability['cloud_job_payload']['batch_context']['item_count'] = 11;
-	} elseif ( 'crop' === $invalid_governance_case ) {
-		$invalid_governance_ability['cloud_job_payload']['crop'] = array( 'aspect_ratio' => '1:1' );
-	} elseif ( 'watermark' === $invalid_governance_case ) {
-		$invalid_governance_ability['cloud_job_payload']['watermark'] = array( 'type' => 'text', 'text' => 'preview' );
-	} elseif ( 'format' === $invalid_governance_case ) {
-		$invalid_governance_ability['cloud_job_payload']['target_format'] = 'jpeg';
-	} else {
-		$invalid_governance_ability['cloud_job_payload']['governance']['unknown'] = true;
-	}
-	$invalid_governance_dispatch = Npcink_Cloud_Media_Derivative_Transport::dispatch_from_ability_response(
-		$invalid_governance_ability,
-		array(
-			'artifact_id' => 'art_' . str_repeat( '1', 32 ),
-			'expires_at'  => maca_future_expiry(),
-		)
+	$retired_job = maca_ability_fixture();
+	$retired_job['cloud_job_payload'][ $retired_field ] = array();
+	$refused = Npcink_Cloud_Media_Derivative_Transport::dispatch_from_ability_response(
+		$retired_job,
+		array( 'artifact_id' => $source_artifact_id, 'expires_at' => maca_future_expiry() )
 	);
-	maca_assert(
-		is_wp_error( $invalid_governance_dispatch ) && array() === $GLOBALS['maca_http_requests'],
-		'Behavior: invalid governance canary ' . $invalid_governance_case . ' fails before Cloud transport.'
-	);
+	maca_assert( is_wp_error( $refused ) && array() === $GLOBALS['maca_http_requests'], 'Retired media fields cannot dispatch: ' . $retired_field );
 }
 
 $legacy_upload_descriptor_cases = array(

@@ -1,6 +1,6 @@
 # SEO Specialist Connector Pause
 
-Status: development candidate, 2026-10-18.
+Status: historical only (2026-10-18). The Addon no longer overrides host features. See [current ownership](../README.md).
 
 `Npcink_Cloud_Discoverability_Pause` owns a small transport availability guard,
 not local Ability truth or a second registry. `ACTIVE=true` pauses the named

@@ -14,14 +14,10 @@ $allowed_requests = array(
 	array( 'POST', '/v1/runtime/execute' ),
 	array( 'POST', '/v1/runtime/media/uploads' ),
 	array( 'POST', '/v1/runtime/media/jobs' ),
-	array( 'POST', '/v1/runtime/media/batches' ),
-	array( 'GET', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef' ),
 	array( 'GET', '/v1/entitlements/current' ),
-	array( 'GET', '/v1/runs/nightly-inspection/recent?limit=5' ),
 	array( 'GET', '/v1/runs/run_1' ),
 	array( 'GET', '/v1/runs/by-idempotency/site_knowledge_source_123' ),
 	array( 'GET', '/v1/runs/run_1/result' ),
-	array( 'POST', '/v1/runs/run_1/retry' ),
 	array( 'GET', '/v1/runtime/media/artifacts/art_0123456789abcdef0123456789abcdef/download' ),
 	array( 'POST', '/v1/runtime/media/artifacts/art_0123456789abcdef0123456789abcdef/delivery-ack' ),
 	array( 'POST', '/v1/observability/plugin-events' ),
@@ -41,6 +37,9 @@ foreach ( $allowed_requests as $request ) {
 }
 
 $denied_requests = array(
+	array( 'POST', '/v1/runtime/media/batches' ),
+	array( 'GET', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef' ),
+	array( 'POST', '/v1/runs/run_1/retry' ),
 	array( 'POST', '/v1/runtime/media/batches?other=1' ),
 	array( 'GET', '/v1/runtime/media/batches' ),
 	array( 'GET', '/v1/runtime/media/batches/run_0123456789abcdef0123456789abcdef?other=1' ),
@@ -75,6 +74,7 @@ $denied_requests = array(
 	array( 'POST', '/v1/runtime/media/artifacts/art_0123456789abcdef0123456789abcdef/delivery-ack?trace=forbidden' ),
 	array( 'GET', '/v1/stats/profiles/profile_1' ),
 	array( 'GET', '/v1/stats/instances/instance_1' ),
+	array( 'GET', '/v1/runs/nightly-inspection/recent?limit=5' ),
 	array( 'GET', '/v1/runs/nightly-inspection/recent/result' ),
 	array( 'GET', '/v1/unlisted' ),
 );

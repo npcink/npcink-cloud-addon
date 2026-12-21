@@ -76,7 +76,7 @@ namespace {
 		) ) );
 	};
 
-	foreach ( array( 'ai/title-generation', 'ai/summarization', 'ai/content-resizing', 'ai/content-translation', 'ai/block-container-label-generation', 'ai/future-unmapped-text' ) as $ability ) {
+	foreach ( array( 'ai/meta-description', 'ai/seo-headline', 'ai/title-generation', 'ai/summarization', 'ai/content-resizing', 'ai/content-translation', 'ai/block-container-label-generation', 'ai/future-unmapped-text' ) as $ability ) {
 		$queue( 200, $success( 'run_standard' ) );
 		$result = $generate( 321, $ability );
 		$request = end( $GLOBALS['maca_http_requests'] );
@@ -97,7 +97,7 @@ namespace {
 		);
 	}
 	$before = count( $GLOBALS['maca_http_requests'] );
-	foreach ( array( 'ai/meta-description', 'ai/seo-headline', 'ai/alt-text-generation', 'third-party/unknown' ) as $denied ) {
+	foreach ( array( 'ai/alt-text-generation', 'third-party/unknown' ) as $denied ) {
 		maca_assert( is_string( $generate( 321, $denied ) ) && $before === count( $GLOBALS['maca_http_requests'] ), 'Standard text blocks before HTTP: ' . $denied );
 	}
 	$file = new \WordPress\AiClient\Messages\DTO\MessagePart( new \WordPress\AiClient\Files\DTO\File( 'c3ludGhldGlj', 'image/png' ) );

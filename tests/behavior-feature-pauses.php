@@ -17,17 +17,15 @@ foreach ( $release_policy as $feature => $markers ) {
 		}
 	}
 }
+foreach ( array( 'meta_description', 'seo_headline', 'geo_summary', ' SEO_TITLE ', 'title_generation' ) as $legacy_task ) {
+	$blocked = $pause_client->execute_runtime( array( 'input' => array( 'operation_contract' => array( 'task' => $legacy_task ) ) ) );
+	maca_assert( is_wp_error( $blocked ) && 'cloud_wp_ai_connector_task_not_allowed' === $blocked->get_error_code() && array() === $GLOBALS['maca_http_requests'], 'Retired task rejected before HTTP: ' . $legacy_task );
+}
 $paused_dispatch = Npcink_Cloud_Media_Derivative_Transport::dispatch_from_ability_response( array(), array() );
 maca_assert( is_wp_error( $paused_dispatch ) && 'cloud_feature_paused' === $paused_dispatch->get_error_code(), 'Media derivatives pause before source uploads.' );
 $paused_plan = Npcink_Cloud_Media_Plan_Projection::build_media_optimization_payload( array(), array(), array(), array() );
 maca_assert( is_wp_error( $paused_plan ) && 'cloud_feature_paused' === $paused_plan->get_error_code(), 'New media optimization plans are paused.' );
-$retry = $pause_client->retry_run( 'run_retained', array() );
-maca_assert(
-	is_wp_error( $retry )
-	&& 'cloud_feature_paused' === $retry->get_error_code()
-	&& 409 === ( $retry->get_error_data()['status'] ?? null ),
-	'Configured inspection retries remain paused with status 409.'
-);
+maca_assert( ! method_exists( $pause_client, 'retry_run' ), 'No inspection retry transport remains.' );
 maca_assert( array() === $GLOBALS['maca_http_requests'], 'Paused executions and retries make zero HTTP requests.' );
 $GLOBALS['maca_http_response_queue'][] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array() ) ) );
 $pause_client->get_run( 'run_retained' );
