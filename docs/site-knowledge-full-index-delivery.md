@@ -65,9 +65,8 @@ embedding execution, freshness, and diagnostics. Every request remains
   Pin merged slices before sending; retries never regroup attempted IDs.
   The initial batch count can grow or shrink. Progress uses items in confirmed
   batches divided by planned items, not the number of batches.
-- The optional first item comes from up to eight recent public texts. Moving an
-  ID to the front cannot expand the approved set, undo exclusions or change
-  a rebuild. It never triggers a separate read or a paid AI question.
+- Start uses the most recently modified public content first, without a picker
+  or a separate candidate query. Existing exclusions still apply.
 - On an unavailable REST route, a new start window or a buffered edit attempts
   just the first page. Persist the split before submission, keep the tail in
   order, and recheck edits after sending. Fixed rebuilds and already attempted

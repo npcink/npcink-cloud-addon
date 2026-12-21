@@ -923,10 +923,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * Queues one administrator-requested index operation for bounded delivery.
 		 *
 		 * @param string $operation Operation: start, rebuild, or delete.
-		 * @param int $priority_id Optional first text ID within the existing selection.
 		 * @return array<string,mixed>|WP_Error
 		 */
-		public static function request_manual_index_operation( string $operation, int $priority_id = 0 ) {
+		public static function request_manual_index_operation( string $operation ) {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return new WP_Error(
 					'cloud_site_knowledge_unverified',
@@ -994,11 +993,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$post_ids = self::all_public_post_ids();
-			// Reorder only. Never expand the selected corpus or bypass exclusions.
-			if ( 'start' === $operation && $priority_id && in_array( $priority_id, $post_ids, true ) ) {
-				$post_ids = array_values( array_diff( $post_ids, array( $priority_id ) ) );
-				array_unshift( $post_ids, $priority_id );
-			}
 			$typed_batches = self::full_typed_batches( $post_ids );
 			if ( empty( $typed_batches ) ) {
 				return new WP_Error(

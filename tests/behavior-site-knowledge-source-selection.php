@@ -54,13 +54,14 @@ foreach ( array( '#0', '#0125', '#-1', '#125x', '#128', '#129', '#99999999999999
 	$GLOBALS['maca_transients'][ $key ] = array( 'available' => true, 'indexed_documents' => 0, 'fresh_until' => gmdate( 'c', time() + 300 ) );
 	$render = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_site_knowledge_summary' );
 	if ( PHP_VERSION_ID < 80100 ) { $render->setAccessible( true ); }
+	$queries = $GLOBALS['maca_post_queries'] ?? array();
 	ob_start();
 	$render->invoke( null, array( 'delivery_enabled' => true ), Npcink_Cloud_Addon_Settings::get_settings(), true );
 	$html = (string) ob_get_clean();
-	maca_assert( str_contains( $html, 'name="site_knowledge_first"' ) && str_contains( $html, '&lt;b&gt;tea&lt;/b&gt;' ) && ! preg_match( '/<option value="[234]"/', $html ) && substr_count( $html, '<option' ) <= 9, 'Initial chooser: public titles only, escaped and bounded.' );
-	$b::request_manual_index_operation( 'start', 4 );
+	maca_assert( $queries === ( $GLOBALS['maca_post_queries'] ?? array() ) && 1 === substr_count( $html, 'value="start"' ) && ! str_contains( $html, 'site_knowledge_first' ) && ! str_contains( $html, 'How to prepare' ), 'Starting requires one action without a post picker.' );
+	$b::request_manual_index_operation( 'start' );
 	$ids = array_column( array_merge( ...maca_legacy_full_cursor()['typed_batches'] ), 'source_id' );
-	maca_assert( array_merge( array( 1 ), range( 5, 12 ) ) === $ids, 'Forged excluded priority cannot expand the delivery plan.' );
+	maca_assert( array_merge( array( 1 ), range( 5, 12 ) ) === $ids, 'Automatic ordering respects exclusions and visibility.' );
 	$GLOBALS['maca_options'] = $options;
 	$GLOBALS['maca_transients'] = $transients;
 	$GLOBALS['maca_posts'] = $posts;
