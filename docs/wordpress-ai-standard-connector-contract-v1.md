@@ -89,3 +89,7 @@ editor correction or improves adoption. Prefer solving prompts and result
 handling in WordPress instead of reviving the whole scene layer. For an older
 AI release whose excerpt prompt omits its source, reproduce that case before
 considering a narrowly scoped host-side fix.
+
+### Editorial Notes prompt ownership (2026-12-21)
+
+WordPress AI 1.6.0 builds and filters the prompt including block content and review types before passing it to the model. Never append the original block from the Ability context after that filter. Send only the supplied prompt, with the separate review-type guard, native system instruction and registered contract. The provider schema needs priority while the public Ability output schema omits it; standard text alone does not enforce the same review subset. Keep the dedicated route until output, routing and cost parity are demonstrated. Regression: `tests/behavior-wordpress-ai-standard-text.php`; rollback reference `8b9541c2` (do not reintroduce raw content on filter mismatch).
