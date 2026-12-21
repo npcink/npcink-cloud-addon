@@ -1007,6 +1007,40 @@ maca_assert(
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-actions.php';
+// The retired selection UI must not weaken the remaining delivery boundary.
+( static function (): void {
+	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$actions = Npcink_Cloud_Site_Knowledge_Admin_Actions::class;
+	maca_seed_settings( false );
+	maca_assert( 'not_verified' === $actions::request_index_operation( 'start' )['code'], 'Start: unverified connections cannot schedule delivery.' );
+	maca_seed_settings( true );
+	for ( $id = 1; $id <= 5; ++$id ) { maca_add_public_post_fixture( $id ); }
+	$GLOBALS['maca_posts'][2]->post_password = 'protected';
+	$GLOBALS['maca_posts'][3]->post_status = 'draft';
+	$GLOBALS['maca_posts'][5]->post_status = 'private';
+	$excluded = array( 'post:4' => array( 'source_type' => 'post', 'source_id' => 4, 'state' => 'excluded' ) );
+	$history = array( '_lifecycle' => array( 'scopes' => array( $bridge::lifecycle_scope() => array( 'sources' => $excluded ) ) ) );
+	$GLOBALS['maca_options'][ $bridge::MAINTENANCE_OPTION ] = $history;
+	foreach ( array( 'exclude', 'restore', 'rebuild', 'delete' ) as $operation ) {
+		$retired = in_array( $operation, array( 'exclude', 'restore' ), true );
+		$result = $actions::request_index_operation( $operation, $retired ? $operation : 'wrong' );
+		maca_assert( ( $retired ? 'unsupported_operation' : 'confirmation_required' ) === $result['code']
+			&& $history === get_option( $bridge::MAINTENANCE_OPTION ) && ! $GLOBALS['maca_http_requests'], 'Start: reject retired or unconfirmed ' . $operation . ' without touching history or Cloud.' );
+	}
+	$hook = 'npcink_cloud_addon_site_knowledge_post_types';
+	add_filter( $hook, static fn() => array( 'book' ) );
+	maca_add_public_post_fixture( 6, 'book' );
+	$bridge::handle_saved_post( 6, get_post( 6 ) );
+	$bridge::handle_comment_posted( 91, 1, array( 'comment_post_ID' => 6 ) );
+	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $bridge::health_snapshot()['buffer_count'], 'Start: unsupported-only types cannot widen delivery.' );
+	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
+	$result = $actions::request_index_operation( 'start' );
+	$ids = array_column( array_merge( ...maca_legacy_full_cursor()['typed_batches'] ), 'source_id' );
+	maca_assert( $result['ok'] && array( 1 ) === $ids && ! $GLOBALS['maca_http_requests'], 'Start: skip excluded, draft, private, protected and unsupported content.' );
+} )();
+
+maca_reset_site_knowledge_bridge_state();
+maca_seed_settings( true );
 for ( $post_id = 9001; $post_id <= 9201; $post_id++ ) {
 	maca_add_public_post_fixture( $post_id );
 	$GLOBALS['maca_posts'][ $post_id ]->post_modified_gmt = '2020-01-01 00:00:00';

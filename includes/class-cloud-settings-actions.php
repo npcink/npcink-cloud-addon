@@ -30,10 +30,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		public const ACTION_UPDATE_LOCAL_PERMISSION = 'npcink_cloud_addon_update_local_permission';
 		public const ACTION_DISMISS_MONITORING_PROMPT = 'npcink_cloud_addon_dismiss_monitoring_prompt';
 		public const MONITORING_PROMPT_ANSWERED_OPTION = 'npcink_cloud_addon_monitoring_prompt_answered';
-		public const ACTION_REFRESH_SITE_KNOWLEDGE = 'npcink_cloud_addon_refresh_site_knowledge';
 		public const ACTION_REFRESH_SITE_KNOWLEDGE_STATUS = 'npcink_cloud_addon_refresh_site_knowledge_status';
 		public const ACTION_MANAGE_SITE_KNOWLEDGE_INDEX = 'npcink_cloud_addon_manage_site_knowledge_index';
-		public const ACTION_RUN_MANUAL_READINESS_TEST = 'npcink_cloud_addon_run_manual_readiness_test';
 		public const ACTION_REFRESH_ENTITLEMENT = 'npcink_cloud_addon_refresh_entitlement';
 		public const AUTH_STATE_TTL_SECONDS = Npcink_Cloud_Authorization_State::TTL_SECONDS;
 
@@ -456,24 +454,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			self::redirect_to_page( 'permissions' );
 		}
 
-		/**
-		 * Handles a manual bounded Site Knowledge public content refresh request.
-		 *
-		 * @return void
-		 */
-		public static function handle_refresh_site_knowledge(): void {
-			if ( ! current_user_can( 'manage_options' ) ) {
-				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
-			}
-
-			check_admin_referer( self::ACTION_REFRESH_SITE_KNOWLEDGE );
-
-			$result = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_public_refresh();
-			$notice_type = empty( $result['ok'] ) ? 'error' : ( 'refresh_requested' === $result['code'] ? 'success' : 'info' );
-			self::set_admin_notice( $notice_type, (string) $result['message'] );
-			self::redirect_to_page( 'permissions' );
-		}
-
 		/** Handles a bounded Cloud-owned Site Knowledge index operation. */
 		public static function handle_manage_site_knowledge_index(): void {
 			if ( ! current_user_can( 'manage_options' ) ) {
@@ -481,44 +461,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			}
 
 			check_admin_referer( self::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX );
-
 			$operation = isset( $_POST['site_knowledge_index_action'] ) && is_string( $_POST['site_knowledge_index_action'] ) ? sanitize_key( wp_unslash( $_POST['site_knowledge_index_action'] ) ) : '';
 			$confirmation = isset( $_POST['site_knowledge_confirmation'] ) && is_string( $_POST['site_knowledge_confirmation'] ) ? sanitize_text_field( wp_unslash( $_POST['site_knowledge_confirmation'] ) ) : '';
-			$result = in_array( $operation, array( 'exclude', 'restore' ), true ) ? Npcink_Cloud_Site_Knowledge_Admin_Actions::handle_index_request( wp_unslash( $_POST ) ) : Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( $operation, $confirmation );
+			$result = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( $operation, $confirmation );
 			self::set_admin_notice( ! empty( $result['ok'] ) ? 'info' : 'error', (string) $result['message'] );
-			if ( ! in_array( $operation, array( 'exclude', 'restore' ), true ) ) { self::redirect_to_page( 'permissions' ); }
-			$search = isset( $_POST['source_search'] ) && is_string( $_POST['source_search'] ) && strlen( $_POST['source_search'] ) <= 640 ? sanitize_text_field( wp_unslash( $_POST['source_search'] ) ) : '';
-			$page = isset( $_POST['source_page'] ) && is_scalar( $_POST['source_page'] ) ? max( 1, min( 10000, (int) $_POST['source_page'] ) ) : 1;
-			$view = 'restore' === $operation || ! empty( $result['ok'] ) ? 'knowledge_excluded' : 'knowledge_search';
-			$category = isset( $_POST['source_category'] ) && is_scalar( $_POST['source_category'] ) ? max( 0, (int) $_POST['source_category'] ) : 0;
-			$tag = isset( $_POST['source_tag'] ) && is_scalar( $_POST['source_tag'] ) ? max( 0, (int) $_POST['source_tag'] ) : 0;
-			self::redirect_to_page( 'permissions', $view, array( 'source_search' => rawurlencode( $search ), 'source_page' => ! empty( $result['ok'] ) ? 1 : $page, 'source_category' => $category, 'source_tag' => $tag ) );
-		}
-
-		/**
-		 * Handles an explicit administrator-triggered connector readiness test.
-		 *
-		 * @return void
-		 */
-		public static function handle_run_manual_readiness_test(): void {
-			if ( ! current_user_can( 'manage_options' ) ) {
-				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
-			}
-
-			check_admin_referer( self::ACTION_RUN_MANUAL_READINESS_TEST );
-
-			$settings = Npcink_Cloud_Addon_Settings::get_settings();
-			$result = ( new Npcink_Cloud_Runtime_Client( $settings ) )->manual_readiness_test();
-			self::set_manual_readiness_result( $result );
-
-			$status = sanitize_key( (string) ( $result['bounded_status'] ?? $result['status'] ?? '' ) );
-			if ( 'ready' === $status ) {
-				self::set_admin_notice( 'success', __( 'Connection and account checks passed. AI generation was not tested.', 'npcink-cloud-addon' ) );
-			} else {
-				self::set_admin_notice( 'warning', Npcink_Cloud_Settings_Page::format_readiness_detail( $result ) );
-			}
-
-			self::redirect_to_page( 'checks' );
+			self::redirect_to_page( 'permissions' );
 		}
 
 		/**
@@ -1090,19 +1037,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			);
 		}
 
-		/**
-		 * Stores the latest manual readiness result for this administrator.
-		 *
-		 * @param array<string,mixed> $result Readiness result.
-		 * @return void
-		 */
-		private static function set_manual_readiness_result( array $result ): void {
-			set_transient(
-				self::manual_readiness_transient_key(),
-				$result,
-				10 * MINUTE_IN_SECONDS
-			);
-		}
 
 		/**
 		 * Clears the one-time monitoring consent prompt.

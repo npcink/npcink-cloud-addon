@@ -200,18 +200,7 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridg
 require_once MACA_TEST_ROOT . '/includes/class-cloud-settings-page.php';
 require_once MACA_TEST_ROOT . '/includes/class-cloud-settings-actions.php';
 
-$readiness_token_formatter = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'format_readiness_token' );
-if ( PHP_VERSION_ID < 80100 ) {
-	$readiness_token_formatter->setAccessible( true );
-}
 
-maca_assert(
-	'Ready' === $readiness_token_formatter->invoke( null, 'ready' )
-	&& 'continue' === $readiness_token_formatter->invoke( null, 'continue' )
-	&& 'Cloud Addon' === $readiness_token_formatter->invoke( null, 'cloud_addon' )
-	&& 'unavailable' === $readiness_token_formatter->invoke( null, 'unexpected-upstream-token' ),
-	'Behavior: readiness token formatting translates the bounded vocabulary and fails closed for unknown tokens.'
-);
 
 maca_reset_test_state();
 Npcink_Cloud_Settings_Page::register();
@@ -227,10 +216,8 @@ $expected_hooks = array(
 	'admin_post_npcink_cloud_addon_change_account' => array( Npcink_Cloud_Settings_Actions::class, 'handle_change_account', 10 ),
 	'admin_post_npcink_cloud_addon_update_local_permission' => array( Npcink_Cloud_Settings_Actions::class, 'handle_update_local_permission', 10 ),
 	'admin_post_npcink_cloud_addon_dismiss_monitoring_prompt' => array( Npcink_Cloud_Settings_Actions::class, 'handle_dismiss_monitoring_prompt', 10 ),
-	'admin_post_npcink_cloud_addon_refresh_site_knowledge' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_site_knowledge_status' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge_status', 10 ),
 	'admin_post_npcink_cloud_addon_manage_site_knowledge_index' => array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index', 10 ),
-	'admin_post_npcink_cloud_addon_run_manual_readiness_test' => array( Npcink_Cloud_Settings_Actions::class, 'handle_run_manual_readiness_test', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_entitlement' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement', 10 ),
 );
 
@@ -271,7 +258,6 @@ foreach (
 	array(
 		array( 'handle_refresh_entitlement', Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT, 'nonce' ),
 		array( 'handle_refresh_site_knowledge_status', Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS, 'nonce' ),
-		array( 'handle_run_manual_readiness_test', Npcink_Cloud_Settings_Actions::ACTION_RUN_MANUAL_READINESS_TEST, '_wpnonce' ),
 	) as list( $handler, $action, $field )
 ) {
 	foreach ( array( false, true ) as $has_capability ) {
@@ -534,7 +520,6 @@ maca_assert(
 	false !== strpos( $rendered, 'Npcink Cloud Addon' )
 	&& false !== strpos( $rendered, 'Add this site in Npcink Cloud' )
 	&& false !== strpos( $rendered, 'npcink_cloud_addon_start_auth' )
-	&& false !== strpos( $rendered, 'Free credits belong to the account you choose when connecting' )
 	&& $http_before_render === count( $GLOBALS['maca_http_requests'] ),
 	'Behavior: the representative unconfigured admin render explains account-owned Free service and performs zero outbound HTTP requests.'
 );
@@ -602,30 +587,6 @@ maca_assert(
 	'Behavior: scheduled recovery renders an informational notice instead of success or failure styling.'
 );
 
-maca_assert(
-	false !== strpos( $settings_page_source, 'npcink-cloud-monitoring-consent' )
-	&& false !== strpos( $settings_page_source, 'Yes, share' )
-	&& false !== strpos( $settings_page_source, 'Not now' )
-	&& false !== strpos( $settings_actions_source, 'maybe_prompt_for_monitoring_consent' ),
-	'Behavior: first verified connection offers one explicit metadata-only monitoring consent prompt.'
-);
-
-maca_reset_test_state();
-maca_seed_settings( true );
-set_transient( 'npcink_cloud_monitoring_consent_' . get_current_user_id(), true, DAY_IN_SECONDS );
-ob_start();
-Npcink_Cloud_Settings_Page::render();
-$consent_rendered = (string) ob_get_clean();
-maca_assert(
-	false !== strpos( $consent_rendered, 'role="dialog"' )
-	&& false === strpos( $consent_rendered, 'aria-modal="true"' )
-	&& false !== strpos( $consent_rendered, 'data-npcink-monitoring-decline autofocus' )
-	&& false !== strpos( $consent_rendered, 'Help us improve?' )
-	&& false !== strpos( $consent_rendered, 'Yes, share' )
-	&& false !== strpos( $consent_rendered, 'Not now' ),
-	'Behavior: a pending first-connection consent is rendered as a bounded confirmation dialog without Cloud HTTP.'
-);
-
 maca_reset_test_state();
 maca_seed_settings( false );
 $failed_settings = Npcink_Cloud_Addon_Settings::get_settings();
@@ -672,45 +633,23 @@ Npcink_Cloud_Settings_Page::render();
 $overview_rendered = (string) ob_get_clean();
 
 maca_assert(
-	false === strpos( $overview_rendered, 'Connection and service' )
-	&& false === strpos( $overview_rendered, '>Connected<' )
-	&& false === strpos( $overview_rendered, 'npcink-cloud-overview-heading' )
-	&& false === strpos( $overview_rendered, 'npcink-cloud-overview-panel__header' )
-	&& false === strpos( $overview_rendered, 'npcink-cloud-overview-panel__plan' )
-	&& false !== strpos( $overview_rendered, 'data-npcink-entitlement-state' )
+	false !== strpos( $overview_rendered, 'data-npcink-entitlement-state' )
 	&& false !== strpos( $overview_rendered, 'data-npcink-entitlement-summary' )
-	&& false === strpos( $overview_rendered, 'Recently reachable' )
-	&& false === strpos( $overview_rendered, ' · available' )
-	&& false === strpos( $overview_rendered, '<section class="npcink-cloud-summary">' )
-	&& false === strpos( $overview_rendered, 'Last verification succeeded' )
-	&& false === strpos( $overview_rendered, 'Current service' )
-	&& false === strpos( $overview_rendered, 'A cached signed Cloud read is available.' )
-	&& false !== strpos( $overview_rendered, 'Remaining knowledge documents' )
-	&& false !== strpos( $overview_rendered, 'data-npcink-site-knowledge-usage' )
 	&& false !== strpos( $overview_rendered, 'npcink-cloud-site-knowledge-summary' )
-	&& false !== strpos( $overview_rendered, 'id="npcink-cloud-site-knowledge"' )
 	&& false !== strpos( $overview_rendered, 'Usage this period' )
-	&& false !== strpos( $overview_rendered, 'id="npcink-cloud-entitlements-title"' )
 	&& false !== strpos( $overview_rendered, 'Site Knowledge' )
-	&& false === strpos( $overview_rendered, 'Knowledge base status' )
-	&& false === strpos( $overview_rendered, '>Features<' )
-	&& false !== strpos( $overview_rendered, 'Enable Site Knowledge' )
-	&& false !== strpos( $overview_rendered, 'Privacy settings' )
-	&& false !== strpos( $overview_rendered, 'Send anonymous diagnostics' )
-	&& false === strpos( $overview_rendered, '>WordPress AI connector<' )
-	&& false === strpos( $overview_rendered, '>Reference site content during generation<' )
-	&& false !== strpos( $overview_rendered, 'screen-reader-text' )
+	&& false === strpos( $overview_rendered, 'Remaining knowledge documents' )
+	&& false === strpos( $overview_rendered, 'Privacy settings' )
 	&& false === strpos( $overview_rendered, 'Monitoring needs attention' )
-	&& false === strpos( $overview_rendered, 'tab=site_knowledge' )
 	&& $http_before_overview === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: the verified Overview owns usage, embedded Site Knowledge status, and Features without a duplicate global card or Cloud HTTP.'
+	'Behavior: verified Overview keeps only current usage and Site Knowledge enablement/status without monitoring or capacity detail.'
 );
 
 $overview_fragments = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
 maca_assert(
 	1 === substr_count( $overview_rendered, 'id="npcink-cloud-local-permission-site-knowledge-delivery-enabled"' )
 	&& false === strpos( (string) $overview_fragments['knowledge'], 'data-npcink-local-permission' )
-	&& false !== strpos( (string) $overview_fragments['knowledge'], 'Manage excluded content' ),
+	&& false === strpos( (string) $overview_fragments['knowledge'], 'Manage excluded content' ),
 	'Behavior: knowledge refresh replaces status and contextual links without replacing or duplicating the immediate-save switch.'
 );
 
@@ -819,23 +758,12 @@ $checks_renderer->invoke(
 $checks_rendered = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $checks_rendered, 'npcink-cloud-checks-simple' )
-	&& strpos( $checks_rendered, 'npcink-cloud-checks-simple' ) < strpos( $checks_rendered, 'npcink-cloud-checks-more' )
-	&& false === strpos( $checks_rendered, 'npcink-cloud-checks-more" open' )
-	&& false !== strpos( $checks_rendered, 'Copy troubleshooting information' )
-	&& false !== strpos( $checks_rendered, 'npcink-cloud-kv' )
-	&& false !== strpos( $checks_rendered, 'Reading credits' )
-	&& false === strpos( $checks_rendered, 'Nightly site check' )
-	&& false !== strpos( $checks_rendered, 'Check connection and account access' )
-	&& false === strpos( $checks_rendered, '<table' )
-	&& false === strpos( $checks_rendered, 'Change account' )
-	&& false === strpos( $checks_rendered, 'npcink-cloud-secondary-tabs' )
-	&& 1 >= substr_count( $checks_rendered, 'button-primary' )
-	&& (
-		false !== strpos( $checks_rendered, 'Try AI features' )
-		|| false !== strpos( $checks_rendered, 'Install the WordPress AI plugin' )
-		|| false !== strpos( $checks_rendered, 'Activate the WordPress AI plugin' )
-	),
-	'Behavior: Checks leads with verification context, folds troubleshooting facts, and exposes generation tests or AI plugin guidance.'
+	&& false !== strpos( $checks_rendered, 'Send feedback to support' )
+	&& false === strpos( $checks_rendered, 'Copy troubleshooting information' )
+	&& false === strpos( $checks_rendered, 'Technical details' )
+	&& false === strpos( $checks_rendered, 'Check connection and account access' )
+	&& false === strpos( $checks_rendered, 'Monitoring needs attention' ),
+	'Behavior: Checks is a thin feedback-oriented surface without technical instructions, raw diagnostics, or generation tests.'
 );
 
 $_GET['support'] = 'ai-error';
@@ -844,10 +772,10 @@ $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npc
 $support_landing = (string) ob_get_clean();
 unset( $_GET['support'] );
 maca_assert(
-	false !== strpos( $support_landing, 'id="npcink-cloud-checks-more" open' )
-	&& false !== strpos( $support_landing, 'id="npcink-cloud-copy-troubleshooting"' )
-	&& false === strpos( $checks_rendered, 'id="npcink-cloud-checks-more" open' ),
-	'Behavior: editor support link opens the existing troubleshooting disclosure and has a stable copy-button anchor, while ordinary Checks stays folded.'
+	false === strpos( $support_landing, 'npcink-cloud-checks-more' )
+	&& false === strpos( $support_landing, 'npcink-cloud-copy-troubleshooting' )
+	&& false === strpos( $checks_rendered, 'npcink-cloud-checks-more' ),
+	'Behavior: Checks no longer opens a technical troubleshooting disclosure from editor support links.'
 );
 
 $before_localized = count( $GLOBALS['maca_localized_scripts'] );
@@ -861,7 +789,7 @@ maca_assert(
 	&& str_contains( $error_rules[1]['url'], 'tab=checks' ) && str_ends_with( $error_rules[1]['url'], '#npcink-cloud-checks-actions' )
 	&& 'There are not enough AI credits for this task.' === $error_rules[4]['message']
 	&& str_ends_with( $error_rules[4]['url'], '/portal/billing' ) && $error_rules[4]['url'] === $error_rules[5]['url']
-	&& str_ends_with( $error_rules[6]['url'], '#npcink-cloud-copy-troubleshooting' )
+	&& str_ends_with( $error_rules[6]['url'], '/portal/support?new=1&topic=ai&site=site_test' )
 	&& $before_error === get_option( Npcink_Cloud_WordPress_AI_Connector::LAST_AI_ERROR_OPTION, array() ),
 	'Editor error actions: connection, billing and troubleshooting have specific routes; building navigation never records a new AI failure.'
 );
@@ -884,10 +812,10 @@ $failed_doc = new DOMDocument();
 $failed_xpath = new DOMXPath( $failed_doc );
 $support_href = $failed_xpath->evaluate( 'string(//a[normalize-space(.)="Contact support"]/@href)' );
 maca_assert(
-	str_contains( $support_href, '/portal/support?' ) && str_contains( $support_href, 'new=1' )
-	&& 1 === $failed_xpath->query( '//div[@id="npcink-cloud-checks-actions"]/a[@href="#npcink-cloud-copy-troubleshooting"]' )->length
-	&& str_contains( $failed_checks, 'id="npcink-cloud-checks-more" open' ),
-	'Checks failure: Contact support opens the ticket form, with an adjacent link to the expanded copy-information action rather than the Portal home.'
+	false === strpos( $failed_checks, 'Copy troubleshooting information' )
+	&& false === strpos( $failed_checks, 'Technical details' )
+	&& false === strpos( $failed_checks, 'cloud_runtime_' ),
+	'Checks failure: the page stays feedback-oriented and hides copyable diagnostics and implementation codes.'
 );
 
 ob_start();
@@ -995,6 +923,19 @@ maca_assert(
 	'Behavior: Connection Management presents one Cloud account action and separates the local destructive action without Cloud HTTP.'
 );
 
+$monitoring_settings = Npcink_Cloud_Addon_Settings::get_settings();
+Npcink_Cloud_Addon_Settings::write_local_permission( $monitoring_settings, 'monitoring_enabled', true );
+ob_start();
+$connection_management_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings() );
+$monitoring_management_rendered = (string) ob_get_clean();
+Npcink_Cloud_Addon_Settings::write_local_permission( Npcink_Cloud_Addon_Settings::get_settings(), 'monitoring_enabled', false );
+maca_assert(
+	false !== strpos( $monitoring_management_rendered, 'Stop sending anonymous diagnostics' )
+	&& false !== strpos( $monitoring_management_rendered, 'npcink_cloud_addon_update_local_permission' )
+	&& false !== strpos( $monitoring_management_rendered, 'name="enabled" value="0"' ),
+	'Behavior: an opted-in administrator can revoke anonymous diagnostics from the deep Connection management surface.'
+);
+
 ob_start();
 $connection_management_renderer->invoke(
 	null,
@@ -1082,68 +1023,14 @@ $site_knowledge_renderer->invoke(
 $site_knowledge_rendered = (string) ob_get_clean();
 
 maca_assert(
-	false === strpos( $site_knowledge_rendered, 'Available knowledge documents' )
-	&& false !== strpos( $site_knowledge_rendered, 'data-npcink-site-knowledge-refresh' )
-		&& false !== strpos( $site_knowledge_rendered, 'id="npcink-cloud-site-knowledge"' )
-		&& false !== strpos( $overview_rendered, 'Site Knowledge' )
-		&& false === strpos( $site_knowledge_rendered, 'Knowledge base status' )
-		&& false !== strpos( $overview_rendered, '<h2 id="npcink-cloud-site-knowledge-status-title">Site Knowledge' )
-		&& false !== strpos( $site_knowledge_rendered, 'View knowledge base in Cloud' )
-		&& false === strpos( $site_knowledge_rendered, '>Update knowledge base<' )
-		&& false !== strpos( $overview_rendered, 'npcink-cloud-knowledge-control' )
-		&& false === strpos( $site_knowledge_rendered, 'npcink-cloud-site-knowledge-summary__status' )
-		&& false === strpos( $site_knowledge_rendered, 'npcink-cloud-info-hint' )
-		&& false === strpos( $site_knowledge_rendered, 'Updating ·' )
-		&& false === strpos( $site_knowledge_rendered, 'screen-reader-text">Knowledge base' )
-		&& false === strpos( $site_knowledge_rendered, 'Updates will appear here after public content changes.' )
-		&& false === strpos( $site_knowledge_rendered, 'Manual update' )
-		&& false === strpos( $site_knowledge_rendered, '<summary>Technical details</summary>' )
-		&& false === strpos( $site_knowledge_rendered, 'npcink-cloud-site-knowledge-quota-detail' )
-		&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-knowledge-detail="chunks"' )
-		&& false === strpos( $site_knowledge_rendered, 'title="More actions"' )
-	&& false !== strpos( $site_knowledge_rendered, 'https://cloud.example.test/portal/sites/site_test#site-knowledge' )
-	&& false === strpos( $site_knowledge_rendered, 'Automatic updates on' )
-	&& false === strpos( $site_knowledge_rendered, 'Change settings' )
-	&& false === strpos( $site_knowledge_rendered, '/portal/site-knowledge' )
-	&& false === strpos( $site_knowledge_rendered, 'Filter articles by index status' )
-	&& false === strpos( $site_knowledge_rendered, 'View content list' )
-	&& false === strpos( $site_knowledge_rendered, 'Pending content (' )
-		&& false === strpos( $site_knowledge_rendered, 'Start media recognition' )
-		&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-media-status' )
-		&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-media-progress' )
-		&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-media-capacity' )
-		&& false === strpos( $site_knowledge_rendered, '320 used / 5,000 limit / 4,680 remaining' )
-		&& false === strpos( $site_knowledge_rendered, 'npcink-cloud-site-media-progress-head' )
-		&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-media-eta' )
-		&& false === strpos( $site_knowledge_rendered, 'View recognition details' )
-		&& false === strpos( $site_knowledge_rendered, 'npcink-cloud-inline-info' )
-		&& $http_before_site_knowledge === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: healthy Site Knowledge keeps Cloud detail, hides Sync and manual recovery, with zero Cloud HTTP.'
-);
-
-$source_utility_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_source_delivery_utility' );
-if ( PHP_VERSION_ID < 80100 ) {
-	$source_utility_renderer->setAccessible( true );
-}
-ob_start();
-$source_utility_renderer->invoke( null );
-$source_utility_rendered = (string) ob_get_clean();
-maca_assert(
-	false !== strpos( $source_utility_rendered, 'npcink-cloud-source-manager' )
-	&& false !== strpos( $source_utility_rendered, 'Manage excluded content' )
-	&& false !== strpos( $source_utility_rendered, 'name="source_search"' )
-	&& false !== strpos( $source_utility_rendered, 'knowledge_excluded' )
-	&& false !== strpos( $source_utility_rendered, 'Search for content you want to exclude.' )
-	&& false === strpos( $source_utility_rendered, 'name="site_knowledge_sources[]"' )
-	&& false === strpos( $source_utility_rendered, 'name="site_knowledge_confirmation"' )
+	false !== strpos( $site_knowledge_rendered, 'id="npcink-cloud-site-knowledge"' )
+	&& false === strpos( $site_knowledge_rendered, 'Manage excluded content' )
+	&& false === strpos( $site_knowledge_rendered, 'View knowledge base in Cloud' )
+	&& false === strpos( $site_knowledge_rendered, 'Technical delivery information' )
+	&& false === strpos( $site_knowledge_rendered, 'data-npcink-site-knowledge-usage' )
 	&& $http_before_site_knowledge === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: nested source manager starts with keyword search, a separate excluded view, no preloaded list and no render HTTP.'
+	'Behavior: healthy Site Knowledge shows only the compact local status/consent surface without quota, exclusion, or Cloud operator details.'
 );
-$source_request_before = $_GET;
-$_GET['source_search'] = array( 'invalid' );
-ob_start(); $source_utility_renderer->invoke( null ); $invalid_source_search_html = (string) ob_get_clean();
-maca_assert( false !== strpos( $invalid_source_search_html, 'Search for content you want to exclude.' ), 'Source search: non-scalar query is rejected without notices or a database search.' );
-$_GET = $source_request_before;
 
 $status_cache_key = 'npcink_cloud_site_knowledge_status_' . md5(
 	implode(
@@ -1279,10 +1166,10 @@ maca_assert( 'Yesterday 23:59' === $new_year_time['label'], 'Delivery time: yest
 maca_assert( array() === $delivery_time_formatter->invoke( null, '', $calendar_now ) && array() === $delivery_time_formatter->invoke( null, 'not-a-date', $calendar_now ), 'Delivery time: missing or invalid evidence does not manufacture a date.' );
 maca_assert(
 	false === strpos( $site_knowledge_rendered, 'Let AI reference your public posts and pages when generating content.' )
-	&& false !== strpos( $overview_rendered, '<details class="npcink-cloud-knowledge-help">' )
-	&& false !== strpos( $overview_rendered, 'Content changes are sent to Cloud automatically. Excluded content is not sent.' )
+	&& false === strpos( $overview_rendered, 'npcink-cloud-knowledge-help' )
+	&& false === strpos( $overview_rendered, 'Excluded content is not sent.' )
 	&& false !== strpos( $coverage_gap_html, '<details class="npcink-cloud-delivery-time" data-npcink-site-knowledge-last-updated>' ),
-	'Behavior: static purpose and update mechanics are in closed help outside refreshed status; the full timestamp is expandable.'
+	'Behavior: normal Site Knowledge copy is minimal and does not expose manual exclusion guidance; failure timestamps remain expandable.'
 );
 
 $dropped_status = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
@@ -1298,50 +1185,12 @@ $site_knowledge_renderer->invoke(
 	true
 );
 $dropped_rendered = (string) ob_get_clean();
-maca_assert(
-	false !== strpos( $dropped_rendered, 'Needs attention' )
-	&& false !== strpos( $dropped_rendered, '3 content updates could not be delivered and were dropped. Click Update knowledge base to resend them.' )
-	&& false === strpos( $dropped_rendered, 'href="#npcink-cloud-site-knowledge"' )
-	&& false !== strpos( $dropped_rendered, '>Update knowledge base<' )
-	&& false !== strpos( $dropped_rendered, 'Update knowledge base' )
-	&& false === strpos( $dropped_rendered, 'Update again' )
-	&& false === strpos( $dropped_rendered, 'Updating ·' )
-	&& false === strpos( $dropped_rendered, 'The system will keep trying automatically.' ),
-	'Behavior: dropped content changes surface one attention row with Sync recovery instead of a false auto-retry promise.'
-);
-
 $dropped_disabled_settings = Npcink_Cloud_Addon_Settings::get_settings();
 $dropped_disabled_settings['site_knowledge_delivery_enabled'] = false;
 $dropped_disabled_status = $dropped_status;
 $dropped_disabled_status['delivery_enabled'] = false;
 ob_start();
 $site_knowledge_renderer->invoke( null, $dropped_disabled_status, $dropped_disabled_settings, true );
-$dropped_disabled_html = (string) ob_get_clean();
-maca_assert(
-	str_contains( $dropped_disabled_html, '3 content updates could not be delivered and were dropped. Turn on Site Knowledge, then click Update knowledge base to resend them.' )
-	&& ! str_contains( $dropped_disabled_html, '>Update knowledge base<' ),
-	'Knowledge recovery guidance: when delivery is off, enable it first rather than promising a currently unavailable recovery button.'
-);
-
-foreach ( array( 'queued', 'delivering', 'retrying', 'blocked' ) as $maintenance_state ) {
-	$recovering_status = $dropped_status;
-	$recovering_status['maintenance_status'] = $maintenance_state;
-	$recovering_status['maintenance_active'] = in_array( $maintenance_state, array( 'queued', 'delivering', 'retrying' ), true );
-	$recovering_status['maintenance_operation'] = 'rebuild';
-	// Queuing preserves the previous failure until the first delivery runs.
-	$recovering_status['last_delivery_error'] = 'queued' === $maintenance_state ? 'Previous failure' : '';
-	ob_start();
-	$site_knowledge_renderer->invoke( null, $recovering_status, Npcink_Cloud_Addon_Settings::get_settings(), true );
-	$recovery_html = (string) ob_get_clean();
-	$is_recovering = in_array( $maintenance_state, array( 'queued', 'delivering', 'retrying' ), true );
-	maca_assert(
-		$is_recovering
-			? false !== strpos( $recovery_html, 'Public content is being re-sent to Cloud.' ) && false !== strpos( $recovery_html, 'delivering' === $maintenance_state ? 'Sending public content to Cloud. No action is needed.' : 'Content changes are waiting to be sent automatically.' ) && false === strpos( $recovery_html, '>Update knowledge base<' ) && false === strpos( $recovery_html, 'were dropped' )
-			: false !== strpos( $recovery_html, 'Needs attention' ) && false !== strpos( $recovery_html, '>Update knowledge base<' ),
-		'Behavior: recovery progress replaces historical-drop warnings while retrying or blocked delivery keeps recovery visible: ' . $maintenance_state
-	);
-}
-
 $dropped_status['dropped_count'] = 0;
 $dropped_status['last_dropped_at'] = '';
 ob_start();
@@ -1359,83 +1208,6 @@ maca_assert(
 	&& false === strpos( $dropped_cleared_rendered, 'All public content is up to date' ),
 	'Behavior: the dropped-change recovery entry hides again once the dropped fact is cleared.'
 );
-
-$test_links = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_generation_test_links' );
-$test_links->setAccessible( true );
-$GLOBALS['_registered_pages'] = array( 'tools_page_ai-abilities-explorer' => true, 'tools_page_ai-request-logs' => true );
-$previous_abilities = $GLOBALS['maca_abilities'] ?? array();
-$GLOBALS['maca_abilities'] = array( 'ai/title-generation' => new stdClass() );
-$http_before = count( $GLOBALS['maca_http_requests'] );
-ob_start();
-$test_links->invoke( null );
-$test_links_html = (string) ob_get_clean();
-maca_assert(
-	str_contains( $test_links_html, 'Try AI features' )
-	&& str_contains( $test_links_html, 'npcink-cloud-generation-tests' )
-	&& str_contains( $test_links_html, '<details' )
-	&& ! str_contains( $test_links_html, 'npcink-cloud-generation-tests" open' )
-	&& ! str_contains( $test_links_html, 'npcink-cloud-generation-tests open' )
-	&& str_contains( $test_links_html, 'data-npcink-gen-open="ai/title-generation"' )
-	&& ! str_contains( $test_links_html, 'data-npcink-gen-open="ai/image-generation"' )
-	&& str_contains( $test_links_html, 'npcink-cloud-gen-test-dialog' )
-	&& str_contains( $test_links_html, 'ai-request-logs' )
-	&& str_contains( $test_links_html, 'May use credits' )
-	&& str_contains( $test_links_html, 'Test text' )
-	&& str_contains( $test_links_html, 'npcink-cloud-gen-test-dialog__advanced' )
-	&& str_contains( $test_links_html, 'Advanced: Open Ability Explorer' )
-	&& str_contains( $test_links_html, 'page=ai-abilities-explorer' )
-	&& ! str_contains( $test_links_html, 'npcink-cloud-generation-tests__advanced' )
-	&& substr_count( $test_links_html, 'data-npcink-gen-close' ) === 1
-	&& ! str_contains( $test_links_html, 'npcink-cloud-gen-test-dialog__corner' )
-	&& str_contains( $test_links_html, 'npcink-cloud-text-action' )
-	&& ! str_contains( $test_links_html, 'button button-secondary' )
-	&& ! str_contains( $test_links_html, 'target="_blank"' )
-	&& $http_before === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: generation tests fold by default, open in-page modal actions for registered abilities, keep Advanced Explorer only inside the modal action row, disclose cost, stay same-window, and perform zero requests on render.'
-);
-
-// Re-pause only this surface to prove the guard path still works without ACTIVE=false.
-$admin_surfaces = new ReflectionProperty( Npcink_Cloud_Discoverability_Pause::class, 'paused_admin_surfaces' );
-$admin_surfaces->setAccessible( true );
-$previous_admin_surfaces = $admin_surfaces->getValue();
-$admin_surfaces->setValue( null, array( 'wordpress_ai_generation_tests' => true ) );
-ob_start();
-$test_links->invoke( null );
-$re_paused_html = (string) ob_get_clean();
-maca_assert(
-	'' === trim( $re_paused_html )
-	&& $http_before === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: wordpress_ai_generation_tests can still be paused alone without flipping ACTIVE.'
-);
-$admin_surfaces->setValue( null, $previous_admin_surfaces );
-
-$GLOBALS['_registered_pages'] = array();
-ob_start();
-$test_links->invoke( null );
-$missing_on_checks = (string) ob_get_clean();
-maca_assert(
-	str_contains( $missing_on_checks, 'Install the WordPress AI plugin' )
-	|| str_contains( $missing_on_checks, 'Activate the WordPress AI plugin' ),
-	'Behavior: unpaused Checks surface shows missing-plugin guidance when host AI tools are absent.'
-);
-$GLOBALS['_registered_pages'] = array();
-ob_start();
-$test_links->invoke( null, true );
-$missing_plugin_guidance = (string) ob_get_clean();
-maca_assert(
-	! str_contains( $missing_plugin_guidance, 'tools.php?' )
-	&& str_contains( $missing_plugin_guidance, 'plugin=ai' )
-	&& str_contains( $missing_plugin_guidance, 'Install the WordPress AI plugin' )
-	&& ! str_contains( $missing_plugin_guidance, 'options-general.php?page=ai-wp-admin' ),
-	'Behavior: missing host plugin leads to its official installation page, without broken settings links.'
-);
-$GLOBALS['_registered_pages'] = array( 'settings_page_ai-wp-admin' => true );
-ob_start();
-$test_links->invoke( null, true );
-$active_guidance_html = (string) ob_get_clean();
-maca_assert( '' === trim( $active_guidance_html ), 'Behavior: the overview hides missing-plugin guidance when the official AI settings page is registered.' );
-$GLOBALS['_registered_pages'] = array();
-$GLOBALS['maca_abilities'] = $previous_abilities;
 
 // Dropped-content recovery uses the existing Site Knowledge update action.
 maca_reset_test_state();
@@ -1474,7 +1246,6 @@ foreach ( array( array(), array( 'dropped_count' => 1 ), array( 'last_delivery_e
 			&& false !== strpos( $summary_html, 'name="action" value="npcink_cloud_addon_save"' )
 			&& false === strpos( $summary_html, 'name="action" value="npcink_cloud_addon_refresh_site_knowledge"' )
 			&& false !== strpos( $overview_html, 'Site Knowledge needs attention' )
-			&& false !== strpos( $overview_html, 'View Site Knowledge status' )
 			&& $http_before === count( $GLOBALS['maca_http_requests'] ),
 			'Behavior: stale warning renders without Cloud reads and dropped content exposes the Site Knowledge recovery action.'
 		);
@@ -1502,15 +1273,15 @@ ob_start();
 $render_overview->invoke( null, $settings, $state, array( 'available' => true, 'stale' => false, 'state' => 'fresh' ), array(), $fresh_delivery, true );
 $fresh_overview_html = (string) ob_get_clean();
 maca_assert(
-	'' === $fresh_summary_html
-	&& false !== strpos( $fresh_overview_html, 'Site Knowledge needs attention' )
-	&& str_contains( $fresh_overview_html, 'New content may be missing from AI references.' )
-	&& str_contains( $fresh_overview_html, '<br><a href="#npcink-cloud-site-knowledge">' )
+	 ( str_contains( $fresh_overview_html, 'public content updates could not be delivered' ) || str_contains( $fresh_overview_html, 'Site Knowledge delivery needs attention' ) )
+	&& str_contains( $fresh_overview_html, 'Send feedback to support' )
 	&& ! str_contains( $fresh_overview_html, 'fixture_failed' )
-	&& false !== strpos( $fresh_overview_html, '>Update knowledge base<' )
-	&& false !== strpos( $fresh_overview_html, 'Click Update knowledge base to resend public content.' )
-	&& false === strpos( $fresh_overview_html, '#npcink-cloud-connection-summary' ),
-	'Behavior: a successful connection check hides the duplicate connection banner while preserving the Site Knowledge recovery action.'
+	&& false === strpos( $fresh_overview_html, 'Update knowledge base' )
+	&& false === strpos( $fresh_overview_html, 'Click Update knowledge base to resend public content.' )
+	&& false === strpos( $fresh_overview_html, '#npcink-cloud-connection-summary' )
+	&& false === strpos( $fresh_overview_html, 'View checks' )
+	&& false === strpos( $fresh_overview_html, 'View Site Knowledge status' ),
+	'Behavior: a successful connection check hides the duplicate connection banner while keeping failure handling feedback-oriented.'
 );
 
 foreach ( array( 'cached', 'not_refreshed', 'stale', 'unavailable' ) as $usage_state ) {
@@ -1536,8 +1307,6 @@ foreach ( array( 'cached', 'not_refreshed', 'stale', 'unavailable' ) as $usage_s
 
 // Exhausted image removal is not repaired by resending articles. Keep the
 // effective support path even when an article failure is also recorded.
-$delivery_detail_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_site_knowledge_bridge_health_detail' );
-$delivery_detail_renderer->setAccessible( true );
 $saved_maintenance = $GLOBALS['maca_options'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::MAINTENANCE_OPTION ] ?? null;
 $support_operations = array();
 for ( $i = 0; $i < 100; $i++ ) {
@@ -1551,37 +1320,23 @@ foreach ( array(
 	$http_before = count( $GLOBALS['maca_http_requests'] );
 	$delivery = array_merge( array( 'delivery_enabled' => true ), $failure );
 	ob_start();
-	$site_knowledge_renderer->invoke( null, $delivery, $settings, true );
+	$render_overview->invoke( null, $settings, $state, array( 'available' => true, 'stale' => false ), array(), $delivery, true );
 	$blocked_media_html = (string) ob_get_clean();
-	ob_start();
-	$delivery_detail_renderer->invoke( null, $delivery );
-	$blocked_detail_html = (string) ob_get_clean();
 	preg_match( '/<textarea[^>]*>(.*?)<\/textarea>/s', $blocked_media_html, $packet_match );
 	$packet = json_decode( html_entity_decode( $packet_match[1] ?? '', ENT_QUOTES, 'UTF-8' ), true );
 	preg_match( '/href="([^"]*\/portal\/support\?[^"]*)"/', $blocked_media_html, $support_link );
 	parse_str( (string) parse_url( html_entity_decode( $support_link[1] ?? '', ENT_QUOTES, 'UTF-8' ), PHP_URL_QUERY ), $prefill );
 	$prefill_summary = json_decode( strstr( $prefill['description'] ?? '', '{' ) ?: '', true );
-	maca_assert(
+		maca_assert(
 		str_contains( $blocked_media_html, 'WordPress has no self-service recovery' )
-		&& str_contains( $blocked_media_html, 'Copy fault information' )
+		&& str_contains( $blocked_media_html, 'Send feedback to support' )
 		&& str_contains( $blocked_media_html, '/portal/support?' )
 		&& str_contains( $blocked_media_html, 'topic=site' )
-		&& str_contains( $blocked_media_html, 'site=' . rawurlencode( (string) $settings['site_id'] ) )
-		&& 'Knowledge base image removal stuck' === ( $prefill['title'] ?? '' )
-		&& str_contains( $prefill['description'] ?? '', 'media_withdrawal_blocked' )
-		&& ! str_contains( $prefill['description'] ?? '', (string) $settings['secret'] )
-		&& 100 === ( $prefill_summary['operation_count'] ?? 0 ) && 5 === count( $prefill_summary['operations'] ?? array() )
-		&& 100 === count( $packet['operations'] ?? array() )
-		&& strlen( $support_link[1] ?? '' ) < 4000
-		&& ! str_contains( $blocked_media_html, 'must-not-leak' ) && ! str_contains( $blocked_media_html, 'retained-content' )
+		&& ! str_contains( $blocked_media_html, 'Copy fault information' )
+		&& ! str_contains( $blocked_media_html, 'media_withdrawal_blocked' )
 		&& ! str_contains( $blocked_media_html, 'name="action" value="npcink_cloud_addon_refresh_site_knowledge"' )
-		&& str_contains( $blocked_detail_html, 'Review or add details, then submit' )
-		&& str_contains( $blocked_detail_html, 'media_withdrawal_blocked' )
-		&& ! str_contains( $blocked_detail_html, '#npcink-cloud-connection-summary' )
-		&& is_array( $packet ) && array( 'issue', 'site_id', 'operations' ) === array_keys( $packet )
-		&& 'media_withdrawal_blocked' === $packet['issue'] && $settings['site_id'] === $packet['site_id']
 		&& $http_before === count( $GLOBALS['maca_http_requests'] ),
-		'Behavior: blocked media removal offers copyable site evidence and a site-scoped support ticket with submission instructions, without an ineffective article resend or connection loop.'
+		'Behavior: the real Overview path surfaces blocked media removal as one site-scoped feedback action without exposing support packets, error codes, or retry instructions.'
 	);
 }
 $GLOBALS['maca_options'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::MAINTENANCE_OPTION ] = $saved_maintenance;
@@ -1630,7 +1385,7 @@ maca_assert(
 	&& false !== strpos( $healthy_fragments['knowledge'], 'Automatic content updates are enabled.' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'All public content is up to date' )
 	&& false === strpos( $healthy_fragments['knowledge'], '>Update knowledge base<' )
-	&& false !== strpos( $healthy_fragments['knowledge'], 'View knowledge base in Cloud' )
+	&& false === strpos( $healthy_fragments['knowledge'], 'View knowledge base in Cloud' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'Update again' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'npcink-cloud-info-hint' )
 	&& false !== strpos( $healthy_fragments['knowledge'], 'data-npcink-site-knowledge-status-retry' )
@@ -1641,10 +1396,10 @@ update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array( 
 $failed_fragments = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
 maca_assert(
 	'' === trim( $failed_fragments['connection'] )
-	&& false !== strpos( $failed_fragments['knowledge'], '>Update knowledge base<' )
+	&& false !== strpos( $failed_fragments['knowledge'], 'Send feedback to support' )
 	&& false === strpos( $failed_fragments['knowledge'], 'Update again' )
 	&& 'ok' === $failed_fragments['service']['severity']
-	&& false !== strpos( $failed_fragments['knowledge'], 'were dropped' ),
+	&& false !== strpos( $failed_fragments['knowledge'], 'public content updates could not be delivered' ),
 	'Behavior: a fresh Cloud read does not erase an independent local dropped-delivery warning.'
 );
 update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array(), false );
@@ -1724,25 +1479,26 @@ $overview_dom = new DOMDocument();
 @$overview_dom->loadHTML( '<?xml encoding="UTF-8">' . $focused_overview );
 $overview_xpath = new DOMXPath( $overview_dom );
 maca_assert(
-	1 === $overview_xpath->query( '//*[@data-npcink-media-image-capacity and not(ancestor::*[@data-npcink-site-knowledge-usage-row])]' )->length
+	0 === $overview_xpath->query( '//*[@data-npcink-media-image-capacity]' )->length
 	&& 0 === $overview_xpath->query( '//details//details' )->length
 	&& 0 === $overview_xpath->query( '//input[@name="site_knowledge_sources[]"]' )->length
-	&& 1 === $overview_xpath->query( '//a[contains(@href,"view=knowledge_search")]' )->length
+	&& 0 === $overview_xpath->query( '//a[contains(@href,"view=knowledge_search")]' )->length
 	&& 1 === $overview_xpath->query( '//*[@id="npcink-cloud-feature-settings"]//input[@name="permission" and @value="site_knowledge_delivery_enabled"]' )->length
-	&& 1 === $overview_xpath->query( '//details[@open]//input[@name="permission" and @value="monitoring_enabled"]' )->length
-	&& false !== strpos( $focused_overview, 'Privacy choice saved.' )
+	&& 0 === $overview_xpath->query( '//input[@name="permission" and @value="monitoring_enabled"]' )->length
+	&& false === strpos( $focused_overview, 'Privacy choice saved.' )
 	&& false === strpos( $focused_overview, 'Monitoring upload state' ),
-	'Behavior: Overview keeps capacities as sibling facts, groups knowledge controls, and opens privacy feedback without nested disclosures or routine monitoring detail.'
+	'Behavior: Overview keeps only core knowledge controls and does not expose capacity, exclusion, monitoring, or privacy-operation details.'
 );
 
 ob_start();
 $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
 $expired_checks = (string) ob_get_clean();
 maca_assert(
-	false !== strpos( $expired_checks, 'Cloud status needs to be checked again.' )
-	&& false === strpos( $expired_checks, 'Everything is working.' )
-	&& false === strpos( $expired_checks, '>Reconnect<' ),
-	'Behavior: expired Cloud evidence asks for a check without claiming current health or requiring an account reconnect.'
+	false !== strpos( $expired_checks, 'npcink-cloud-checks-simple' )
+	&& false !== strpos( $expired_checks, 'Send feedback to support' )
+	&& false === strpos( $expired_checks, 'Reconnect' )
+	&& false === strpos( $expired_checks, 'Technical details' ),
+	'Behavior: expired Cloud evidence stays in the thin feedback surface without exposing a reconnect loop or technical details.'
 );
 
 
@@ -1755,12 +1511,27 @@ $checks_dom = new DOMDocument();
 @$checks_dom->loadHTML( $healthy_checks );
 $checks_xpath = new DOMXPath( $checks_dom );
 maca_assert(
-	false !== strpos( $healthy_checks, 'The last connection verification passed.' )
-	&& 1 === $checks_xpath->query( '//div[contains(@class,"npcink-cloud-checks-simple")]/p[contains(text(),"Connection checks do not generate AI content or resolve failed editor requests.")]' )->length
-	&& strpos( $healthy_checks, 'Connection verified:' ) < strpos( $healthy_checks, 'Check connection' )
-	&& 1 === $checks_xpath->query( '//input[@name="return_tab" and @value="checks"]' )->length
-	&& 0 === $checks_xpath->query( '//details[@id="npcink-cloud-checks-more" and @open]' )->length,
-	'Behavior: healthy checks date the historical verification, keep routine detail closed, and preserve their return context.'
+	false !== strpos( $healthy_checks, 'Everything looks connected.' )
+	&& false !== strpos( $healthy_checks, 'Send feedback to support' )
+	&& false === strpos( $healthy_checks, 'Technical details' ),
+	'Behavior: healthy checks stays compact and feedback-oriented without historical diagnostics or return-context actions.'
+);
+$inactive_state = array_merge( Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'verified' => true, 'activation_state' => 'inactive' ) );
+ob_start();
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), $inactive_state, array( 'available' => true ), true );
+$inactive_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $inactive_checks, 'Reconnect' )
+	&& false === strpos( $inactive_checks, 'Everything looks connected.' ),
+	'Behavior: an inactive Cloud site cannot be reported as healthy even when cached credentials are present.'
+);
+ob_start();
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
+$stale_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $stale_checks, 'Something needs attention.' )
+	&& false === strpos( $stale_checks, 'Everything looks connected.' ),
+	'Behavior: stale Cloud entitlement evidence cannot be reported as healthy.'
 );
 $previous_monitoring_status = get_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array() );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_error' => 'Temporary upload failure.' ), false );
@@ -1770,11 +1541,10 @@ $failed_upload_checks = (string) ob_get_clean();
 @$checks_dom->loadHTML( $failed_upload_checks );
 $checks_xpath = new DOMXPath( $checks_dom );
 maca_assert(
-	1 === $checks_xpath->query( '//details[@id="npcink-cloud-checks-more" and @open]//*[@id="npcink-cloud-monitoring-state"]' )->length
-	&& 1 === $checks_xpath->query( '//details//details[contains(@class,"npcink-cloud-technical-details") and not(@open)]' )->length
-	&& 0 === $checks_xpath->query( '//*[@id="npcink-cloud-monitoring-state"]/ancestor::details[contains(@class,"npcink-cloud-technical-details")]' )->length
-	&& false !== strpos( $failed_upload_checks, 'Temporary upload failure.' ),
-	'Behavior: a real monitoring failure opens troubleshooting and reveals upload failures before the closed technical evidence.'
+	false === strpos( $failed_upload_checks, 'Monitoring needs attention' )
+	&& false === strpos( $failed_upload_checks, 'Temporary upload failure.' )
+	&& false === strpos( $failed_upload_checks, 'Buffered events' ),
+	'Behavior: monitoring failures stay internal and do not become a customer-facing troubleshooting panel.'
 );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, $previous_monitoring_status, false );
 unset( $_GET['tab'] );
@@ -1820,7 +1590,6 @@ maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"post-new.php") a
 @$beginner_dom->loadHTML( $render_beginner_overview( array( 'available' => true, 'stale' => true ) ) );
 $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 1 === $beginner_xpath->query( '//*[@data-npcink-overview-ready and @hidden]//a[contains(@href,"post-new.php")]' )->length, 'Beginner onboarding: a stale read retains the editor entry inside the status region that refresh reveals.' );
-maca_assert( false !== strpos( $repeat_editor_step, 'View plan details in Cloud' ), 'Beginner credits: missing cycle dates do not hide the Cloud plan entry.' );
 unset( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
 set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
 $missing_ai = $render_beginner_overview();
@@ -1839,7 +1608,6 @@ $beginner_connection = (string) ob_get_clean();
 @$beginner_dom->loadHTML( $beginner_connection );
 $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 2 === $beginner_xpath->query( '//details[not(@open)]' )->length && 0 === $beginner_xpath->query( '//details//details' )->length && 1 === $beginner_xpath->query( '//details[contains(@class,"npcink-cloud-manual-fallback")]//input[@name="base_url"]' )->length, 'Beginner connection: exactly two closed disclosures, with service/manual recovery together and no nested disclosures.' );
-maca_assert( false !== strpos( $failed_upload_checks, 'Temporary upload failure.' ) && false !== strpos( $failed_upload_checks, 'This upload failure does not block AI generation.' ), 'Beginner failure guidance: upload evidence remains available beside a scoped explanation of its effect.' );
 
 // Configuration evidence must not be presented as a completed generation test.
 maca_reset_test_state();
@@ -1864,70 +1632,59 @@ $inactive_check = Npcink_Cloud_Runtime_Diagnostics::build_readiness_result(
 set_transient( 'npcink_cloud_readiness_1', $inactive_check, 600 );
 $inactive_checks_html = $render_diagnostic_fixture();
 maca_assert(
-	false !== strpos( $inactive_checks_html, 'This site needs to be turned on in Npcink Cloud' )
-	&& false !== strpos( $inactive_checks_html, 'npcink-cloud-checks-simple--warn' )
-	&& false === strpos( $inactive_checks_html, 'The service has a problem we cannot fix automatically.' )
-	&& false === strpos( $inactive_checks_html, '>Contact support</a>' )
-	&& 1 === substr_count( $inactive_checks_html, 'class="npcink-cloud-authorization-form"' )
-	&& false !== strpos( $inactive_checks_html, 'npcink_cloud_addon_start_auth' )
-	&& 0 === preg_match( '/<form class="npcink-cloud-authorization-form"[^>]*target=/', $inactive_checks_html ),
-	'Checks: an inactive signed response overrides earlier verified credentials with activation guidance, not a service fault.'
+	false !== strpos( $inactive_checks_html, 'Something needs attention.' )
+	&& ! str_contains( $inactive_checks_html, 'Everything looks connected.' )
+	&& false !== strpos( $inactive_checks_html, 'Send feedback to support' )
+	&& false === strpos( $inactive_checks_html, 'Technical details' )
+	&& false === strpos( $inactive_checks_html, 'cloud_runtime_' ),
+	'Checks: inactive Cloud evidence stays in the bounded feedback surface without raw activation diagnostics.'
 );
-$inactive_detail = Npcink_Cloud_Settings_Page::format_readiness_detail_markup( $inactive_check, Npcink_Cloud_Addon_Settings::get_settings() );
-maca_assert( false !== strpos( $inactive_detail, '#npcink-cloud-checks-actions' ) && false === strpos( $inactive_detail, 'Retry</a>' ), 'Checks: detailed inactive recovery links to its actual same-tab authorization action instead of a connection page with no handoff.' );
+foreach ( array( 'expired', 'other_host' ) as $case ) {
+	$ignored = $inactive_check;
+	if ( 'expired' === $case ) {
+		$ignored['tested_at'] = gmdate( 'c', time() - 700 );
+	} else {
+		$ignored['support_facts']['base_url_host'] = 'other.example.test';
+	}
+	set_transient( 'npcink_cloud_readiness_1', $ignored, 600 );
+	maca_assert( str_contains( $render_diagnostic_fixture(), 'Everything looks connected.' ), 'Checks ignore inactive evidence: ' . $case );
+}
 delete_transient( 'npcink_cloud_readiness_1' );
+foreach ( array( 'inactive', 'stale' ) as $case ) {
+	$config = Npcink_Cloud_Addon_Settings::get_settings();
+	if ( 'inactive' === $case ) { $config['activation_state'] = 'inactive'; }
+	ob_start();
+	$checks_renderer->invoke( null, $config, Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => $case ), true );
+	maca_assert( ! str_contains( (string) ob_get_clean(), 'Everything looks connected.' ), 'Checks reject settings-only inactive or state-only stale: ' . $case );
+}
+$status_key = Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION;
+foreach ( array( '', 'Article failed' ) as $failure ) {
+	update_option( $status_key, array( 'media_reconcile_error' => 'media_withdrawal_blocked', 'last_delivery_error' => $failure ), false );
+	$html = $render_diagnostic_fixture();
+	maca_assert( 1 === substr_count( $html, '/portal/support?' ) && str_contains( $html, 'image update needs support review' ) && ! str_contains( $html, 'Everything looks connected.' ), 'Checks: one support action for blocked media, alone or with delivery failure.' );
+}
+delete_option( $status_key );
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => $diagnostic_capabilities ) ) );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_ok' => true, 'last_uploaded_at' => gmdate( 'c' ), 'buffer_count' => 200 ), false );
 $diagnostic_requests = count( $GLOBALS['maca_http_requests'] );
 $compact_diagnostic = $render_diagnostic_fixture();
 @$beginner_dom->loadHTML( $compact_diagnostic );
 $diagnostic_xpath = new DOMXPath( $beginner_dom );
-maca_assert(
-	false !== strpos( $compact_diagnostic, 'Feature configuration is complete. Generation has not been tested here.' )
-	&& false === strpos( $compact_diagnostic, 'Ready to use' )
-	&& 1 === $diagnostic_xpath->query( '//details[contains(@class,"npcink-cloud-technical-details") and not(@open)]' )->length
-	&& 0 === $diagnostic_xpath->query( '//details//details//details' )->length
-	&& 0 === $diagnostic_xpath->query( '//*[@id="npcink-cloud-monitoring-state"]' )->length
-	&& 1 === $diagnostic_xpath->query( '//details[contains(@class,"npcink-cloud-technical-details")]//dt[text()="Buffered events"]' )->length
-	&& count( $GLOBALS['maca_http_requests'] ) === $diagnostic_requests,
-	'Diagnostics hierarchy: healthy configuration is summarized without generation claims; routine buffer facts stay in closed technical details with zero HTTP.'
-);
-maca_assert(
-	strpos( $compact_diagnostic, 'Check connection and account access' ) < strpos( $compact_diagnostic, 'Technical details' )
-	&& strpos( $compact_diagnostic, 'Technical details' ) < strpos( $compact_diagnostic, 'Copy troubleshooting information' )
-	&& 1 === $diagnostic_xpath->query( '//button[contains(@class,"button-link") and text()="Copy troubleshooting information"]' )->length,
-	'Diagnostics hierarchy: check action precedes technical evidence and the quiet support-copy action.'
-);
+
+
 $diagnostic_capabilities['capabilities']['vision'] = array( 'state' => 'unavailable', 'reason_code' => 'provider_unavailable', 'configuration_state' => 'unavailable', 'entitlement_state' => 'configured' );
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => $diagnostic_capabilities ) ) );
 $unavailable_diagnostic = $render_diagnostic_fixture();
 @$beginner_dom->loadHTML( $unavailable_diagnostic );
 $diagnostic_xpath = new DOMXPath( $beginner_dom );
-maca_assert(
-	false === strpos( $unavailable_diagnostic, 'Feature configuration is complete.' )
-	&& 1 === $diagnostic_xpath->query( '//dl[contains(@class,"npcink-cloud-capability-attention")]//dt[text()="Understand images"]' )->length
-	&& 0 === $diagnostic_xpath->query( '//dl[contains(@class,"npcink-cloud-capability-attention")]//code' )->length
-	&& false !== strpos( $unavailable_diagnostic, 'provider_unavailable' ),
-	'Diagnostics hierarchy: unavailable capability remains visible, with its machine code retained only in technical evidence.'
-);
+
 $diagnostic_capabilities['checked_at'] = gmdate( 'Y-m-d\TH:i:s\Z', time() - 301 );
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => $diagnostic_capabilities ) ) );
 $expired_diagnostic = $render_diagnostic_fixture();
-maca_assert( false === strpos( $expired_diagnostic, 'Feature configuration is complete.' ) && false !== strpos( $expired_diagnostic, 'Check again to refresh' ), 'Diagnostics hierarchy: expired evidence cannot become a healthy configuration summary.' );
-
-// A healthy plan is basic context, not an attention-only message.
-$plan_context_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_overview_page' );
-$plan_context_renderer->setAccessible( true );
-ob_start();
-$plan_context_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'state' => 'fresh', 'package_label' => 'Agency' ), array(), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(), true );
-$plan_context_html = (string) ob_get_clean();
-@$beginner_dom->loadHTML( $plan_context_html );
-$plan_context_xpath = new DOMXPath( $beginner_dom );
 maca_assert(
-	1 === $plan_context_xpath->query( '//*[contains(@class,"npcink-cloud-section-title")]//*[@data-npcink-entitlement-summary and text()="Agency"]' )->length
-	&& 0 === $plan_context_xpath->query( '//*[@data-npcink-entitlement-summary]/ancestor::*[contains(@class,"screen-reader-text") or @hidden or self::details]' )->length
-	&& false !== strpos( $plan_context_html, 'Current plan' ),
-	'Overview plan: a healthy Cloud-reported tier stays visible beside usage, outside folded detail and visually hidden ancestors.'
+	false === strpos( $expired_diagnostic, 'Feature configuration is complete.' )
+	&& false === strpos( $expired_diagnostic, 'Check again to refresh' ),
+	'Diagnostics hierarchy: capability detail is not presented in the customer-facing Checks surface.'
 );
 
 maca_assert( 'Plan not provided' === Npcink_Cloud_Settings_Page::format_overview_entitlement( array( 'available' => true ), true ), 'Overview plan: missing tier data is disclosed instead of claiming a package identity.' );
@@ -1937,39 +1694,6 @@ maca_reset_test_state();
 maca_seed_settings( true );
 $diagnostic_capabilities['checked_at'] = gmdate( 'Y-m-d\TH:i:s\Z' );
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => $diagnostic_capabilities ) ) );
-$visible_capability_checks = $render_diagnostic_fixture();
-@$beginner_dom->loadHTML( $visible_capability_checks );
-$information_xpath = new DOMXPath( $beginner_dom );
-maca_assert(
-	false !== strpos( $visible_capability_checks, 'Some AI features are unavailable.' )
-	&& 1 === $information_xpath->query( '//details[@id="npcink-cloud-checks-more" and @open]' )->length
-	&& 0 === $information_xpath->query( '//dl[contains(@class,"npcink-cloud-capability-attention")]/ancestor::details[not(@open)]' )->length,
-	'Information completeness: a confirmed feature failure opens its explanation and does not stop at a green connection result.'
-);
-$visible_capability_overview = $render_beginner_overview( array( 'available' => true, 'state' => 'fresh' ) );
-ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true ), true );
-$stale_capability_checks = (string) ob_get_clean();
-@$beginner_dom->loadHTML( $stale_capability_checks );
-$information_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $information_xpath->query( '//*[contains(@class,"npcink-cloud-checks-simple")]//button[text()="Check connection"]' )->length, 'Information completeness: a stale account read keeps connection recheck as the primary action even alongside cached feature warnings.' );
-@$beginner_dom->loadHTML( $visible_capability_overview );
-$information_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $information_xpath->query( '//*[@data-npcink-capability-attention]/p' )->length && 0 === $information_xpath->query( '//*[@data-npcink-capability-attention]/ancestor::details[not(@open)]' )->length && 1 === $information_xpath->query( '//*[@data-npcink-overview-ready and @hidden]' )->length, 'Information completeness: Overview names failed features outside disclosures and suppresses the ready invitation.' );
-
-maca_reset_test_state();
-maca_seed_settings( true );
-$GLOBALS['maca_scheduled_events'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::RECONCILE_HOOK ] = time() - 3 * HOUR_IN_SECONDS;
-$overdue_checks = $render_diagnostic_fixture();
-@$beginner_dom->loadHTML( $overdue_checks );
-$information_xpath = new DOMXPath( $beginner_dom );
-maca_assert(
-	false !== strpos( $overdue_checks, 'Automatic updates are delayed. Ask your site administrator to check scheduled tasks.' )
-	&& 1 === $information_xpath->query( '//*[@id="npcink-cloud-sk-delivery"]' )->length
-	&& 0 === $information_xpath->query( '//*[@id="npcink-cloud-sk-delivery"]/ancestor::details[not(@open)]' )->length,
-	'Information completeness: an overdue update has a visible Checks destination matching the Overview recovery link.'
-);
-unset( $GLOBALS['maca_scheduled_events'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::RECONCILE_HOOK ] );
 $capacity_review_cases = array();
 foreach ( array( 95 => 'Knowledge base capacity is almost full.', 100 => 'Knowledge base capacity is full.' ) as $indexed => $expected ) {
 	$GLOBALS['maca_transients'][ $status_cache_key ] = array( 'available' => true, 'indexed_documents' => $indexed, 'max_documents' => 100, 'remaining_documents' => 100 - $indexed, 'document_percent' => $indexed, 'skipped_due_to_quota' => 0, 'fresh_until' => gmdate( 'c', time() + 300 ) );

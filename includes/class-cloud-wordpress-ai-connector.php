@@ -484,9 +484,9 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 		/** Keeps a usable location in plain-text clients and for users without settings access. */
 		private static function runtime_failure_guidance(): string {
 			if ( function_exists( 'current_user_can' ) && ! current_user_can( Npcink_Cloud_Settings_Page::MENU_CAPABILITY ) ) {
-				return __( 'The AI request did not succeed. Try again later. If it keeps failing, ask your site administrator to open Cloud Addon > Checks and copy troubleshooting information for support.', 'npcink-cloud-addon' );
+				return __( 'The AI request did not succeed. If it keeps failing, ask your site administrator to send feedback to support with what you were trying to do.', 'npcink-cloud-addon' );
 			}
-			return __( 'The AI request did not succeed. Try again later. For help, open Npcink AI > Cloud Addon > Checks > Troubleshooting details and choose Copy troubleshooting information.', 'npcink-cloud-addon' );
+			return __( 'The AI request did not succeed. Send feedback to support with what you were trying to do; no technical diagnosis is required.', 'npcink-cloud-addon' );
 		}
 
 		/**
