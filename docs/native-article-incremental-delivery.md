@@ -4,6 +4,13 @@
 
 **决定：停止扩建通用解析器，优先复用 WordPress；先验证等价性，再删除。** 这是迁移记录，不是已切换通知。遇到新主题、代码片段或漏搜，不要复制旧 PHP、堆叠正则、增加解析模式开关或在 Toolbox / Cloud 再写一套。先定位缺口在匿名响应、可见性、文本转换、交付、分块还是排名。
 
+### 开源项目对照与最小删减（2026-12-21）
+
+- [ElasticPress 的 Post 索引](https://github.com/10up/ElasticPress/blob/develop/includes/classes/Indexable/Post/Post.php) 区分 `post_content` 和经过 `the_content` 的 `post_content_filtered`，默认批量查询排除密码文章。这里仅取匿名 WordPress 已渲染的一份结果，不双存，不重复运行过滤器。
+- [Relevanssi 索引过程](https://www.relevanssi.com/user-manual/filter-hooks/relevanssi_post_content/) 把准入、内容转换和分词分开。昂贵操作在建索引时做，不在每次搜索时重跑。本站不重放短码、不单独实现旧主题兼容。Cloud #1606 已停止对原生文章做二次 HTML/CSS 清洗。
+- [Core 去标签](https://developer.wordpress.org/reference/functions/wp_strip_all_tags/) 适用于真正的 HTML，不适合已提取的教程文字。119 的 WordPress 7.2 合成对照：`a<b&&c>d` 经它变成 `ad`，相邻段落可能粘连；`wp_html_split()` 遇引号内 `>` 会提前分割。不能用它们替换字面代码或凭据边界判断。没有安装第三方搜索插件。
+- 已删 `article_text()` 的自写正则截取后备路径：[最低版本 WordPress 7.0 的 compat.php](https://github.com/WordPress/WordPress/blob/7.0/wp-includes/compat.php) 在缺失扩展时已提供 `mb_substr()`。只调用公共函数，保留 UTF-8、先脱敏后截取及 500 / 49,500 字符上限。用汉字加 emoji 检查两个边界。旧实现见 `607e20e`，如最低平台的兼容实现发生变化再评估，回退本改动不重建。**可见性与凭据保护仍在，未整体替换为官方 AI 函数。**
+
 ### 为什么有这段自研代码，去哪找历史
 
 - 以 Addon `0ab784b` 为旧实现快照。`git show 0ab784b:includes/class-cloud-site-knowledge-change-bridge.php` 查 `guest_http()`、`visible_text()`、`article_text()`；对应回归在 `tests/behavior-site-knowledge-change-bridge.php`。移除后查 Git，不保留备用解析器。`visible_text()` 还有其他调用者，不可整段删除。
