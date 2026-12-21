@@ -612,7 +612,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'~</?([a-z][\w:.-]*)(?=[\s/>])(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i',
 				static function ( array $tag ): string {
 					if ( 'input' === strtolower( $tag[1] ) ) { return '[已省略]'; }
-					if ( preg_match( '~password|passwd|authorization|api[_ -]?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
+					if ( preg_match( '~password|passwd|authorization|api(?:[_-]|\s+)?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
 					return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $tag[0] );
 				},
 				$plain
@@ -626,7 +626,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $plain ) { return null; }
 			// Resume only after a complete value. Quoted values can span blocks;
 			// ambiguous syntax and unterminated quotes retain the conservative tail mask.
-			$field = '(?:password|(authorization)|api[_\s-]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
+			$field = '(?:password|(authorization)|api(?:[_-]|\s+)?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
 			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
 			// Do not consume a second assignment inside a bare value. An unquoted
 			// Authorization header requires both a scheme and data in the same block.

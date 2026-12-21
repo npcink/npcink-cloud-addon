@@ -1997,6 +1997,8 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( null === $project->invoke( null, '<p>-----BEGIN RSA</p><p>PRIVATE KEY-----</p>', 49500 ), 'Native: paragraph breaks cannot bypass a private key header.' );
 	foreach ( array(
 		'<p>token=one<br>Bearer</p><p>SYNTHETIC_ONLY</p>',
+		"<p>token=one<br>api</p>\n  <p>key=SYNTHETIC_ONLY</p>",
+		'<p>token=one<br>api </p><p> key=SYNTHETIC_ONLY</p>',
 		'<p>token=one<br>api</p><p>key=SYNTHETIC_ONLY</p>',
 		'<p>token=one<br>password</p><p>: SYNTHETIC_ONLY</p>',
 		'<p>token=one<br>Authorization: Bearer</p><p>SYNTHETIC_ONLY</p>',
