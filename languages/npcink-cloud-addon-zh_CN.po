@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:859
+#: includes/bootstrap.php:826
 #: includes/class-cloud-settings-page.php:256
 #: includes/class-cloud-settings-page.php:267
 #: includes/class-cloud-settings-page.php:268
@@ -28,51 +28,50 @@ msgstr "Npcink Cloud Addon"
 msgid "Npcink"
 msgstr "Npcink"
 
-#: includes/bootstrap.php:157
-#: includes/bootstrap.php:214
-#: includes/bootstrap.php:244
+#: includes/bootstrap.php:183
+#: includes/bootstrap.php:213
+#: includes/bootstrap.php:296
 #: includes/bootstrap.php:327
 #: includes/bootstrap.php:358
-#: includes/bootstrap.php:389
-#: includes/bootstrap.php:412
-#: includes/bootstrap.php:428
-#: includes/bootstrap.php:450
-#: includes/bootstrap.php:537
-#: includes/bootstrap.php:561
-#: includes/bootstrap.php:569
-#: includes/bootstrap.php:577
-#: includes/bootstrap.php:585
-#: includes/bootstrap.php:593
-#: includes/bootstrap.php:609
-#: includes/bootstrap.php:617
+#: includes/bootstrap.php:381
+#: includes/bootstrap.php:397
+#: includes/bootstrap.php:419
+#: includes/bootstrap.php:506
+#: includes/bootstrap.php:530
+#: includes/bootstrap.php:538
+#: includes/bootstrap.php:546
+#: includes/bootstrap.php:554
+#: includes/bootstrap.php:562
+#: includes/bootstrap.php:578
+#: includes/bootstrap.php:586
 #: includes/class-cloud-runtime-client-factory.php:33
-#: includes/class-cloud-runtime-client.php:930
-#: includes/class-cloud-runtime-client.php:1048
+#: includes/class-cloud-runtime-client.php:871
+#: includes/class-cloud-runtime-client.php:989
 #: includes/class-cloud-site-knowledge-runtime-bridge.php:144
 msgid "Npcink Cloud is not configured."
 msgstr "Npcink Cloud 尚未配置。"
 
-#: includes/bootstrap.php:489
+#: includes/bootstrap.php:458
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr "Toolbox 运行请求超过固定大小限制。"
 
-#: includes/bootstrap.php:503
+#: includes/bootstrap.php:472
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr "Toolbox 运行请求包含固定合同之外的字段。"
 
-#: includes/bootstrap.php:511
+#: includes/bootstrap.php:480
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr "Toolbox 运行限制超出连接器固定策略。"
 
-#: includes/bootstrap.php:533
+#: includes/bootstrap.php:502
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr "Toolbox 内容支持需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:557
+#: includes/bootstrap.php:526
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:890
+#: includes/bootstrap.php:857
 msgid "Settings"
 msgstr "设置"
 
@@ -414,23 +413,23 @@ msgstr "原始媒体指标不完整。"
 msgid "Derivative media metrics are incomplete."
 msgstr "衍生媒体指标不完整。"
 
-#: includes/class-cloud-observability-collector.php:435
+#: includes/class-cloud-observability-collector.php:305
 msgid "Cloud did not accept the monitoring state projection."
 msgstr "Cloud 未接受监控状态投影。"
 
-#: includes/class-cloud-observability-collector.php:838
+#: includes/class-cloud-observability-collector.php:708
 msgid "Core"
 msgstr "治理核心"
 
-#: includes/class-cloud-observability-collector.php:843
+#: includes/class-cloud-observability-collector.php:713
 msgid "Abilities"
 msgstr "原子能力"
 
-#: includes/class-cloud-observability-collector.php:848
+#: includes/class-cloud-observability-collector.php:718
 msgid "Adapter"
 msgstr "渠道适配器"
 
-#: includes/class-cloud-observability-collector.php:853
+#: includes/class-cloud-observability-collector.php:723
 #: includes/class-cloud-settings-page.php:257
 #: includes/class-cloud-settings-page.php:1541
 msgid "Cloud Addon"
@@ -539,52 +538,44 @@ msgstr "Cloud site_id 为必填项。"
 msgid "No observability events are ready to upload."
 msgstr "没有可上传的 observability 事件。"
 
-#: includes/class-cloud-runtime-client.php:808
-msgid "Customer journey upload requires between 1 and 100 metadata-only events."
-msgstr "客户旅程上传需要包含 1 到 100 条仅元数据事件。"
-
-#: includes/class-cloud-runtime-client.php:845
+#: includes/class-cloud-runtime-client.php:813
 msgid "Agent feedback requires a valid cloud_agent_feedback.v1 payload."
 msgstr "Agent 反馈需要有效的 cloud_agent_feedback.v1 载荷。"
 
-#: includes/class-cloud-runtime-client.php:903
-msgid "Customer journey cohort id is invalid."
-msgstr "客户旅程分组 ID 无效。"
-
-#: includes/class-cloud-runtime-client.php:948
-#: includes/class-cloud-runtime-client.php:1057
+#: includes/class-cloud-runtime-client.php:889
+#: includes/class-cloud-runtime-client.php:998
 msgid "This Cloud endpoint is not allowed by the Cloud Addon runtime contract."
 msgstr "Cloud Addon 运行时合同不允许此 Cloud 端点。"
 
-#: includes/class-cloud-runtime-client.php:973
+#: includes/class-cloud-runtime-client.php:914
 msgid "Cloud runtime request payload could not be encoded."
 msgstr "无法编码 Cloud runtime 请求 payload。"
 
-#: includes/class-cloud-runtime-client.php:1013
-#: includes/class-cloud-runtime-client.php:1180
-#: includes/class-cloud-runtime-client.php:1191
+#: includes/class-cloud-runtime-client.php:954
+#: includes/class-cloud-runtime-client.php:1121
+#: includes/class-cloud-runtime-client.php:1132
 msgid "Cloud runtime response exceeds the local size limit."
 msgstr "Cloud runtime 响应超过本地大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1020
-#: includes/class-cloud-runtime-client.php:1192
+#: includes/class-cloud-runtime-client.php:961
+#: includes/class-cloud-runtime-client.php:1133
 msgid "Cloud runtime response was not valid JSON."
 msgstr "Cloud runtime 响应不是有效 JSON。"
 
-#: includes/class-cloud-runtime-client.php:1091
-#: includes/class-cloud-runtime-client.php:1294
+#: includes/class-cloud-runtime-client.php:1032
+#: includes/class-cloud-runtime-client.php:1235
 msgid "Cloud artifact download exceeds the local preview size limit."
 msgstr "Cloud artifact 下载超过本地预览大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1145
+#: includes/class-cloud-runtime-client.php:1086
 msgid "Cloud liveness response exceeds the local size limit."
 msgstr "Cloud 存活检查响应超过本地大小限制。"
 
-#: includes/class-cloud-runtime-client.php:1155
+#: includes/class-cloud-runtime-client.php:1096
 msgid "Cloud liveness check failed."
 msgstr "Cloud 存活检查失败。"
 
-#: includes/class-cloud-runtime-client.php:1161
+#: includes/class-cloud-runtime-client.php:1102
 msgid "Cloud service is live."
 msgstr "Cloud 服务在线。"
 
@@ -598,12 +589,12 @@ msgstr "Cloud 设置不完整。"
 msgid "Connector readiness could not be verified."
 msgstr "无法验证连接器就绪状态。"
 
-#: includes/class-cloud-runtime-client.php:1205
-#: includes/class-cloud-runtime-client.php:1243
+#: includes/class-cloud-runtime-client.php:1146
+#: includes/class-cloud-runtime-client.php:1184
 msgid "Cloud runtime request failed."
 msgstr "Cloud runtime 请求失败。"
 
-#: includes/class-cloud-runtime-client.php:1277
+#: includes/class-cloud-runtime-client.php:1218
 msgid "Cloud runtime artifact download failed."
 msgstr "Cloud runtime artifact 下载失败。"
 
@@ -891,12 +882,12 @@ msgstr "图像上下文证据至少需要一个受限的源工件或媒体 URL�
 msgid "Cloud did not return usable image context evidence."
 msgstr "Cloud 未返回可用的图片上下文证据。"
 
-#: includes/class-cloud-runtime-client.php:1561
+#: includes/class-cloud-runtime-client.php:1502
 msgid "Cloud request identifiers must use only letters, numbers, dot, underscore, colon, or hyphen and contain at most 128 characters."
 msgstr "Cloud 请求标识符只能使用字母、数字、点、下划线、冒号或连字符，且最多 128 个字符。"
 
 #. translators: 1: Cloud base URL, 2: transport error.
-#: includes/class-cloud-runtime-client.php:1598
+#: includes/class-cloud-runtime-client.php:1539
 #, php-format
 msgid "Cannot connect to %1$s. Original error: %2$s"
 msgstr "无法连接到 %1$s。原始错误：%2$s"
@@ -957,7 +948,7 @@ msgstr "已启用"
 msgid "disabled"
 msgstr "已禁用"
 
-#: includes/bootstrap.php:862
+#: includes/bootstrap.php:829
 #: includes/class-cloud-settings-page.php:324
 msgid "Connect this site"
 msgstr "连接此站点"
@@ -1660,11 +1651,11 @@ msgstr "Npcink Cloud 无法投影替代文本 Ability 合同。"
 msgid "https://cloud.npc.ink/"
 msgstr "https://cloud.npc.ink/"
 
-#: includes/bootstrap.php:864
+#: includes/bootstrap.php:831
 msgid "Do not show again"
 msgstr "不再显示"
 
-#: includes/class-cloud-observability-collector.php:328
+#: includes/class-cloud-observability-collector.php:201
 msgid "Cloud Addon settings are not verified. Monitoring uploads resume after the connection is verified again."
 msgstr "Cloud Addon 设置尚未通过验证。连接重新验证通过后，将自动恢复监控数据上传。"
 
@@ -1944,12 +1935,8 @@ msgstr "已安排知识库恢复更新。全部公开内容投递到 Cloud 后�
 msgid "No pending public content changes were found. No content was sent to Cloud."
 msgstr "未发现待投递的公开内容变更。本次未向 Cloud 发送内容。"
 
-#: includes/class-cloud-customer-journey.php:228
-msgid "Cloud customer journey response did not include an accepted event count."
-msgstr "Cloud 客户旅程响应未返回已接受事件数量。"
-
-#: includes/class-cloud-observability-collector.php:369
-#: includes/class-cloud-observability-collector.php:428
+#: includes/class-cloud-observability-collector.php:239
+#: includes/class-cloud-observability-collector.php:298
 msgid "Cloud observability response did not include an accepted event count."
 msgstr "Cloud 监控响应未返回已接受事件数量。"
 
@@ -2228,7 +2215,7 @@ msgstr "重新连接"
 msgid "Check again"
 msgstr "重新检查"
 
-#: includes/bootstrap.php:860
+#: includes/bootstrap.php:827
 #: includes/class-cloud-settings-page.php:313
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr "把此站点连接到 Npcink Cloud，即可使用 AI 功能。"
@@ -2426,7 +2413,7 @@ msgstr "服务地址必须以 https:// 开头。"
 msgid "This recovery code is not valid. Reconnect this site in Npcink Cloud to get a new one."
 msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新的恢复码。"
 
-#: includes/class-cloud-observability-collector.php:404
+#: includes/class-cloud-observability-collector.php:274
 #: includes/class-cloud-settings-actions.php:410
 #: includes/class-cloud-site-knowledge-admin-actions.php:26
 #: includes/class-cloud-site-knowledge-admin-actions.php:117
@@ -2436,11 +2423,11 @@ msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新�
 msgid "Connect this site first."
 msgstr "请先连接此站点。"
 
-#: includes/class-cloud-runtime-client.php:1115
+#: includes/class-cloud-runtime-client.php:1056
 msgid "Enter the service address."
 msgstr "请填写服务地址。"
 
-#: includes/class-cloud-runtime-client.php:1593
+#: includes/class-cloud-runtime-client.php:1534
 msgid "Cannot reach Npcink Cloud. Check the service address."
 msgstr "无法连接 Npcink Cloud，请检查服务地址。"
 

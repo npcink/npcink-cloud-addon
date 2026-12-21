@@ -105,8 +105,7 @@ even when the visible editor result looked correct.
 
 The current fake mode intercepts Addon HTTP locally and blocks quality-event
 uploads. It proves editor behavior, not Cloud execution or signed ingestion.
-Use `WP_AI_TEXT_VALIDATE_QUALITY=1` only when monitoring is already enabled to
-validate fixture quality records before cleanup. Report cancel/reload, concurrent
+Legacy quality correlation has been retired. Report cancel/reload, concurrent
 tabs, and the other Stage 2 cases separately: they are requirements, not claims
 about what the existing browser runner covers.
 

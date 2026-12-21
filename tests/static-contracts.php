@@ -79,8 +79,6 @@ $admin_site_knowledge_js = maca_read( $root . '/assets/admin-site-knowledge.js' 
 $admin_css = maca_read( $root . '/assets/admin.css' );
 $entitlement_summary = maca_read( $root . '/includes/class-cloud-entitlement-summary.php' );
 $observability = maca_read( $root . '/includes/class-cloud-observability-collector.php' );
-$customer_journey = maca_read( $root . '/includes/class-cloud-customer-journey.php' );
-$natural_journey_inspector = maca_read( $root . '/scripts/inspect-natural-journey.php' );
 $site_knowledge_bridge = maca_read( $root . '/includes/class-cloud-site-knowledge-change-bridge.php' );
 maca_assert(
 	false !== strpos( $site_knowledge_bridge, "'contract_version' => 'site_knowledge_delivery_evidence.v1'" )
@@ -109,32 +107,11 @@ $test_runner = maca_read( $root . '/tests/run.php' );
 $release_source_manifest = maca_read( $root . '/release-manifest.txt' );
 
 maca_assert(
-	false !== strpos( $bootstrap, "require_once __DIR__ . '/class-cloud-customer-journey.php'" )
-	&& false !== strpos( $customer_journey, "'surface'              => 'wordpress_editor'" )
-	&& false !== strpos( $customer_journey, 'NPCINK_CLOUD_ADDON_CUSTOMER_JOURNEY_COHORT_ID' )
-	&& false !== strpos( $customer_journey, "preg_match( '/^[A-Za-z0-9._:-]+$/'" )
-	&& false !== strpos( $customer_journey, "Npcink_Cloud_Observability_Collector::CRON_HOOK" )
-	&& false === strpos( $customer_journey, 'wp_schedule_event(' )
-	&& false !== strpos( $runtime_client, "'/v1/customer-journey/events'" )
-	&& false !== strpos( $runtime_client, "'/v1/customer-journey/summary?window_hours='" )
-	&& false !== strpos( $cleanup, 'npcink_cloud_addon_customer_journey_buffer' )
-	&& false !== strpos( $release_source_manifest, 'includes/class-cloud-customer-journey.php' )
-	&& false !== strpos( $test_runner, "behavior-customer-journey.php" ),
-	'Static: customer journey delivery remains opt-in metadata transport with a bounded local cohort tag, the existing scheduler, named endpoints, cleanup, packaging, and behavior coverage.'
-);
-
-maca_assert(
-	false !== strpos( $natural_journey_inspector, "'expected_cloud_event_id'" )
-	&& false !== strpos( $natural_journey_inspector, "hash( 'sha256', \$site_id . '|' . \$event_id )" )
-	&& false !== strpos( $natural_journey_inspector, 'expected_cloud_event_id/run_id' )
-	&& false !== strpos( $natural_journey_inspector, 'Npcink_Cloud_Customer_Journey::verification_state' )
-	&& false !== strpos( $natural_journey_inspector, "'journey_flush'" )
-	&& false !== strpos( $customer_journey, "'last_real_upload_at'" )
-	&& false !== strpos( $customer_journey, "'total_sent'" )
-	&& false !== strpos( $customer_journey, 'public static function verification_state' )
-	&& false === strpos( $natural_journey_inspector, "'site_id' =>" )
-	&& false === strpos( $natural_journey_inspector, "'secret' =>" ),
-	'Static: natural journey inspector uses durable journey upload evidence for verification_state and never exposes site identity or credentials.'
+	false === strpos( $bootstrap, 'class-cloud-customer-journey.php' )
+	&& false === strpos( $bootstrap, 'class-cloud-editor-assist-quality.php' )
+	&& false === strpos( $runtime_client, '/v1/customer-journey/' )
+	&& false !== strpos( $cleanup, 'npcink_cloud_addon_customer_journey_buffer' ),
+	'Legacy journey collection is retired, not its explicit data cleanup.'
 );
 
 maca_assert(
@@ -427,7 +404,6 @@ maca_assert(
 	&& false !== strpos( $wp_ai_compatibility_smoke, 'connector_runtime_present' )
 	&& false !== strpos( $playground_smoke_mu_plugin, "'/compatibility'" )
 	&& false !== strpos( $playground_smoke_mu_plugin, "'wordpress_ai_version'" )
-	&& false !== strpos( maca_read( $root . '/includes/class-cloud-editor-assist-quality.php' ), "'wordpress_ai_version'" )
 	&& false !== strpos( maca_read( $root . '/includes/class-cloud-observability-collector.php' ), "'wordpress_ai_version'" )
 	&& false !== strpos( $ci_workflow, 'wordpress-ai-compatibility:' )
 	&& false !== strpos( $ci_workflow, 'lane: stable-primary' )
@@ -508,12 +484,8 @@ maca_assert(
 	&& false !== strpos( $wp_ai_text_browser_smoke, "claimProviderLedgerDispatch(providerLedgerPlan, 'content_rewrite')" )
 	&& false !== strpos( $wp_ai_text_browser_smoke, 'provider_call_ledger_evidence' )
 	&& false !== strpos( $wp_ai_text_browser_smoke, 'Real quality-correlation validation requires explicit metadata-only monitoring before any Provider dispatch.' )
-	&& false !== strpos( $wp_ai_text_browser_smoke, 'qualityCorrelationEvidence.event_total === 6' )
-	&& false !== strpos( $wp_ai_text_browser_smoke, "hash_hmac('sha256', \$post_id . '|' . \$task_key, wp_salt('auth'))" )
-	&& false !== strpos( $wp_ai_text_browser_smoke, "(\$expected_scopes[\$task] ?? '') !== (string) (\$event['object_scope_hash'] ?? '')" )
-	&& false !== strpos( $wp_ai_text_browser_smoke, 'readQualityCorrelationEvidence(postId)' )
-	&& false !== strpos( $wp_ai_text_browser_smoke, "qualityCorrelationEvidence.task_counts?.title_generation === 2" )
-	&& false !== strpos( $wp_ai_text_browser_smoke, "qualityCorrelationEvidence.outcome_by_task?.content_rewrite?.saved_exact_output === 1" )
+	&& false === strpos( $wp_ai_text_browser_smoke, 'readQualityCorrelationEvidence' )
+	&& false !== strpos( $wp_ai_text_browser_smoke, 'Legacy quality correlation is retired' )
 	&& false !== strpos( $wp_ai_text_browser_smoke, "env('WP_AI_TEXT_EXPECT_CREDIT_DELTA')" )
 	&& false !== strpos( $wp_ai_text_browser_smoke, 'readAiCreditSummary' )
 	&& false !== strpos( $wp_ai_text_browser_smoke, 'usedDelta === expectedCreditDelta' )

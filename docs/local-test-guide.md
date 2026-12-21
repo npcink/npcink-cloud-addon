@@ -371,20 +371,8 @@ transport events. It deletes the temporary author and draft in the same
 cleanup path. This is local authorization evidence; it does not replace a
 separate role matrix for production policy review.
 
-To validate the opt-in editor-assist quality correlation at the same time,
-enable metadata-only monitoring for the disposable local site and add:
-
-```bash
-WP_AI_TEXT_FAKE_PROVIDER=1 \
-WP_AI_TEXT_VALIDATE_QUALITY=1 \
-composer run smoke:wp-ai-text-browser
-```
-
-This mode fails unless the four successful title, summary, and rewrite
-generations produce complete generated/repeated/save evidence for three local
-sessions. It also proves that the edited title is unmatched, the accepted
-summary and rewrite are exact matches, no pending fixture state remains, and
-Cloud-bound events omit content, post IDs, user IDs, credentials, and headers.
+The retired `WP_AI_TEXT_VALIDATE_QUALITY=1` mode now stops before any fixture
+or dispatch. No quality event buffering or post-save hash matching is expected.
 
 Before spending Provider budget for a real-editor cohort, run one automated
 real-Provider technical checkpoint. The site
@@ -422,13 +410,8 @@ The smoke atomically claims each planned call immediately before the matching UI
 Only a successful ledger command with
 `provider_dispatch_allowed=true` permits the click. A stopped run does not
 refund a claim; rerunning the same dispatch ID for the same item is an
-idempotent replay and consumes no additional ledger budget. After the one
-normal local save, it
-requires exactly one generation and one outcome event for title, summary, and
-selected-text rewrite, no pending fixture session, and no content, post ID,
-user ID, credential, or header in the Cloud-bound buffer. It does not enable
-monitoring on the operator's behalf and does not turn metadata correlation into
-WordPress approval or final-write truth. It proves instrumentation readiness,
+idempotent replay and consumes no additional ledger budget. The browser still checks explicit save and the ledger;
+it no longer asserts generated-event counts or inferred adoption. This proves technical behavior,
 not real-editor usefulness, acceptance, or a multi-site cohort.
 
 When the optional WordPress AI request log is enabled, the Addon records

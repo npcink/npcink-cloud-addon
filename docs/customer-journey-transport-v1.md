@@ -1,5 +1,10 @@
 # Customer Journey Transport v1
 
+> **已退役 · 2026-12-21。下文为历史设计，命令和端点不再有效。**
+> 普通文本、编辑批注与旧标题/摘要/改写键无交集。119 只读检查时旅程缓冲、待匹配记录、专属反馈缓冲均为零；不代表所有环境为空。移除捕获、保存猜测、定时发送、摘要和专用冒烟工具，保留显式数据清理、一般监测、独立 Agent 反馈、回执以及用户实际确认与保存。不得以一次成功响应推断采用。旧 Provider 验证只检查受控调用与实际保存，不再报告旧关联结果。
+> 恢复参考 `342f04c:includes/` 与同提交 tests、scripts；仅有经同意的实际采纳信号和明确使用目的才重开。若有存量待发送，先停止切换，核对授权与数据处置，不能自动补传。需和 Cloud `343856fb` 对照恢复两端及隐私测试，不重建写作任务。
+
+
 ## 2026-12-21 · Legacy feedback boundary
 
 The native text model no longer creates a journey session or calls generation,

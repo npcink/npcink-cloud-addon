@@ -364,7 +364,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Adapter' => '渠道适配器',
 				'No pending public content changes were found. No content was sent to Cloud.' => '未发现待投递的公开内容变更。本次未向 Cloud 发送内容。',
 				'Cloud observability response did not include an accepted event count.' => 'Cloud 监控响应未返回已接受事件数量。',
-				'Cloud customer journey response did not include an accepted event count.' => 'Cloud 客户旅程响应未返回已接受事件数量。',
 				'Text generation' => '文本生成',
 				'Image generation' => '图片生成',
 				'Image understanding' => '图片理解',

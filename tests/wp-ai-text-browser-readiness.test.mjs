@@ -143,66 +143,9 @@ echo json_encode($results);
 	}
 });
 
-test('fake transport records exact customer-journey event ownership for cleanup', () => {
-	const php = generateFake('fixture', 'fake_option', 4102444800, 2).replace(/^<\?php/, '');
-	const result = phpJson(`
-define('ABSPATH', '/test/');
-function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
-function update_option($name, $value, $autoload) { $GLOBALS['options'][$name] = $value; }
-function add_filter($name, $callback, $priority, $args) { $GLOBALS['filters'][$name] = $callback; }
-function wp_get_environment_type() { return 'local'; }
-function home_url($path) { return 'http://fixture.local/'; }
-function wp_parse_url($url, $part) { return parse_url($url, $part); }
-class WP_Error { public function __construct(public $code, public $message) {} }
-$GLOBALS['options'] = array('fake_option' => array(
-	'token' => 'fixture',
-	'journey_baseline_event_ids' => array('baseline-event'),
-	'journey_event_ids' => array(),
-));
-${php}
-$journey_filter = $GLOBALS['filters']['pre_update_option_npcink_cloud_addon_customer_journey_buffer'];
-$journey_filter(
-	array(
-		array('event_id' => 'baseline-event'),
-		array('event_id' => 'owned-event-without-run-id'),
-		array('event_id' => 'owned-event-with-run-id', 'run_id' => 'run_browser_fake_fixture_1'),
-	),
-	array(),
-);
-echo json_encode($GLOBALS['options']['fake_option']['journey_event_ids']);
-`);
-	assert.deepEqual(result, ['owned-event-without-run-id', 'owned-event-with-run-id']);
-});
-
-test('fixture cleanup removes only owned records, preserves absent options and is idempotent', () => {
-	const cleanupSource = source.slice(source.indexOf('function fixtureQualityCleanupSource('), source.indexOf('\nfunction cleanupFixtureQuality('));
-	const generateCleanup = runInNewContext(`${cleanupSource}\nfixtureQualityCleanupSource`, { assert, Number });
-	assert.throws(() => generateCleanup(0));
-	assert.throws(() => generateCleanup('42'));
-	const php = generateCleanup(42);
-	const result = phpJson(`
-class Npcink_Cloud_Observability_Collector { const BUFFER_OPTION = 'events'; }
-class Npcink_Cloud_Editor_Assist_Quality { const PENDING_OPTION = 'pending'; }
-function wp_salt($kind) { return 'test-salt'; }
-function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
-function update_option($name, $value, $autoload) { $GLOBALS['options'][$name] = $value; }
-function wp_json_encode($value) { return json_encode($value); }
-$foreign = array('quality_contract' => 'editor_assist_quality.v2', 'object_scope_hash' => 'other');
-$options = array('events' => array(
-	array('quality_contract' => 'editor_assist_quality.v2', 'object_scope_hash' => hash_hmac('sha256', '42|title_generation', 'test-salt')),
-	$foreign,
-	array('event_kind' => 'unrelated'),
-), 'pending' => array(array('post_id' => 42), array('post_id' => 43)));
-ob_start(); ${php} $first = json_decode(ob_get_clean(), true);
-ob_start(); ${php} $second = json_decode(ob_get_clean(), true);
-$preserved = $options;
-$options = array();
-ob_start(); ${php} ob_end_clean();
-echo json_encode(array('first' => $first, 'second' => $second, 'preserved' => $preserved, 'absent' => count($options)));
-`);
-	assert.deepEqual(result.first, { events: 1, pending: 1 });
-	assert.deepEqual(result.second, { events: 0, pending: 0 });
-	assert.equal(result.preserved.events.length, 2);
-	assert.deepEqual(result.preserved.pending, [{ post_id: 43 }]);
-	assert.equal(result.absent, 0);
+test('legacy correlation stops before any fixture or dispatch', () => {
+	const guard = source.indexOf('Legacy quality correlation is retired');
+	assert(guard > 0 && guard < source.indexOf("if (cliMode === 'preflight')"));
+	assert(!source.includes('Npcink_Cloud_Customer_Journey'));
+	assert(!source.includes('Npcink_Cloud_Editor_Assist_Quality'));
 });
