@@ -49,6 +49,16 @@ namespace {
 		public function getOutputMimeType(): string { return 'application/json'; }
 		public function getOutputSchema(): array { return array( 'type' => 'object', 'properties' => array( 'value' => array( 'type' => 'string' ) ) ); }
 	} );
+	// Native WordPress already built and filtered this prompt. Never reattach raw editor content.
+	$notes_prompt = '<block-content>Visible text</block-content><review-types>grammar</review-types>';
+	$notes = $type->getMethod( 'editorial_notes_request' )->invoke(
+		$model,
+		$notes_prompt,
+		array( 'block_content' => 'raw omitted content', 'review_types' => array( 'grammar' ) )
+	);
+	maca_assert( $notes_prompt === $notes['prompt'] && array( 'grammar' ) === $notes['review_types'], 'Editorial prompt passes through once; the review allowlist remains separate.' );
+	maca_assert( 'Native system instruction.' === $notes['system_instruction'] && ! str_contains( wp_json_encode( $notes ), 'raw omitted content' ), 'Editorial request preserves the system instruction without reattaching filtered content.' );
+
 	$generate = static function ( int $draft = 321, string $ability = 'ai/title-generation', array $extra_parts = array() ) use ( $model ) {
 		$input = array( 'context' => $draft );
 		Npcink_Cloud_WordPress_AI_Connector::begin_wordpress_ai_ability_context( $ability, $input );

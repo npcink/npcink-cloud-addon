@@ -255,11 +255,10 @@ if (
 		 * @return array<string,mixed>
 		 */
 		private function editorial_notes_request( string $text, array $context_input ): array {
-			$block_content = trim( (string) ( $context_input['block_content'] ?? '' ) );
 			$review_types = is_array( $context_input['review_types'] ?? null ) ? $context_input['review_types'] : array();
 			$instruction = trim( (string) ( $this->config->getSystemInstruction() ?? '' ) );
 			return array(
-				'prompt'             => trim( $text . ( '' !== $block_content ? "\n\nBlock content:\n" . $block_content : '' ) . ( ! empty( $review_types ) ? "\nReview types: " . implode( ', ', array_map( 'sanitize_key', $review_types ) ) : '' ) ),
+				'prompt'             => $text,
 				'review_types'       => $review_types,
 				'response_format'   => 'json',
 				'candidate_count'   => $this->config->getCandidateCount(),
