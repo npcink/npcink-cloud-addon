@@ -1228,6 +1228,14 @@ foreach ( array( 'queued', 'delivering', 'retrying', 'blocked', 'completed' ) as
 	$payload = $heartbeat()['npcink_delivery'];
 	maca_assert( 20 === $payload['percent'] && 4 === count( $payload ) && $payload['finished'] === in_array( $phase, array( 'blocked', 'completed' ), true ) && ( 'retrying' !== $phase || str_contains( $payload['note'], 'retry automatically' ) ), 'Local heartbeat projection: ' . $phase );
 }
+$hook = Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK;
+$saved_events = $GLOBALS['maca_scheduled_events'];
+$GLOBALS['maca_scheduled_events'][ $hook ] = time() - 180;
+$GLOBALS['maca_options'][ $option ]['last_index_action_status'] = 'delivering';
+maca_assert( str_contains( $heartbeat()['npcink_delivery']['note'], 'quiet sites' ) && $GLOBALS['maca_scheduled_events'][ $hook ] < time(), 'Heartbeat explains overdue work without running or rescheduling it.' );
+$GLOBALS['maca_options'][ $option ]['last_index_action_status'] = 'retrying';
+maca_assert( str_contains( $heartbeat()['npcink_delivery']['note'], 'retry automatically' ), 'A scheduled retry retains its own explanation.' );
+$GLOBALS['maca_scheduled_events'] = $saved_events;
 $GLOBALS['maca_options'] = $original_options;
 maca_assert( $requests_before === count( $GLOBALS['maca_http_requests'] ), 'Delivery progress never contacts Cloud.' );
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';

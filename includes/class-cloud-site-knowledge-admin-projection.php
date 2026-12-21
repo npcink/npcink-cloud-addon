@@ -18,6 +18,34 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Projection' ) ) {
 	final class Npcink_Cloud_Site_Knowledge_Admin_Projection {
 		private const DATETIME_DISPLAY_FORMAT = 'Y-m-d H:i:s';
 
+		/** A short, local-only list for the initial start form. */
+		public static function first_choices(): array {
+			if ( ! function_exists( 'get_posts' ) ) { return array(); }
+			$excluded = Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'];
+			$choices = array();
+			$ids = get_posts( array(
+				'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'has_password' => false,
+				'fields' => 'ids', 'posts_per_page' => 8, 'orderby' => 'modified', 'order' => 'DESC', 'no_found_rows' => true,
+			) );
+			foreach ( $ids as $id ) {
+				$post = get_post( $id );
+				if ( ! $post || isset( $excluded[ $post->post_type . ':' . $id ] ) ) { continue; }
+				if ( Npcink_Cloud_Site_Knowledge_Change_Bridge::eligible_source( array( 'source_type' => $post->post_type, 'source_id' => $id ) ) ) {
+					$choices[ $id ] = '#' . $id . ' ' . $post->post_title;
+				}
+			}
+			return $choices;
+		}
+
+		/** @return array{label:string,default:string,help:string} */
+		public static function start_copy(): array {
+			return array(
+				'label' => __( 'Send first (optional)', 'npcink-cloud-addon' ),
+				'default' => __( 'Most recently updated first', 'npcink-cloud-addon' ),
+				'help' => __( 'WordPress sends public content to Cloud in batches. Your choice changes only the order.', 'npcink-cloud-addon' ),
+			);
+		}
+
 		/** Only confirmed slices count. Delivery is not retrieval readiness. */
 		public static function delivery_progress( array $status ): array {
 			$total = absint( $status['last_index_action_selected_count'] ?? 0 );
@@ -41,6 +69,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Projection' ) ) {
 					$note = __( 'Delivery stopped after several attempts. Reload this page for recovery options.', 'npcink-cloud-addon' );
 					break;
 				default: return array();
+			}
+			if ( in_array( $state, array( 'queued', 'delivering' ), true ) ) {
+				$due = wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK );
+				if ( $due && $due < time() - 120 ) {
+					$note = __( 'Waiting for a WordPress background task. On quiet sites this can take longer. No need to restart.', 'npcink-cloud-addon' );
+				}
 			}
 			return array(
 				'label' => sprintf(

@@ -2135,3 +2135,16 @@ button.npcink-cloud-gen-test-dialog__chip:focus {
 	height: 12px;
 	margin: 6px 0;
 }
+
+.npcink-first-source {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin-bottom: 10px;
+}
+
+.npcink-first-source select {
+	max-width: min(100%, 320px);
+	min-width: 0;
+}

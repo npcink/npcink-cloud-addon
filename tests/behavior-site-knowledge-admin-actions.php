@@ -42,7 +42,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::$health_result;
 		}
 
-		public static function request_manual_index_operation( string $operation ) {
+		public static function request_manual_index_operation( string $operation, int $first = 0 ) {
+			$GLOBALS['first_choice'] = $first;
 			self::$index_calls[] = $operation;
 			if ( 'delete' === $operation ) {
 				$GLOBALS['maca_http_requests'][] = array( 'operation' => 'delete' );
@@ -288,6 +289,10 @@ foreach (
 
 maca_reset_site_knowledge_admin_actions();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::$index_result = array( 'last_index_action_selected_count' => 99, 'last_index_action_batch_count' => 1 );
+foreach ( array( '42', '-1', '42oops', array( '42' ), '999999999999999999999999' ) as $choice ) {
+	Npcink_Cloud_Site_Knowledge_Admin_Actions::handle_index_request( array( 'site_knowledge_index_action' => 'start', 'site_knowledge_first' => $choice ) );
+	maca_assert( ( '42' === $choice ? 42 : 0 ) === $GLOBALS['first_choice'], 'Only a positive decimal ID changes start order.' );
+}
 $delete = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( 'delete', 'DELETE' );
 maca_assert(
 	'delete_requested' === $delete['code']

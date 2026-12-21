@@ -63,14 +63,24 @@ embedding execution, freshness, and diagnostics. Every request remains
   slice and target 60 seconds. Slow submissions (>=2 seconds), retries and
   repeated polls also slow subsequent batches. No extra benchmark requests.
   Pin merged slices before sending; retries never regroup attempted IDs.
-  Initial batch count is an upper bound, not a completion estimate.
+  The initial batch count can grow or shrink. Progress uses items in confirmed
+  batches divided by planned items, not the number of batches.
+- The optional first item comes from up to eight recent public texts. Moving an
+  ID to the front cannot expand the approved set, undo exclusions or change
+  a rebuild. It never triggers a separate read or a paid AI question.
+- On an unavailable REST route, a new start window or a buffered edit attempts
+  just the first page. Persist the split before submission, keep the tail in
+  order, and recheck edits after sending. Fixed rebuilds and already attempted
+  windows never change shape. A normal visible admin Heartbeat gives Core a
+  chance to dispatch due Cron events. After two minutes overdue the status
+  explains the wait, without spawning Cron, speeding up Heartbeat or polling Cloud.
 - One anonymous request has a three-second timeout and a 1 MiB response cap.
   Never expand a REST-denied group larger than four into individual pages.
   Existing cursors keep their batch identities. Oversized legacy/caller groups
   may fail closed and require a smaller new selection, not silent truncation.
   Native article delivery stops after one non-withdrawal per callback.
 - In a 200-post, single-type REST-denied fixture the first full callback went
-  from 208 visitor requests to 5; buffered edits went from 52 to 10 (including
+  from 208 visitor requests to 2; buffered edits went from 52 to 4 (including
   the post-send recheck). Not global maxima: mixed routes, oversized responses,
   comments and Cloud traffic differ. Small slices trade more total batch calls
   and longer rebuilds for lower peaks. Ordinary edits remain buffered during

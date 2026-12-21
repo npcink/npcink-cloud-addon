@@ -142,6 +142,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 		 * @return array<string,mixed>
 		 */
 		public static function request_index_operation( string $operation, string $confirmation = '' ): array {
+			return self::index_operation( $operation, $confirmation, 0 );
+		}
+
+		private static function index_operation( string $operation, string $confirmation, int $priority_id ): array {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return self::result( false, 'not_verified', __( 'Connect this site first.', 'npcink-cloud-addon' ), $operation );
 			}
@@ -152,7 +156,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 				return self::result( false, 'confirmation_required', __( 'Type the confirmation word before running this Site Knowledge index action.', 'npcink-cloud-addon' ), $operation );
 			}
 
-			$status = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( $operation );
+			$status = $priority_id > 0 && 'start' === $operation
+				? Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( $operation, $priority_id )
+				: Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( $operation );
 			if ( is_wp_error( $status ) ) {
 				return self::result( false, 'bridge_error', $status->get_error_message(), $operation, 0, 0, 0, sanitize_key( (string) $status->get_error_code() ) );
 			}
@@ -191,6 +197,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 		public static function handle_index_request( array $request ): array {
 			$action = is_string( $request['site_knowledge_index_action'] ?? null ) ? $request['site_knowledge_index_action'] : '';
 			$confirmation = is_string( $request['site_knowledge_confirmation'] ?? null ) ? $request['site_knowledge_confirmation'] : '';
+			if ( 'start' === $action ) {
+				$first = $request['site_knowledge_first'] ?? '';
+				$id = is_string( $first ) && (string) (int) $first === $first ? max( 0, (int) $first ) : 0;
+				return self::index_operation( 'start', '', $id );
+			}
 			if ( ! in_array( $action, array( 'exclude', 'restore' ), true ) ) {
 				return self::request_index_operation( $action, $confirmation );
 			}

@@ -2089,7 +2089,7 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 			if ( 'edits' === $mode ) { $b::handle_saved_post( $id, get_post( $id ) ); }
 		}
 		$GLOBALS['load_probe'] = 0;
-		if ( 'full' === $mode ) { $b::request_manual_index_operation( 'start' ); }
+		if ( 'full' === $mode ) { $b::request_manual_index_operation( 'start', 177 ); }
 		maca_assert( 0 === $reads && 0 === $GLOBALS['load_probe'], 'Low load: no guest traffic on save or planning, no full post hydration while planning.' );
 		unset( $GLOBALS['load_probe'] );
 		maca_queue_site_knowledge_inline_success( 2 );
@@ -2097,9 +2097,18 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 			$reads = 0;
 			maca_run_site_knowledge_flush();
 			$input = json_decode( $GLOBALS['maca_http_requests'][ $tick ]['args']['body'], true )['input'];
-			maca_assert( ( 'full' === $mode ? 5 : 10 ) === $reads && range( 1 + 4 * $tick, 4 + 4 * $tick ) === array_column( $input['documents'], 'post_id' ), 'Low load: bounded visitor requests and ordered continuation on ' . $mode . ' tick ' . $tick );
+			maca_assert( ( 'full' === $mode ? 2 : 4 ) === $reads && array( 'full' === $mode ? ( $tick ? 1 : 177 ) : $tick + 1 ) === array_column( $input['documents'], 'post_id' ), 'Low load: bounded visitor requests and ordered continuation on ' . $mode . ' tick ' . $tick );
 		}
 		unset( $GLOBALS['guest_transport'] );
+		if ( 'full' === $mode ) {
+			maca_queue_site_knowledge_inline_success( 30 );
+			for ( $tick = 0; $tick < 30 && maca_legacy_full_cursor(); ++$tick ) { maca_run_site_knowledge_flush(); }
+			$ids = array();
+			foreach ( $GLOBALS['maca_http_requests'] as $request ) {
+				$ids = array_merge( $ids, array_column( json_decode( $request['args']['body'], true )['input']['documents'], 'post_id' ) );
+			}
+			maca_assert( array_merge( array( 177 ), range( 1, 176 ), range( 178, 200 ) ) === $ids && ! maca_legacy_full_cursor(), 'REST recovery after splitting a slice: no duplicates, no gaps, preferred source first.' );
+		}
 	}
 } )();
 

@@ -1901,9 +1901,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 								<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>
 								<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>" />
 								<input type="hidden" name="site_knowledge_index_action" value="start" />
+								<?php
+								$copy = Npcink_Cloud_Site_Knowledge_Admin_Projection::start_copy();
+								$choices = Npcink_Cloud_Site_Knowledge_Admin_Projection::first_choices();
+								if ( $choices ) : ?>
+								<label class="npcink-first-source"><?php echo esc_html( $copy['label'] ); ?>
+									<select name="site_knowledge_first">
+										<option value=""><?php echo esc_html( $copy['default'] ); ?></option>
+										<?php foreach ( $choices as $id => $title ) : ?><option value="<?php echo (int) $id; ?>"><?php echo esc_html( $title ); ?></option><?php endforeach; ?>
+									</select>
+								</label>
+								<?php endif; ?>
 								<button type="submit" class="button button-primary"><?php esc_html_e( 'Start indexing', 'npcink-cloud-addon' ); ?></button>
 							</form>
-							<p class="description"><?php esc_html_e( 'Send a public post and page manifest so existing content enters the knowledge base.', 'npcink-cloud-addon' ); ?></p>
+							<p class="description"><?php echo esc_html( $copy['help'] ); ?></p>
 						</div>
 						<?php endif; ?>
 
