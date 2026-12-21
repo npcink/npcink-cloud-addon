@@ -641,9 +641,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
-			// Project after redaction, by Unicode character rather than byte.
-			if ( function_exists( 'mb_substr' ) ) { return mb_substr( $plain, 0, $limit, 'UTF-8' ); }
-			return 1 === preg_match( '/^.{0,' . $limit . '}/us', $plain, $prefix ) ? $prefix[0] : null;
+			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
+			return mb_substr( $plain, 0, $limit, 'UTF-8' );
 		}
 
 		/**
