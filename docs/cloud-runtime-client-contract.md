@@ -122,6 +122,8 @@ manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
+request_media_batch_admission(array $payload, string $key, string $trace_id)
+request_media_batch_status(string $run_id, string $trace_id)
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
 upload_media_artifact(array $file, string $trace_id = '', string $idempotency_key = '')
