@@ -598,7 +598,22 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$visible = self::visible_text( $html );
 			if ( null === $visible ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~</?[a-z][^>]*>|-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			if ( null === $plain || 0 !== preg_match( '~-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			// Match a whole literal tag, including quoted '>' characters. A comparison
+			// without a tag boundary must not eat the following tutorial text.
+			$plain = preg_replace_callback(
+				'~</?([a-z][\w:.-]*)(?=[\s/>])(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i',
+				static function ( array $tag ): string {
+					if ( 'input' === strtolower( $tag[1] ) ) { return '[已省略]'; }
+					if ( preg_match( '~password|passwd|authorization|api[_ -]?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
+					return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $tag[0] );
+				},
+				$plain
+			);
+			if ( null === $plain ) { return null; }
+			// Keep only the safe prefix before a credential or malformed literal tag.
+			$plain = preg_replace( '~(?:<input\b|</?[a-z][^>]*>).*$~iu', '[已省略]', $plain );
+			if ( null === $plain ) { return null; }
 			// Keep the surrounding public text; never ship credential assignments.
 			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：].*$~i', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }
