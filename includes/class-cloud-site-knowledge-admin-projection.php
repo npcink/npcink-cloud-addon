@@ -18,6 +18,41 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Projection' ) ) {
 	final class Npcink_Cloud_Site_Knowledge_Admin_Projection {
 		private const DATETIME_DISPLAY_FORMAT = 'Y-m-d H:i:s';
 
+		/** Only confirmed slices count. Delivery is not retrieval readiness. */
+		public static function delivery_progress( array $status ): array {
+			$total = absint( $status['last_index_action_selected_count'] ?? 0 );
+			$done = min( $total, absint( $status['last_index_action_sent_count'] ?? 0 ) );
+			$state = $status['last_index_action_status'] ?? '';
+			if ( ! $total || ! in_array( $status['last_index_action'] ?? '', array( 'start', 'rebuild' ), true ) ) { return array(); }
+			switch ( $state ) {
+				case 'queued':
+					$note = __( 'Waiting for WordPress to start the first batch. You can close this page.', 'npcink-cloud-addon' );
+					break;
+				case 'delivering':
+					$note = __( 'Cloud confirms each batch before the count changes. You can close this page.', 'npcink-cloud-addon' );
+					break;
+				case 'retrying':
+					$note = __( 'Delivery paused. WordPress will retry automatically. No need to restart.', 'npcink-cloud-addon' );
+					break;
+				case 'completed':
+					$note = __( 'Delivery finished. Cloud may still be indexing your content.', 'npcink-cloud-addon' );
+					break;
+				case 'blocked':
+					$note = __( 'Delivery stopped after several attempts. Reload this page for recovery options.', 'npcink-cloud-addon' );
+					break;
+				default: return array();
+			}
+			return array(
+				'label' => sprintf(
+					/* translators: 1: items in confirmed batches, 2: items planned. */
+					__( 'Delivery progress: %1$d of %2$d items', 'npcink-cloud-addon' ), $done, $total
+				),
+				'percent' => (int) floor( 100 * $done / $total ),
+				'note' => $note,
+				'finished' => in_array( $state, array( 'completed', 'blocked' ), true ),
+			);
+		}
+
 		/** Shallow local delivery intent only; usage remains a separate projection. */
 		public static function source_state_label( string $state ): string {
 			$labels = array(

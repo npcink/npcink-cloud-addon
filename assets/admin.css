@@ -2115,3 +2115,23 @@ button.npcink-cloud-gen-test-dialog__chip:focus {
 .npcink-cloud-overview-status[data-npcink-overview-ready][hidden] { display: none; }
 .npcink-cloud-overview [data-npcink-credit-attention]:empty,
 .npcink-cloud-overview [data-npcink-capability-attention]:empty { display: none; }
+
+.npcink-delivery {
+	margin: 12px 0;
+	max-width: 560px;
+	font-variant-numeric: tabular-nums;
+}
+
+.npcink-delivery > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.npcink-delivery progress {
+	accent-color: var(--wp-admin-theme-color, #2271b1);
+	display: block;
+	width: 100%;
+	height: 12px;
+	margin: 6px 0;
+}

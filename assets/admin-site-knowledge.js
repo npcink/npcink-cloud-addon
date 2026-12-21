@@ -211,3 +211,42 @@
 		refresh();
 	}
 }() );
+
+// Reuse Core's existing authenticated heartbeat, without changing its frequency.
+( function () {
+	'use strict';
+	if ( ! window.jQuery ) {
+		return;
+	}
+	const active = () => document.querySelector( '[data-npcink-delivery]' );
+	window.jQuery( document ).on( 'heartbeat-send.npcinkDelivery', ( event, data ) => {
+		if ( ! document.hidden && active() ) {
+			data.npcink_delivery = 1;
+		}
+	} ).on( 'heartbeat-tick.npcinkDelivery', ( event, data ) => {
+		const next = data.npcink_delivery;
+		const panel = active();
+		if ( ! panel || ! next ) {
+			return;
+		}
+		if ( ! next.label || next.finished ) {
+			panel.removeAttribute( 'data-npcink-delivery' );
+			if ( ! next.label ) {
+				panel.remove();
+				return;
+			}
+		}
+		const label = panel.querySelector( 'strong' );
+		const note = panel.querySelector( 'p' );
+		if ( label.textContent !== next.label ) {
+			label.textContent = next.label;
+			panel.querySelector( 'span' ).textContent = next.percent + '%';
+			const bar = panel.querySelector( 'progress' );
+			bar.value = next.percent;
+			bar.setAttribute( 'aria-label', next.label );
+		}
+		if ( note.textContent !== next.note ) {
+			note.textContent = next.note;
+		}
+	} );
+}() );

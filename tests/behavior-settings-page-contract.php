@@ -1204,6 +1204,32 @@ $idle_delivery = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 $idle_delivery['buffer_count'] = 0;
 $idle_delivery['maintenance_status'] = 'completed';
 $idle_delivery['maintenance_active'] = false;
+$active = array_merge( $idle_delivery, array(
+	'manual_delivery' => true, 'maintenance_active' => true, 'maintenance_status' => 'delivering',
+	'last_index_action' => 'start', 'last_index_action_status' => 'delivering',
+	'last_index_action_sent_count' => 12, 'last_index_action_selected_count' => 60,
+) );
+ob_start();
+$site_knowledge_renderer->invoke( null, $active, Npcink_Cloud_Addon_Settings::get_settings(), true );
+$progress_html = (string) ob_get_clean();
+maca_assert( str_contains( $progress_html, 'Delivery progress: 12 of 60 items' ) && str_contains( $progress_html, '<progress max="100" value="20"' ) && ! str_contains( $progress_html, '>Start indexing<' ), 'Active progress uses confirmed items, not mutable batch counts or quota.' );
+$heartbeat = static function () {
+	return Npcink_Cloud_Settings_Page::delivery_heartbeat( array(), array( 'npcink_delivery' => '1' ), 'settings_page_npcink-cloud-addon' );
+};
+$GLOBALS['maca_manage_options'] = false;
+maca_assert( ! $heartbeat(), 'Heartbeat requires administrator capability.' );
+$GLOBALS['maca_manage_options'] = true;
+$option = Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION;
+$original_options = $GLOBALS['maca_options'];
+$requests_before = count( $GLOBALS['maca_http_requests'] );
+foreach ( array( 'queued', 'delivering', 'retrying', 'blocked', 'completed' ) as $phase ) {
+	$active['last_index_action_status'] = $phase;
+	$GLOBALS['maca_options'][ $option ] = $active;
+	$payload = $heartbeat()['npcink_delivery'];
+	maca_assert( 20 === $payload['percent'] && 4 === count( $payload ) && $payload['finished'] === in_array( $phase, array( 'blocked', 'completed' ), true ) && ( 'retrying' !== $phase || str_contains( $payload['note'], 'retry automatically' ) ), 'Local heartbeat projection: ' . $phase );
+}
+$GLOBALS['maca_options'] = $original_options;
+maca_assert( $requests_before === count( $GLOBALS['maca_http_requests'] ), 'Delivery progress never contacts Cloud.' );
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';
 ob_start();
 $site_knowledge_renderer->invoke( null, $idle_delivery, Npcink_Cloud_Addon_Settings::get_settings(), true );

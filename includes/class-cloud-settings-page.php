@@ -27,6 +27,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @return void
 		 */
 		public static function register(): void {
+			add_filter( 'heartbeat_received', array( __CLASS__, 'delivery_heartbeat' ), 10, 3 );
 			add_action( 'admin_menu', array( __CLASS__, 'add_menu_page' ), 50 );
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_SAVE, array( Npcink_Cloud_Settings_Actions::class, 'handle_save' ) );
@@ -42,6 +43,17 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX, array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_RUN_MANUAL_READINESS_TEST, array( Npcink_Cloud_Settings_Actions::class, 'handle_run_manual_readiness_test' ) );
 			add_action( 'wp_ajax_' . Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT, array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement' ) );
+		}
+
+		/** Piggyback on authenticated Core Heartbeat; never load the full cursor or call Cloud. */
+		public static function delivery_heartbeat( array $response, array $data, string $screen ): array {
+			if ( empty( $data['npcink_delivery'] ) || ! str_ends_with( $screen, '_page_' . self::PAGE_SLUG )
+				|| ! current_user_can( self::MENU_CAPABILITY ) ) {
+				return $response;
+			}
+			$status = (array) get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array() );
+			$response['npcink_delivery'] = Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ? Npcink_Cloud_Site_Knowledge_Admin_Projection::delivery_progress( $status ) : array();
+			return $response;
 		}
 
 		/**
@@ -1786,6 +1798,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) );
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
+			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
+				&& empty( $site_knowledge['wp_cron_disabled'] ) && empty( $site_knowledge['reconcile_overdue'] )
+				? Npcink_Cloud_Site_Knowledge_Admin_Projection::delivery_progress( $site_knowledge ) : array();
+			if ( $progress && 'retrying' === $site_knowledge['maintenance_status'] && 'full_index_delivery_retry_scheduled' === ( $site_knowledge['last_error_code'] ?? '' ) && ! $media_removal_blocked ) {
+				$local_delivery_needs_attention = false;
+			}
 			// Coverage gaps are not execution evidence (an excluded item can be absent).
 			$update_in_progress = $maintenance_active || $buffer_count > 0;
 			if ( $local_delivery_needs_attention || $capacity_needs_attention ) {
@@ -1822,7 +1840,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			?>
 			<section id="npcink-cloud-site-knowledge" class="npcink-cloud-site-knowledge-summary" aria-labelledby="npcink-cloud-site-knowledge-status-title">
 						<div class="npcink-cloud-knowledge-status-line">
-						<?php if ( $delivery_enabled ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
+						<?php if ( $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
 						<?php $delivery_time = self::format_delivery_time( (string) ( $site_knowledge['last_delivery_at'] ?? '' ) ); ?>
 						<div class="npcink-cloud-site-knowledge-summary__meta"<?php echo $delivery_time ? '' : ' hidden'; ?>>
 							<span hidden data-npcink-site-knowledge-waiting></span>
@@ -1867,8 +1885,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							) ) : esc_html( 'error' === $cloud_usage['severity'] ? __( 'Knowledge base capacity is full. New content may not be included.', 'npcink-cloud-addon' ) : __( 'Knowledge base capacity is almost full. Review capacity in Cloud.', 'npcink-cloud-addon' ) ); ?>
 								<a href="<?php echo esc_url( $cloud_site_knowledge_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open Npcink Cloud', 'npcink-cloud-addon' ); ?></a>
 							</p>
-						<?php elseif ( $recovery_in_progress ) : ?>
+						<?php elseif ( $recovery_in_progress && ! $progress ) : ?>
 							<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Public content is being re-sent to Cloud. The warning will clear when delivery finishes.', 'npcink-cloud-addon' ); ?></p>
+						<?php endif; ?>
+						<?php if ( $progress && ! $local_delivery_needs_attention && ! $capacity_needs_attention ) : ?>
+						<div class="npcink-delivery" data-npcink-delivery role="status" aria-atomic="true">
+							<div><strong><?php echo esc_html( $progress['label'] ); ?></strong><span aria-hidden="true"><?php echo (int) $progress['percent']; ?>%</span></div>
+							<progress max="100" value="<?php echo (int) $progress['percent']; ?>" aria-label="<?php echo esc_attr( $progress['label'] ); ?>"></progress>
+							<p class="description"><?php echo esc_html( $progress['note'] ); ?></p>
+						</div>
 						<?php endif; ?>
 						<?php if ( $show_start_indexing ) : ?>
 						<div class="npcink-cloud-site-knowledge-summary__action">

@@ -177,6 +177,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'maintenance_status' => sanitize_key( (string) ( $maintenance['status'] ?? 'idle' ) ),
 				'maintenance_operation' => sanitize_key( (string) ( $maintenance['operation'] ?? '' ) ),
 				'maintenance_active' => $full_index_active,
+				'manual_delivery' => isset( $maintenance['planned_items'] ),
 				'maintenance_completed_batches' => absint( $maintenance['next_batch'] ?? 0 ),
 				'maintenance_total_batches' => absint( $maintenance['batch_count'] ?? 0 ),
 				'next_flush_at' => false === $next_flush ? '' : gmdate( 'c', (int) $next_flush ),
@@ -1004,6 +1005,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'attempts' => 0,
 				'created_at' => gmdate( 'c' ),
 			);
+			// Count the actual plan, including images and excluding opted-out items.
+			$cursor['planned_items'] = array_sum( array_map( 'count', $typed_batches ) );
 			if ( 'start' === $operation ) { $cursor['read_window'] = 12; }
 			if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
 				return new WP_Error(
@@ -1015,7 +1018,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			// WordPress 7 checks due events on shutdown, including low-traffic sites.
 			self::schedule_flush( 'start' === $operation ? 0 : 1 );
 
-			return self::record_manual_operation_queued( $operation, count( $post_ids ), $batch_count );
+			return self::record_manual_operation_queued( $operation, $cursor['planned_items'], $batch_count );
 		}
 
 		/**
@@ -2146,15 +2149,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$operation = sanitize_key( (string) ( $cursor['operation'] ?? '' ) );
+			$selected = $cursor['planned_items'] ?? count( (array) ( $cursor['post_ids'] ?? array() ) );
 			$status = array_merge(
 				$status,
 				array(
 					'last_index_action' => in_array( $operation, array( 'start', 'rebuild' ), true ) ? $operation : 'rebuild',
 					'last_index_action_status' => sanitize_key( $state ),
-					'last_index_action_selected_count' => count( (array) ( $cursor['post_ids'] ?? array() ) ),
+					'last_index_action_selected_count' => $selected,
 					'last_index_action_sent_count' => $sent_delta > 0
 						? min(
-							count( (array) ( $cursor['post_ids'] ?? array() ) ),
+							$selected,
 							absint( $status['last_index_action_sent_count'] ?? 0 ) + $sent_delta
 						)
 						: absint( $status['last_index_action_sent_count'] ?? 0 ),

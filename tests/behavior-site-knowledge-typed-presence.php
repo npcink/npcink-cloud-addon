@@ -309,7 +309,7 @@ maca_assert( isset( $image_input['media_items'] ) && ! isset( $image_input['post
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
 $full = maca_legacy_full_cursor();
-maca_assert( 2 === count( $full['typed_batches'] ) && 'media' === $full['typed_batches'][1][0]['source_type'] && array( 42 ) === $full['post_ids'], 'K01-07 full typed cursor retains images after the first clear without putting them in post_ids.' );
+maca_assert( 2 === $full['planned_items'] && 2 === count( $full['typed_batches'] ) && 'media' === $full['typed_batches'][1][0]['source_type'] && array( 42 ) === $full['post_ids'], 'K01-07 full typed cursor retains images after the first clear without putting them in post_ids.' );
 
 // Serialized CAS stale-owner path; the test branch models conditional SQL, not real MySQL.
 $cas = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'compare_and_swap_delivery_state' ); $cas->setAccessible( true );
