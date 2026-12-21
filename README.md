@@ -1,10 +1,9 @@
 # Npcink Cloud Addon
 
-SEO/AEO/GEO specialist assistance is temporarily paused. The host Meta
-Description feature entry is filtered out without changing its saved option;
-specialist transport requests return `cloud_feature_paused` before HTTP.
-General title, excerpt, summary, translation, slug, ALT and media transport
-remain supported. See [the pause contract](docs/seo-specialist-pause-v1.md).
+WordPress AI owns feature availability and editor copy. This connector does
+not hide Meta Description or rewrite host feature descriptions. Native text
+requests use `text_generation`; a dedicated retired specialist task is not an
+alternative transport. ALT still requires the separate vision path.
 
 WordPress AI acceptance evidence, image-feature limitations, and release gates:
 [2026-09-08 acceptance handoff](docs/wordpress-ai-acceptance-and-release-handoff-2026-09-08.md).
@@ -25,14 +24,13 @@ Cross-project platform coordination starts from
 repository remains authoritative only for Cloud Addon connector contracts and
 bounded signed transport.
 
-## Temporarily Paused Features
+## Removed execution paths
 
-New Cloud inspection/site analysis, article audio, media derivatives,
-optimization plans, batch planning and media governance audit are paused before
-signing/HTTP (and derivative source uploads). Historical reads and shared image
-artifact delivery remain supported. Public helper methods and configuration
-are retained for reviewed restoration; their presence does not imply execution
-availability. See [reversible pauses](docs/reversible-feature-pauses-v1.md).
+The Addon no longer submits inspection, site analysis, article audio, media
+batch or governance jobs or reads inspection history lists. Known-ID run reads, shared artifact verification,
+media delivery and the bounded single-image save-as-new request remain.
+Unsupported requests fail before signing or source upload. Restoring an old
+pause flag cannot restore these transports.
 
 ## Three-repo version compatibility
 
@@ -91,8 +89,6 @@ The addon owns:
   - `GET /v1/runs/by-idempotency/{key}` for read-only receipt recovery
   - `GET /v1/runs/{run_id}`
   - `GET /v1/runs/{run_id}/result`
-  - `GET /v1/runs/nightly-inspection/recent`
-  - `POST /v1/runs/{run_id}/retry` (retained contract; currently paused)
   - `GET /v1/runtime/media/artifacts/{artifact_id}/download`
   - `POST /v1/runtime/media/artifacts/{artifact_id}/delivery-ack`
   - `GET /v1/entitlements/current`
@@ -110,7 +106,7 @@ The addon owns:
   - [Customer journey transport contract](docs/customer-journey-transport-v1.md)
 - Site Knowledge public content change bridge through `POST /v1/runtime/execute`, including a bounded settings-page status and manual public refresh transport.
 - Toolbox Site Knowledge runtime bridge through `POST /v1/runtime/execute`.
-- Cloud-only Nightly Inspection run history, status, result, and retry presentation; the addon retains bounded runtime transport methods for maintained integrations without exposing a WordPress run console.
+- No dedicated Nightly Inspection history list; the addon retains bounded runtime transport methods for maintained integrations without exposing a WordPress run console.
 - Bounded image context evidence transport through `POST /v1/runtime/execute`.
 - Bounded WordPress AI connector scene runtime through `POST /v1/runtime/execute`.
 - `Npcink AI > Cloud Addon` when Workflow Toolbox is active, or
@@ -216,9 +212,6 @@ npcink_cloud_addon_execute_wordpress_ai_image_generation_runtime(array $request,
 npcink_cloud_addon_project_ai_task_contract(string $ability_name)
 npcink_cloud_addon_execute_registered_ai_task_runtime(string $ability_name, array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_audio_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_media_governance_audit_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_web_search_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_content_format_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_code_preview_runtime(array $input)
@@ -226,11 +219,8 @@ npcink_cloud_addon_execute_toolbox_article_review_runtime(array $request, string
 npcink_cloud_addon_execute_toolbox_image_source_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_content_support_runtime(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_site_helper_runtime(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_submit_toolbox_nightly_inspection(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs(int $limit = 10, string $trace_id = '')
 npcink_cloud_addon_get_toolbox_runtime_run(string $run_id, string $trace_id = '')
 npcink_cloud_addon_get_toolbox_runtime_run_result(string $run_id, string $trace_id = '')
-npcink_cloud_addon_retry_toolbox_nightly_inspection(string $run_id, array $input, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_get_toolbox_runtime_entitlement(string $trace_id = '')
 npcink_cloud_addon_upload_toolbox_site_media_visual_source(array $file, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
@@ -259,12 +249,9 @@ acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string 
 create_media_job(array $payload, string $trace_id = '', string $idempotency_key = '')
 execute_runtime(array $payload, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_article_review_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_audio_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_content_format_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_image_source_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_media_governance_audit_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_site_ops_cloud_analysis_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_web_search_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_wordpress_ai_connector_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_wordpress_ai_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
@@ -272,7 +259,6 @@ get_agent_feedback_summary(int $window_hours = 24, string $trace_id = '')
 get_current_entitlement(string $trace_id = '')
 get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '', string $trace_id = '')
 get_observability_summary(int $window_hours = 24, string $trace_id = '')
-get_recent_nightly_inspection_runs(int $limit = 10, string $trace_id = '')
 get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
 get_run_result(string $run_id, string $trace_id = '')
@@ -281,9 +267,6 @@ manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
-request_media_batch_admission(array $payload, string $key, string $trace_id)
-request_media_batch_status(string $run_id, string $trace_id)
-retry_run(string $run_id, array $input, string $trace_id = '', string $idempotency_key = '')
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
 send_customer_journey_events(array $events, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
@@ -291,11 +274,6 @@ upload_media_artifact(array $file, string $trace_id = '', string $idempotency_ke
 upload_wordpress_ai_alt_text_source(array $file, string $trace_id = '', string $idempotency_key = '')
 ```
 <!-- /php-api:transport -->
-
-`retry_run()` requires `$input`, even while retry is paused. With a configured
-client and a valid run ID, it returns `WP_Error` with code `cloud_feature_paused`
-and status `409` before signing or sending any HTTP request. Historical run
-reads remain available.
 
 The low-level signed request method is private and endpoint-allowlisted. New
 callers should use the named methods above instead of sending arbitrary Cloud
@@ -368,7 +346,7 @@ all maintained Npcink consumers must use the scenario-specific public helpers
 listed above.
 
 Toolbox consumers should use the scenario-specific facades for content support,
-site helpers, Nightly Inspection submit/read/retry, Site Media visual-source
+site helpers, known-ID runtime reads, Site Media visual-source
 uploads, Agent Feedback, and entitlement reads. These functions keep the
 concrete signing client private and fail closed to their fixed contracts.
 
@@ -426,21 +404,6 @@ reviewed text prompt and small generation options, dispatches through Cloud
 Toolbox to normalize into `image_candidate.v1`. The addon does not render the
 Toolbox recommendation UI, store generated candidate history, import media,
 create proposals, approve anything, or set featured images.
-
-`npcink_cloud_addon_execute_toolbox_audio_generation_runtime()` is the bounded
-transport seam for Toolbox article audio candidate generation. It accepts only
-reviewed narration or audio-summary requests, dispatches through Cloud
-`npcink-toolbox/generate-audio`, and returns the Cloud runtime response for
-Toolbox to normalize into audio candidates. The addon does not import audio,
-write playback metadata, create adoption plans, or run audio refresh jobs.
-
-`npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime()` is the
-bounded transport seam for optional Toolbox Site Check Cloud detail. It accepts
-only `site_ops_cloud_analysis_request.v1` packets that are runtime-detail,
-suggestion-only, and no-write, dispatches through Cloud
-`npcink-toolbox/analyze-site-ops`, and returns the Cloud runtime response for
-Toolbox to render as review-only detail. The addon does not create a local run
-table, scheduler, Core proposal, or WordPress write path.
 
 `npcink_cloud_addon_execute_toolbox_web_search_runtime()` is the bounded
 transport seam for Toolbox managed web search evidence. It accepts only
@@ -701,7 +664,7 @@ local monitoring upload state, and connection management. Runtime history and op
 Toolbox product tools for Cloud search, image source search, provider
 operations, or task execution.
 
-The WordPress settings page does not expose Nightly Inspection run history, run-ID lookup, status/result reads, retention, or retry controls. Cloud owns that technical runtime surface. The addon's existing run read and retry methods remain bounded transport contracts for maintained integrations; they do not create local run truth, queues, proposals, approvals, or WordPress writes.
+The WordPress settings page does not expose Nightly Inspection run history, run-ID lookup, status/result reads, retention, or retry controls. Cloud owns that technical runtime surface. The addon's existing run read methods remain bounded transport contracts for maintained integrations; they do not create local run truth, queues, proposals, approvals, or WordPress writes.
 
 The Pro Cloud Runtime projection also exposes contract reuse detail: Cloud owns
 runtime/detail, Toolbox owns product buttons, Core owns proposal handoff,
@@ -787,7 +750,7 @@ public Cloud onboarding, use
 final `processing_purpose` argument, `save_as_new.v1`. It is transported on the
 existing media job contract only for manual, preserve-dimensions single-image
 compression/conversion or watermark previews, with a 30-minute result TTL.
-All crop, batch, auto-safe and governance jobs retain their release pauses.
+Crop and auto-safe remain paused. Batch and governance submissions have been removed.
 The complete predicate is checked before uploads and before signing; missing or
 unknown purposes do not unpause anything. Historical artifact delivery remains
 available. Core approval and Toolkit new-attachment writes stay in WordPress.

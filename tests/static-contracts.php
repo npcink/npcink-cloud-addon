@@ -166,6 +166,16 @@ maca_assert(
 	'Static: uninstall.php requires every addon class its required files reference, so cleanup never fatals on a missing class.'
 );
 
+$release_paths = array_map( 'trim', explode( "\n", trim( $release_source_manifest ) ) );
+foreach ( $release_paths as $release_path ) {
+	maca_assert( is_file( $root . '/' . $release_path ), 'Static: release source exists: ' . $release_path );
+}
+preg_match_all( "~require_once\\s+__DIR__\\s*\\.\\s*'/(.+?\\.php)'~", $bootstrap, $bootstrap_requires );
+maca_assert( ! empty( $bootstrap_requires[1] ), 'Static: bootstrap dependencies were detected.' );
+foreach ( $bootstrap_requires[1] as $dependency ) {
+	maca_assert( in_array( 'includes/' . $dependency, $release_paths, true ), 'Static: bootstrap dependency ships: ' . $dependency );
+}
+
 $manifest_asset_gap = '';
 foreach ( array_merge( (array) glob( $root . '/includes/*.php' ), array( $root . '/npcink-cloud-addon.php' ) ) as $shipped_php_file ) {
 	preg_match_all( '/assets\/[A-Za-z0-9._-]+/', maca_read( (string) $shipped_php_file ), $shipped_asset_matches );
@@ -704,11 +714,8 @@ foreach (
 	array(
 		'npcink_cloud_addon_execute_toolbox_content_support_runtime',
 		'npcink_cloud_addon_execute_toolbox_site_helper_runtime',
-		'npcink_cloud_addon_submit_toolbox_nightly_inspection',
-		'npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs',
 		'npcink_cloud_addon_get_toolbox_runtime_run',
 		'npcink_cloud_addon_get_toolbox_runtime_run_result',
-		'npcink_cloud_addon_retry_toolbox_nightly_inspection',
 		'npcink_cloud_addon_get_toolbox_runtime_entitlement',
 		'npcink_cloud_addon_upload_toolbox_site_media_visual_source',
 		'npcink_cloud_addon_send_agent_feedback_event',
@@ -722,8 +729,8 @@ maca_assert(
 	&& false !== strpos( $bootstrap, "'hosted_ai_content_support.v1'" )
 	&& false !== strpos( $bootstrap, "'npcink-toolbox/ai-site-helper'" )
 	&& false !== strpos( $bootstrap, "'hosted_ai_site_helper.v1'" )
-	&& false !== strpos( $bootstrap, "'npcink-toolbox/analyze-nightly-content-batch'" )
-	&& false !== strpos( $bootstrap, "'cloud_batch_runtime_request.v1'" ),
+	&& false === strpos( $bootstrap, "'npcink-toolbox/analyze-nightly-content-batch'" )
+	&& false === strpos( $bootstrap, "'cloud_batch_runtime_request.v1'" ),
 	'Toolbox execution facades fail closed to their fixed ability and contract pairs.'
 );
 
@@ -802,8 +809,7 @@ maca_assert(
 	&& false !== strpos( $bootstrap, 'Npcink_Cloud_WordPress_AI_Connector::register()' )
 	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_wordpress_ai_image_generation_runtime' )
 	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_image_generation_runtime' )
-	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_audio_generation_runtime' )
-	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime' )
+	&& false === strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_audio_generation_runtime' )
 	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_web_search_runtime' )
 	&& false !== strpos( $bootstrap, 'npcink_cloud_addon_execute_toolbox_image_source_runtime' )
 	&& false !== strpos( $wordpress_ai_connector, "CONNECTOR_ID = 'npcink-cloud'" )
@@ -823,31 +829,16 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $runtime_client, 'execute_toolbox_audio_generation_runtime' )
-	&& false !== strpos( $runtime_guards, 'TOOLBOX_AUDIO_GENERATION_ALLOWED_INTENTS' )
-	&& false !== strpos( $runtime_guards, "'article_narration'" )
-	&& false !== strpos( $runtime_guards, "'article_audio_summary'" )
-	&& false !== strpos( $runtime_guards, "'channel'             => 'toolbox_audio_generation'" )
-	&& false !== strpos( $runtime_guards, "'ability_name'        => 'npcink-toolbox/generate-audio'" )
-	&& false !== strpos( $runtime_guards, "'storage_mode'        => 'result_only'" )
-	&& false !== strpos( $runtime_guards, "'direct_wordpress_write' => false" )
-	&& false !== strpos( $runtime_guards, "'allow_fallback' => false" ),
-	'Runtime client exposes a bounded Toolbox audio generation transport without media import, metadata writes, or fallback provider control.'
+	false === strpos( $runtime_client, 'execute_toolbox_audio_generation_runtime' )
+	&& false === strpos( $runtime_guards, 'TOOLBOX_AUDIO_GENERATION_ALLOWED_INTENTS' ),
+	'Article audio is not an Addon execution surface.'
 );
 
 maca_assert(
-	false !== strpos( $runtime_client, 'execute_toolbox_site_ops_cloud_analysis_runtime' )
-	&& false !== strpos( $runtime_guards, 'TOOLBOX_SITE_OPS_CLOUD_ANALYSIS_CONTRACT' )
-	&& false !== strpos( $runtime_guards, "'channel'             => 'toolbox_site_ops_cloud_analysis'" )
-	&& false !== strpos( $runtime_guards, "'ability_name'        => 'npcink-toolbox/analyze-site-ops'" )
-	&& false !== strpos( $runtime_guards, "'execution_pattern'   => 'whole_run_offload'" )
-	&& false !== strpos( $runtime_guards, "'storage_mode'        => 'result_only'" )
-	&& false !== strpos( $runtime_guards, "\$request['direct_wordpress_write'] ?? true" )
-	&& false !== strpos( $runtime_guards, "\$request['core_proposal_created'] ?? true" )
-	&& false !== strpos( $runtime_guards, "'allow_fallback' => false" ),
-	'Runtime client exposes a bounded Toolbox Site Ops Cloud analysis transport without proposal, scheduler, or WordPress write ownership.'
+	false === strpos( $runtime_client, 'execute_toolbox_site_ops_cloud_analysis_runtime' )
+	&& false === strpos( $runtime_guards, 'TOOLBOX_SITE_OPS_CLOUD_ANALYSIS_CONTRACT' ),
+	'Site analysis is not an Addon execution surface.'
 );
-
 maca_assert(
 	false !== strpos( $runtime_client, 'execute_toolbox_web_search_runtime' )
 	&& false !== strpos( $runtime_guards, "TOOLBOX_WEB_SEARCH_CONTRACT = 'web_search.v1'" )
@@ -1034,7 +1025,6 @@ maca_assert(
 	&& false !== strpos( $readme, '`wordpress_operation.v1` contract' )
 	&& false !== strpos( $readme, '`response.data.result.output.output_text`' )
 	&& false !== strpos( $readme, 'npcink_cloud_addon_execute_toolbox_image_generation_runtime()' )
-	&& false !== strpos( $readme, 'npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime()' )
 	&& false !== strpos( $readme, 'npcink_cloud_addon_execute_toolbox_web_search_runtime()' )
 	&& false !== strpos( $readme, 'npcink_cloud_addon_execute_toolbox_image_source_runtime()' )
 	&& false !== strpos( $readme, 'Toolbox to normalize into `image_candidate.v1`' )
@@ -1048,11 +1038,9 @@ maca_assert(
 	&& false !== strpos( $runtime_contract, '`response.data.result.contract_version=cloud_connector_result.v1`' )
 	&& false !== strpos( $runtime_contract, 'image_generation_request.v1' )
 	&& false !== strpos( $runtime_contract, 'execute_toolbox_image_generation_runtime()' )
-	&& false !== strpos( $runtime_contract, 'execute_toolbox_site_ops_cloud_analysis_runtime()' )
 	&& false !== strpos( $runtime_contract, 'execute_toolbox_web_search_runtime()' )
 	&& false !== strpos( $runtime_contract, 'execute_toolbox_image_source_runtime()' )
 	&& false !== strpos( $runtime_contract, 'channel=toolbox_image_generation' )
-	&& false !== strpos( $runtime_contract, 'channel=toolbox_site_ops_cloud_analysis' )
 	&& false !== strpos( $runtime_contract, 'channel=toolbox_web_search' )
 	&& false !== strpos( $runtime_contract, 'channel=toolbox_image_source' )
 	&& false !== strpos( $runtime_contract, 'scene wrapper' )
@@ -1212,10 +1200,9 @@ maca_assert(
 	&& false !== strpos( $runtime_client, "'/v1/runtime/media/jobs'" )
 	&& false !== strpos( $runtime_client, "'/v1/runtime/media/artifacts/'" )
 	&& false !== strpos( $runtime_client, "'GET', '/v1/runs/'" )
-	&& false !== strpos( $runtime_client, 'get_recent_nightly_inspection_runs' )
-	&& false !== strpos( $runtime_client, "'GET', '/v1/runs/nightly-inspection/recent?limit='" )
-	&& false !== strpos( $runtime_client, 'public function retry_run' )
-	&& false !== strpos( $runtime_client, "rawurlencode( \$run_id ) . '/retry'" )
+	&& false === strpos( $runtime_client, 'get_recent_nightly_inspection_runs' )
+	&& false === strpos( $runtime_client, 'public function retry_run' )
+	&& false === strpos( $runtime_client, "rawurlencode( \$run_id ) . '/retry'" )
 	&& false !== strpos( $runtime_client, 'private function request' )
 	&& 2 === substr_count( $runtime_client, 'Npcink_Cloud_Runtime_Endpoint_Policy::allows' )
 	&& false === strpos( $runtime_client, 'is_allowed_request_path' )
@@ -1226,9 +1213,8 @@ maca_assert(
 	&& false !== strpos( $runtime_endpoint_policy, 'private static function path_only' )
 	&& false !== strpos( $runtime_endpoint_policy, "'/v1/runtime/media/uploads'" )
 	&& false !== strpos( $runtime_endpoint_policy, '#^/v1/runs/[A-Za-z0-9._:-]+(?:/result)?$#' )
-	&& strpos( $runtime_endpoint_policy, "'/v1/runs/nightly-inspection/recent'" )
-		< strpos( $runtime_endpoint_policy, '#^/v1/runs/[A-Za-z0-9._:-]+(?:/result)?$#' )
-	&& false !== strpos( $runtime_endpoint_policy, '#^/v1/runs/[A-Za-z0-9._:-]+/retry$#' )
+	&& false === strpos( $runtime_endpoint_policy, "'/v1/runs/nightly-inspection/recent'" )
+	&& false === strpos( $runtime_endpoint_policy, '#^/v1/runs/[A-Za-z0-9._:-]+/retry$#' )
 	&& false !== strpos( $runtime_endpoint_policy, '#^/v1/runtime/media/artifacts/art_[0-9a-f]{32}/download$#' )
 	&& false !== strpos( $runtime_endpoint_policy, '#^/v1/runtime/media/artifacts/art_[0-9a-f]{32}/delivery-ack$#' )
 	&& false === strpos( $runtime_endpoint_policy, '/v1/stats/' )
@@ -1295,8 +1281,7 @@ maca_assert(
 	&& false === strpos( $bootstrap, 'class-cloud-runtime-runs-presenter.php' )
 	&& false !== strpos( $runtime_client, 'public function get_run(' )
 	&& false !== strpos( $runtime_client, 'public function get_run_result(' )
-	&& false !== strpos( $runtime_client, 'public function get_recent_nightly_inspection_runs(' )
-	&& false !== strpos( $runtime_client, 'public function retry_run(' )
+	&& false === strpos( $runtime_client, 'public function retry_run(' )
 	&& false !== strpos( $entitlement_summary, "'reported' => \$reported" )
 	&& false !== strpos( $entitlement_summary, 'normalize_optional_absint' )
 	&& false !== strpos( $entitlement_summary, 'normalize_runtime_boolean' )
@@ -2154,7 +2139,7 @@ maca_assert(
 	&& false !== strpos( $runtime_contract, 'The Cloud Addon does not expose a WordPress runtime-runs UI.' )
 	&& false !== strpos( $runtime_contract, 'Nightly Site Inspection run quota, remaining runs, batch limits' )
 	&& false !== strpos( $runtime_contract, 'remain bounded transport' )
-	&& false !== strpos( $boundary_doc, 'Bounded Nightly Inspection run read and retry transport' )
+	&& false !== strpos( $boundary_doc, 'No inspection history list or inspection retry transport.' )
 	&& false !== strpos( $boundary_doc, 'runtime history and operations remain Cloud-only' )
 	&& false !== strpos( $boundary_doc, 'must not submit scheduled reviews, reconstruct Toolbox snapshots' )
 	&& false !== strpos( $admin_surface_standard, 'compact package and availability fields plus one combined credit usage row' )

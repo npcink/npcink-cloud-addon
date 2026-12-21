@@ -1,5 +1,7 @@
 # Cloud Runtime Client Contract
 
+The internal candidate removes the inspection collection facade and signed list path. Only generic status/result reads for a known run ID remain. The endpoint policy rejects the old collection URL before transport.
+
 ## Site Knowledge image metadata changes
 
 The existing opt-in public-content bridge buffers image changes after
@@ -54,9 +56,6 @@ npcink_cloud_addon_execute_wordpress_ai_image_generation_runtime(array $request,
 npcink_cloud_addon_project_ai_task_contract(string $ability_name)
 npcink_cloud_addon_execute_registered_ai_task_runtime(string $ability_name, array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_audio_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_site_ops_cloud_analysis_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_execute_toolbox_media_governance_audit_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_web_search_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_content_format_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_code_preview_runtime(array $input)
@@ -64,11 +63,8 @@ npcink_cloud_addon_execute_toolbox_article_review_runtime(array $request, string
 npcink_cloud_addon_execute_toolbox_image_source_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_content_support_runtime(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_execute_toolbox_site_helper_runtime(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_submit_toolbox_nightly_inspection(array $runtime_payload, string $trace_id = '', string $idempotency_key = '')
-npcink_cloud_addon_get_toolbox_nightly_inspection_recent_runs(int $limit = 10, string $trace_id = '')
 npcink_cloud_addon_get_toolbox_runtime_run(string $run_id, string $trace_id = '')
 npcink_cloud_addon_get_toolbox_runtime_run_result(string $run_id, string $trace_id = '')
-npcink_cloud_addon_retry_toolbox_nightly_inspection(string $run_id, array $input, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_get_toolbox_runtime_entitlement(string $trace_id = '')
 npcink_cloud_addon_upload_toolbox_site_media_visual_source(array $file, string $trace_id = '', string $idempotency_key = '')
 npcink_cloud_addon_send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
@@ -110,12 +106,9 @@ acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string 
 create_media_job(array $payload, string $trace_id = '', string $idempotency_key = '')
 execute_runtime(array $payload, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_article_review_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_audio_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_content_format_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_image_source_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_media_governance_audit_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
-execute_toolbox_site_ops_cloud_analysis_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_toolbox_web_search_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_wordpress_ai_connector_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 execute_wordpress_ai_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
@@ -123,7 +116,6 @@ get_agent_feedback_summary(int $window_hours = 24, string $trace_id = '')
 get_current_entitlement(string $trace_id = '')
 get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '', string $trace_id = '')
 get_observability_summary(int $window_hours = 24, string $trace_id = '')
-get_recent_nightly_inspection_runs(int $limit = 10, string $trace_id = '')
 get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
 get_run_result(string $run_id, string $trace_id = '')
@@ -132,9 +124,6 @@ manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
-request_media_batch_admission(array $payload, string $key, string $trace_id)
-request_media_batch_status(string $run_id, string $trace_id)
-retry_run(string $run_id, array $input, string $trace_id = '', string $idempotency_key = '')
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
 send_customer_journey_events(array $events, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
@@ -225,8 +214,6 @@ For Cloud jobs that download artifacts, use the bounded, verification-gated
 | `execute_wordpress_ai_connector_runtime()` | `POST /v1/runtime/execute` |
 | `execute_wordpress_ai_image_generation_runtime()` | `POST /v1/runtime/execute` |
 | `execute_toolbox_image_generation_runtime()` | `POST /v1/runtime/execute` |
-| `execute_toolbox_audio_generation_runtime()` | `POST /v1/runtime/execute` |
-| `execute_toolbox_site_ops_cloud_analysis_runtime()` | `POST /v1/runtime/execute` |
 | `execute_toolbox_web_search_runtime()` | `POST /v1/runtime/execute` |
 | `execute_toolbox_image_source_runtime()` | `POST /v1/runtime/execute` |
 | `execute_toolbox_article_review_runtime()` | `POST /v1/runtime/execute` |
@@ -246,8 +233,6 @@ operator authorization and the Addon does not store task associations.
 
 | `get_run()` | `GET /v1/runs/{run_id}` |
 | `get_run_result()` | `GET /v1/runs/{run_id}/result` |
-| `get_recent_nightly_inspection_runs()` | `GET /v1/runs/nightly-inspection/recent` |
-| `retry_run()` | `POST /v1/runs/{run_id}/retry` (retained contract; currently paused) |
 | `pull_media_artifact()` | `GET /v1/runtime/media/artifacts/{artifact_id}/download` |
 | `acknowledge_media_artifact_delivery()` | `POST /v1/runtime/media/artifacts/{artifact_id}/delivery-ack` |
 | `get_current_entitlement()` | `GET /v1/entitlements/current` |
@@ -316,18 +301,12 @@ run-ID lookup, status, result, retention, and retry presentation belong to
 Cloud, where technical detail can be shown without turning WordPress settings
 into an operations console.
 
-The existing `get_recent_nightly_inspection_runs()`, `get_run()`,
-`get_run_result()`, and `retry_run()` methods remain bounded transport
+The existing `get_run()`
+and `get_run_result()` methods remain bounded transport
 contracts for maintained integrations. They must not create local run truth,
 submit scheduled reviews, rebuild Toolbox local snapshots, create Core
 proposals, approve changes, create a local retry queue, or write WordPress
 data.
-
-`retry_run()` requires `$input`. Under the current pause policy, a configured
-client called with a valid run ID returns `WP_Error` with code
-`cloud_feature_paused` and status `409` before signing or sending HTTP. The
-retained retry route does not imply that retry is available. Historical run
-reads are not subject to this pause.
 
 ## Signing
 
@@ -337,7 +316,8 @@ reads are not subject to this pause.
 When Cloud includes `entitlement.pro_cloud_runtime`, the addon summary preserves
 that read-only detail for local plugins that need Pro Cloud Runtime status, such
 as Nightly Site Inspection run quota, remaining runs, batch limits, result
-retention, payload modes, and quota exhaustion.
+retention, payload modes, and quota exhaustion. These are historical fields;
+`available: false` is authoritative regardless of any remaining quota.
 
 The normalized projection includes `contract_reuse` so local displays can show
 that Cloud owns runtime/detail, Toolbox owns product buttons, Core owns proposal
@@ -518,17 +498,6 @@ Toolbox AI image candidate generation. It lets Toolbox keep the editor
 recommendation UI and `image_candidate.v1` normalization while the addon owns
 Cloud credentials, signing, runtime dispatch, and Cloud error mapping.
 
-`execute_toolbox_audio_generation_runtime()` is the bounded transport seam for
-Toolbox article audio candidate generation. It lets Toolbox keep the editor
-audio candidate UX and Core-governed adoption planning while the addon owns
-Cloud credentials, signing, runtime dispatch, and Cloud error mapping.
-
-`execute_toolbox_site_ops_cloud_analysis_runtime()` is the bounded transport
-seam for optional Toolbox Site Check Cloud detail. It lets Toolbox keep the
-local Site Check product surface and `site_ops_cloud_analysis_result.v1`
-normalization while the addon owns Cloud credentials, signing, runtime
-dispatch, and Cloud error mapping.
-
 `execute_toolbox_web_search_runtime()` is the bounded transport seam for
 Toolbox managed web search evidence. It accepts `web_search.v1` request packets
 and projects them to `channel=toolbox_web_search` for Cloud
@@ -700,24 +669,6 @@ as `toolbox_featured_image`. It returns only the Cloud runtime response;
 Toolbox must still normalize generated assets into `image_candidate.v1`, and
 any media import or featured-image adoption remains with the local
 Core/Adapter/Abilities path.
-
-Toolbox audio generation input uses `contract_version=audio_generation_request.v1`
-and one supported intent: `article_narration` or `article_audio_summary`. The
-addon projects it as `channel=toolbox_audio_generation` with an allowlisted
-`source_surface`, `storage_mode=result_only`, and `policy.allow_fallback=false`.
-It returns only the Cloud runtime response; Toolbox must still normalize audio
-candidates and any media import, post meta write, or playback adoption remains
-with the Core/Adapter/Abilities path after operator review.
-
-Toolbox Site Ops Cloud analysis input uses
-`contract_version=site_ops_cloud_analysis_request.v1` and expected result
-contract `site_ops_cloud_analysis_result.v1`. The addon projects it as
-`channel=toolbox_site_ops_cloud_analysis`, `execution_pattern=whole_run_offload`,
-`storage_mode=result_only`, and `policy.allow_fallback=false`. It rejects
-generic chat/tool/stream/credential fields and requests that are not
-`runtime_detail`, `suggestion_only`, and no-write. It returns only the Cloud
-runtime response; Toolbox must still render it as review-only detail, and any
-Core proposal or WordPress write remains outside this addon transport.
 
 The optional PHP AI Client provider may call this helper only when the current
 call stack originates from a known WordPress AI plugin Ability class and maps to

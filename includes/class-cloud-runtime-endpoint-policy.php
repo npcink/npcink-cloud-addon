@@ -55,7 +55,6 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Endpoint_Policy' ) ) {
 				),
 				'GET'  => array(
 					'/v1/entitlements/current',
-					'/v1/runs/nightly-inspection/recent',
 					'/v1/customer-journey/summary',
 					'/v1/agent-feedback/summary',
 					'/v1/observability/plugin-summary',
@@ -65,19 +64,10 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Endpoint_Policy' ) ) {
 				return true;
 			}
 
-			if ( 'POST' === $method && '/v1/runtime/media/batches' === $path ) {
-				return true;
-			}
-			if ( 'GET' === $method && 1 === preg_match( '#\A/v1/runtime/media/batches/run_[0-9a-f]{32}\z#', $path ) ) {
-				return true;
-			}
 			if ( 'GET' === $method && $path === $path_only && 1 === preg_match( '#^/v1/runs/by-idempotency/[A-Za-z0-9._:-]{1,128}$#', $path_only ) ) {
 				return true;
 			}
 			if ( 'GET' === $method && 1 === preg_match( '#^/v1/runs/[A-Za-z0-9._:-]+(?:/result)?$#', $path_only ) ) {
-				return true;
-			}
-			if ( 'POST' === $method && 1 === preg_match( '#^/v1/runs/[A-Za-z0-9._:-]+/retry$#', $path_only ) ) {
 				return true;
 			}
 			if ( 'GET' === $method && $path === $path_only && 1 === preg_match( '#^/v1/runtime/media/artifacts/art_[0-9a-f]{32}/download$#', $path_only ) ) {

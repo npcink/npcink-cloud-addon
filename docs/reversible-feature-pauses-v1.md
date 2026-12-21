@@ -1,5 +1,7 @@
 # Reversible Cloud Feature Pauses v1
 
+> Historical pause design. See [current Addon boundaries](../README.md#removed-execution-paths) before using any restoration instructions.
+
 Status: active inventory + cross-repo对照 + restore roadmap, 2026-10-20.
 No plugin distribution or production deployment is implied by this document.
 

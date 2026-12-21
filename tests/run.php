@@ -87,8 +87,6 @@ require __DIR__ . '/behavior-settings-page-contract.php';
 require __DIR__ . '/behavior-ai-task-contract.php';
 require __DIR__ . '/behavior-wordpress-ai-connector-runtime.php';
 require __DIR__ . '/behavior-media-derivative.php';
-require __DIR__ . '/behavior-media-batch-transport.php';
-require __DIR__ . '/behavior-media-governance.php';
 require __DIR__ . '/behavior-image-context-evidence.php';
 require __DIR__ . '/behavior-agent-feedback.php';
 require __DIR__ . '/behavior-observability-collector.php';
