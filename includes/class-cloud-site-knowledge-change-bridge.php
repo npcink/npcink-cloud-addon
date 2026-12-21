@@ -555,7 +555,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $bytes;
 		}
 
-		private static function visible_text( $html ): ?string {
+		private static function visible_text( $html, bool $article_blocks = false ): ?string {
 			if ( ! is_string( $html ) || str_contains( $html, "\0" ) ) { return null; }
 			$dom = new DOMDocument();
 			if ( ! $dom->loadHTML( '<meta charset="utf-8"><body>' . $html . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) { return null; }
@@ -567,8 +567,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					&& ! preg_match( '/\b(hidden|hide|content_hide|screen-reader-text|d-none)\b/i', $node->getAttribute( 'class' ) ) ) { continue; }
 				$node->parentNode?->removeChild( $node );
 			}
+			// Only DOM paragraphs can end an assignment, never source newlines or <br>.
+			if ( $article_blocks ) {
+				foreach ( $xpath->query( '//text()' ) as $node ) {
+					$node->nodeValue = str_replace( "\n", ' ', (string) $node->nodeValue );
+				}
+			}
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
-				$node->appendChild( $dom->createTextNode( ' ' ) );
+				$boundary = $article_blocks && in_array( $node->nodeName, array( 'p', 'pre' ), true );
+				$node->appendChild( $dom->createTextNode( $boundary ? "\n" : ' ' ) );
 			}
 			// Some guest responses still contain unexpanded visibility shortcodes.
 			$text = $dom->textContent;
@@ -595,27 +602,42 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function article_text( $html, int $limit ): ?string {
-			$visible = self::visible_text( $html );
+			$visible = self::visible_text( $html, true );
 			if ( null === $visible ) { return null; }
-			$plain = preg_replace( '/\s+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~-----BEGIN [A-Z ]*PRIVATE KEY~i', $plain ) ) { return null; }
+			$plain = preg_replace( '/[^\S\n]+/u', ' ', $visible );
+			if ( null === $plain || 0 !== preg_match( '~-----BEGIN\s+[A-Z\s]*PRIVATE\s+KEY~iu', $plain ) ) { return null; }
 			// Match a whole literal tag, including quoted '>' characters. A comparison
 			// without a tag boundary must not eat the following tutorial text.
 			$plain = preg_replace_callback(
 				'~</?([a-z][\w:.-]*)(?=[\s/>])(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i',
 				static function ( array $tag ): string {
 					if ( 'input' === strtolower( $tag[1] ) ) { return '[已省略]'; }
-					if ( preg_match( '~password|passwd|authorization|api[_ -]?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
+					if ( preg_match( '~password|passwd|authorization|api(?:[_-]|\s+)?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
 					return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $tag[0] );
 				},
 				$plain
 			);
 			if ( null === $plain ) { return null; }
-			// Keep only the safe prefix before a credential or malformed literal tag.
-			$plain = preg_replace( '~(?:<input\b|</?[a-z][^>]*>).*$~iu', '[已省略]', $plain );
+			// A stray comparison or template fragment can match the wire HTML guard.
+			// Escape the delimiter, but never reinterpret a credential tag as public code.
+			$plain = preg_replace( '~(?:<input\b|</?[a-z][\w:.-]*(?=[\s/>])[^>]*>).*\z~isu', '[已省略]', $plain );
+			if ( null === $plain ) { return null; }
+			$plain = preg_replace( '~<(?=/?[a-z][^>]*>)~i', '&lt;', $plain );
+			if ( null === $plain ) { return null; }
+			// Resume only after a complete value. Quoted values can span blocks;
+			// ambiguous syntax and unterminated quotes retain the conservative tail mask.
+			$field = '(?:password|(authorization)|api(?:[_-]|\s+)?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
+			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
+			// Do not consume a second assignment inside a bare value. An unquoted
+			// Authorization header requires both a scheme and data in the same block.
+			$bare = '(?![^\n]*(?:Bearer[ ]*\n|' . $field . '))[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
+			$complete = '(?:' . $quoted . '|(?(1)[a-z][a-z0-9._-]*[ ]+)' . $bare . ')[ ]*(?=\n|$)';
+			$plain = preg_replace( '~' . $field . '\s*+(?:' . $complete . '|.*$)~isu', '[已省略]', $plain );
+			if ( null === $plain ) { return null; }
+			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }
 			// Keep the surrounding public text; never ship credential assignments.
-			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|(?:password|authorization|api[_ -]?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：].*$~i', '[已省略]', $plain );
+			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|' . $field . '.*$~iu', '[已省略]', $plain );
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
