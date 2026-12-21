@@ -61,8 +61,7 @@ The tiers keep the meaning they have in `cloud-addon-complexity-budget.md`:
 - Tier B — disposable compatibility: `composer run smoke:playground`.
 - Tier C — real integration: Local MySQL/Cloud smokes, browser smokes, and
   the acceptance suites (`composer run smoke:wp-ai-*`,
-  `composer run acceptance:wp-ai-provider` (`:quality` is offline legacy report replay only),
-  `composer run local:journey:inspect`), each recorded with date and
+  `composer run acceptance:wp-ai-provider` (`:quality` is offline legacy report replay only)), each recorded with date and
   environment.
 - Tier D — release and production: `composer run release:verify`, the
   WordPress.org release gate, and post-release production observation.

@@ -9,14 +9,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T09:21:17+00:00\n"
+"POT-Creation-Date: 2026-12-21T09:43:20+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:859
+#: includes/bootstrap.php:826
 #: includes/class-cloud-settings-page.php:256
 #: includes/class-cloud-settings-page.php:267
 #: includes/class-cloud-settings-page.php:268
@@ -39,65 +39,64 @@ msgstr ""
 msgid "https://cloud.npc.ink/"
 msgstr ""
 
-#: includes/bootstrap.php:157
-#: includes/bootstrap.php:214
-#: includes/bootstrap.php:244
+#: includes/bootstrap.php:183
+#: includes/bootstrap.php:213
+#: includes/bootstrap.php:296
 #: includes/bootstrap.php:327
 #: includes/bootstrap.php:358
-#: includes/bootstrap.php:389
-#: includes/bootstrap.php:412
-#: includes/bootstrap.php:428
-#: includes/bootstrap.php:450
-#: includes/bootstrap.php:537
-#: includes/bootstrap.php:561
-#: includes/bootstrap.php:569
-#: includes/bootstrap.php:577
-#: includes/bootstrap.php:585
-#: includes/bootstrap.php:593
-#: includes/bootstrap.php:609
-#: includes/bootstrap.php:617
+#: includes/bootstrap.php:381
+#: includes/bootstrap.php:397
+#: includes/bootstrap.php:419
+#: includes/bootstrap.php:506
+#: includes/bootstrap.php:530
+#: includes/bootstrap.php:538
+#: includes/bootstrap.php:546
+#: includes/bootstrap.php:554
+#: includes/bootstrap.php:562
+#: includes/bootstrap.php:578
+#: includes/bootstrap.php:586
 #: includes/class-cloud-runtime-client-factory.php:33
-#: includes/class-cloud-runtime-client.php:930
-#: includes/class-cloud-runtime-client.php:1048
+#: includes/class-cloud-runtime-client.php:871
+#: includes/class-cloud-runtime-client.php:989
 #: includes/class-cloud-site-knowledge-runtime-bridge.php:144
 msgid "Npcink Cloud is not configured."
 msgstr ""
 
-#: includes/bootstrap.php:489
+#: includes/bootstrap.php:458
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr ""
 
-#: includes/bootstrap.php:503
+#: includes/bootstrap.php:472
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr ""
 
-#: includes/bootstrap.php:511
+#: includes/bootstrap.php:480
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr ""
 
-#: includes/bootstrap.php:533
+#: includes/bootstrap.php:502
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:557
+#: includes/bootstrap.php:526
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:860
+#: includes/bootstrap.php:827
 #: includes/class-cloud-settings-page.php:313
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr ""
 
-#: includes/bootstrap.php:862
+#: includes/bootstrap.php:829
 #: includes/class-cloud-settings-page.php:324
 msgid "Connect this site"
 msgstr ""
 
-#: includes/bootstrap.php:864
+#: includes/bootstrap.php:831
 msgid "Do not show again"
 msgstr ""
 
-#: includes/bootstrap.php:890
+#: includes/bootstrap.php:857
 msgid "Settings"
 msgstr ""
 
@@ -274,10 +273,6 @@ msgstr ""
 
 #: includes/class-cloud-ai-task-contract.php:241
 msgid "AI task contract context none cannot be combined with other values."
-msgstr ""
-
-#: includes/class-cloud-customer-journey.php:228
-msgid "Cloud customer journey response did not include an accepted event count."
 msgstr ""
 
 #: includes/class-cloud-discoverability-pause.php:57
@@ -695,16 +690,16 @@ msgstr ""
 msgid "Media derivative runtime artifacts require a valid future expiry."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:328
+#: includes/class-cloud-observability-collector.php:201
 msgid "Cloud Addon settings are not verified. Monitoring uploads resume after the connection is verified again."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:369
-#: includes/class-cloud-observability-collector.php:428
+#: includes/class-cloud-observability-collector.php:239
+#: includes/class-cloud-observability-collector.php:298
 msgid "Cloud observability response did not include an accepted event count."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:404
+#: includes/class-cloud-observability-collector.php:274
 #: includes/class-cloud-settings-actions.php:410
 #: includes/class-cloud-site-knowledge-admin-actions.php:26
 #: includes/class-cloud-site-knowledge-admin-actions.php:117
@@ -714,23 +709,23 @@ msgstr ""
 msgid "Connect this site first."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:435
+#: includes/class-cloud-observability-collector.php:305
 msgid "Cloud did not accept the monitoring state projection."
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:838
+#: includes/class-cloud-observability-collector.php:708
 msgid "Core"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:843
+#: includes/class-cloud-observability-collector.php:713
 msgid "Abilities"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:848
+#: includes/class-cloud-observability-collector.php:718
 msgid "Adapter"
 msgstr ""
 
-#: includes/class-cloud-observability-collector.php:853
+#: includes/class-cloud-observability-collector.php:723
 #: includes/class-cloud-settings-page.php:257
 #: includes/class-cloud-settings-page.php:1541
 msgid "Cloud Addon"
@@ -838,78 +833,70 @@ msgstr ""
 msgid "No observability events are ready to upload."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:808
-msgid "Customer journey upload requires between 1 and 100 metadata-only events."
-msgstr ""
-
-#: includes/class-cloud-runtime-client.php:845
+#: includes/class-cloud-runtime-client.php:813
 msgid "Agent feedback requires a valid cloud_agent_feedback.v1 payload."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:903
-msgid "Customer journey cohort id is invalid."
-msgstr ""
-
-#: includes/class-cloud-runtime-client.php:948
-#: includes/class-cloud-runtime-client.php:1057
+#: includes/class-cloud-runtime-client.php:889
+#: includes/class-cloud-runtime-client.php:998
 msgid "This Cloud endpoint is not allowed by the Cloud Addon runtime contract."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:973
+#: includes/class-cloud-runtime-client.php:914
 msgid "Cloud runtime request payload could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1013
-#: includes/class-cloud-runtime-client.php:1180
-#: includes/class-cloud-runtime-client.php:1191
+#: includes/class-cloud-runtime-client.php:954
+#: includes/class-cloud-runtime-client.php:1121
+#: includes/class-cloud-runtime-client.php:1132
 msgid "Cloud runtime response exceeds the local size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1020
-#: includes/class-cloud-runtime-client.php:1192
+#: includes/class-cloud-runtime-client.php:961
+#: includes/class-cloud-runtime-client.php:1133
 msgid "Cloud runtime response was not valid JSON."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1091
-#: includes/class-cloud-runtime-client.php:1294
+#: includes/class-cloud-runtime-client.php:1032
+#: includes/class-cloud-runtime-client.php:1235
 msgid "Cloud artifact download exceeds the local preview size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1115
+#: includes/class-cloud-runtime-client.php:1056
 msgid "Enter the service address."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1145
+#: includes/class-cloud-runtime-client.php:1086
 msgid "Cloud liveness response exceeds the local size limit."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1155
+#: includes/class-cloud-runtime-client.php:1096
 msgid "Cloud liveness check failed."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1161
+#: includes/class-cloud-runtime-client.php:1102
 msgid "Cloud service is live."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1205
-#: includes/class-cloud-runtime-client.php:1243
+#: includes/class-cloud-runtime-client.php:1146
+#: includes/class-cloud-runtime-client.php:1184
 msgid "Cloud runtime request failed."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1277
+#: includes/class-cloud-runtime-client.php:1218
 msgid "Cloud runtime artifact download failed."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1561
+#: includes/class-cloud-runtime-client.php:1502
 msgid "Cloud request identifiers must use only letters, numbers, dot, underscore, colon, or hyphen and contain at most 128 characters."
 msgstr ""
 
-#: includes/class-cloud-runtime-client.php:1593
+#: includes/class-cloud-runtime-client.php:1534
 msgid "Cannot reach Npcink Cloud. Check the service address."
 msgstr ""
 
 #. translators: 1: Cloud base URL, 2: transport error.
-#: includes/class-cloud-runtime-client.php:1598
+#: includes/class-cloud-runtime-client.php:1539
 #, php-format
 msgid "Cannot connect to %1$s. Original error: %2$s"
 msgstr ""

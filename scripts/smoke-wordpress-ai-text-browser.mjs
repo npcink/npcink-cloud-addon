@@ -447,33 +447,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 add_filter(
-	'pre_update_option_npcink_cloud_addon_customer_journey_buffer',
-	static function ( $value, $old_value ) {
-		$state = get_option( ${quotedOptionName}, array() );
-		if ( ! is_array( $state ) || ${quotedToken} !== (string) ( $state['token'] ?? '' ) ) {
-			return $value;
-		}
-		$baseline = is_array( $state['journey_baseline_event_ids'] ?? null )
-			? array_fill_keys( array_map( 'strval', $state['journey_baseline_event_ids'] ), true )
-			: array();
-		$owned = is_array( $state['journey_event_ids'] ?? null )
-			? array_fill_keys( array_map( 'strval', $state['journey_event_ids'] ), true )
-			: array();
-		foreach ( is_array( $value ) ? $value : array() as $event ) {
-			$event_id = is_array( $event ) ? (string) ( $event['event_id'] ?? '' ) : '';
-			if ( '' !== $event_id && ! isset( $baseline[ $event_id ] ) ) {
-				$owned[ $event_id ] = true;
-			}
-		}
-		$state['journey_event_ids'] = array_keys( $owned );
-		update_option( ${quotedOptionName}, $state, false );
-		return $value;
-	},
-	10,
-	2
-);
-
-add_filter(
 	'pre_http_request',
 	static function ( $preempt, array $parsed_args, string $url ) {
 		$environment = wp_get_environment_type();
@@ -639,17 +612,15 @@ function installFakeProvider(token) {
 	writeFileSync(pluginPath, fakeProviderPluginSource(token, optionName, expiresAt, delayTitleCall), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
 	const state = parseJson(wpCli([
 		'eval',
-		`$baseline = array(); foreach ((array) get_option(Npcink_Cloud_Customer_Journey::BUFFER_OPTION, array()) as $event) { if (is_array($event) && '' !== (string) ($event['event_id'] ?? '')) { $baseline[] = (string) $event['event_id']; } } update_option(${phpString(optionName)}, array('token'=>${phpString(token)}, 'title_calls'=>0, 'events'=>array(), 'journey_baseline_event_ids'=>$baseline, 'journey_event_ids'=>array()), false); echo wp_json_encode(array('active'=>${phpString(token)} === (string) (get_option(${phpString(optionName)}, array())['token'] ?? ''), 'journey_baseline_event_ids'=>$baseline));`,
+		`update_option(${phpString(optionName)}, array('token'=>${phpString(token)}, 'title_calls'=>0, 'events'=>array()), false); echo wp_json_encode(array('active'=>${phpString(token)} === (string) (get_option(${phpString(optionName)}, array())['token'] ?? '')));`,
 	]), 'Fake-provider installation state');
-	assert(existsSync(pluginPath), 'Disposable fake-provider plugin is installed for this fixture only.');
+	assert(state.active === true && existsSync(pluginPath), 'Disposable fake-provider plugin is installed for this fixture only.');
 
 	return {
 		optionName,
 		pluginPath,
 		expiresAt,
 		delayTitleCall,
-		journeyRunPrefix: `run_browser_fake_${token}_`,
-		journeyBaselineEventIds: Array.isArray(state.journey_baseline_event_ids) ? state.journey_baseline_event_ids : [],
 	};
 }
 
@@ -674,105 +645,9 @@ function readFakeProviderEvidence(fakeProvider) {
 	);
 }
 
-function readQualityCorrelationEvidence(postId) {
-	return parseJson(
-		wpCli([
-			'eval',
-			`
-$post_id = ${Number(postId)};
-$expected_scopes = array();
-foreach (array('title_generation', 'content_summary', 'content_rewrite') as $task_key) {
-	$expected_scopes[$task_key] = hash_hmac('sha256', $post_id . '|' . $task_key, wp_salt('auth'));
-}
-$events = (array) get_option(Npcink_Cloud_Observability_Collector::BUFFER_OPTION, array());
-$pending = (array) get_option(Npcink_Cloud_Editor_Assist_Quality::PENDING_OPTION, array());
-$kind_counts = array();
-$task_counts = array();
-$outcome_counts = array();
-$outcome_by_task = array();
-$session_ids = array();
-$forbidden_fields = array();
-$invalid_content_storage = 0;
-$event_total = 0;
-$pending_count = 0;
-foreach ($events as $event) {
-	if (
-		!is_array($event)
-		|| 'editor_assist_quality.v2' !== (string) ($event['quality_contract'] ?? '')
-	) {
-		continue;
-	}
-	$task = (string) ($event['task_key'] ?? '');
-	if (($expected_scopes[$task] ?? '') !== (string) ($event['object_scope_hash'] ?? '')) {
-		continue;
-	}
-	++$event_total;
-	$kind = (string) ($event['event_kind'] ?? '');
-	$outcome = (string) ($event['outcome'] ?? '');
-	$kind_counts[$kind] = ($kind_counts[$kind] ?? 0) + 1;
-	$task_counts[$task] = ($task_counts[$task] ?? 0) + 1;
-	if ('' !== $outcome) {
-		$outcome_counts[$outcome] = ($outcome_counts[$outcome] ?? 0) + 1;
-		$outcome_by_task[$task][$outcome] = ($outcome_by_task[$task][$outcome] ?? 0) + 1;
-	}
-	$session_ids[(string) ($event['quality_session_id'] ?? '')] = true;
-	if ('omitted_metadata_only' !== (string) ($event['content_storage'] ?? '')) {
-		++$invalid_content_storage;
-	}
-	foreach (array('prompt', 'content', 'output_text', 'post_id', 'actor_id', 'user_id', 'secret', 'authorization') as $field) {
-		if (array_key_exists($field, $event)) {
-			$forbidden_fields[$field] = true;
-		}
-	}
-}
-foreach ($pending as $record) {
-	if (is_array($record) && $post_id === absint($record['post_id'] ?? 0)) {
-		++$pending_count;
-	}
-}
-ksort($kind_counts);
-ksort($task_counts);
-ksort($outcome_counts);
-ksort($outcome_by_task);
-foreach ($outcome_by_task as &$task_outcomes) {
-	ksort($task_outcomes);
-}
-unset($task_outcomes);
-ksort($forbidden_fields);
-echo wp_json_encode(array(
-	'event_total' => $event_total,
-	'session_total' => count($session_ids),
-	'pending_count' => $pending_count,
-	'kind_counts' => $kind_counts,
-	'task_counts' => $task_counts,
-	'outcome_counts' => $outcome_counts,
-	'outcome_by_task' => $outcome_by_task,
-	'invalid_content_storage' => $invalid_content_storage,
-	'forbidden_fields' => array_keys($forbidden_fields),
-));
-`,
-		]),
-		'Editor-assist quality correlation evidence'
-	);
-}
-
 function removeFakeProvider(fakeProvider) {
 	let optionDeleted = false;
-	let journeyEventsRemoved = 0;
 	try {
-		const baselineEventIds = fakeProvider.journeyBaselineEventIds.map((eventId) => String(eventId));
-		const journeyRunPrefix = fakeProvider.journeyRunPrefix;
-		const journeyCleanup = parseJson(
-			wpCli([
-				'eval',
-				`$baseline = json_decode(${phpString(JSON.stringify(baselineEventIds))}, true); $baseline = is_array($baseline) ? array_fill_keys($baseline, true) : array(); $prefix = ${phpString(journeyRunPrefix)}; $fake_state = get_option(${phpString(fakeProvider.optionName)}, array()); $owned = is_array($fake_state['journey_event_ids'] ?? null) ? array_fill_keys(array_map('strval', $fake_state['journey_event_ids']), true) : array(); $events = get_option(Npcink_Cloud_Customer_Journey::BUFFER_OPTION, array()); $events = is_array($events) ? $events : array(); $remaining = array(); $removed = 0; foreach ($events as $event) { $event_id = is_array($event) ? (string) ($event['event_id'] ?? '') : ''; $run_id = is_array($event) ? (string) ($event['run_id'] ?? '') : ''; if (isset($owned[$event_id]) || ('' !== $prefix && 0 === strpos($run_id, $prefix))) { ++$removed; continue; } $remaining[] = $event; } update_option(Npcink_Cloud_Customer_Journey::BUFFER_OPTION, $remaining, false); $remaining_ids = array_fill_keys(array_filter(array_map(static function ($event) { return is_array($event) ? (string) ($event['event_id'] ?? '') : ''; }, $remaining)), true); echo wp_json_encode(array('removed'=>$removed, 'remaining'=>count($remaining), 'expected_baseline'=>count($baseline), 'baseline_preserved'=>0 === count(array_diff_key($baseline, $remaining_ids))));`,
-			]),
-			'Fake-provider customer-journey cleanup'
-		);
-		journeyEventsRemoved = Number(journeyCleanup.removed || 0);
-		if (journeyCleanup.baseline_preserved !== true) {
-			throw new Error('Disposable fake-provider cleanup did not preserve the pre-existing customer-journey buffer.');
-		}
 		const result = parseJson(
 			wpCli([
 				'eval',
@@ -787,46 +662,7 @@ function removeFakeProvider(fakeProvider) {
 		}
 	}
 
-	return { optionDeleted, pluginDeleted: !existsSync(fakeProvider.pluginPath), journeyEventsRemoved };
-}
-
-function fixtureQualityCleanupSource(postId) {
-	assert(Number.isSafeInteger(postId) && postId > 0, 'Quality cleanup requires an exact positive fixture ID.');
-	return `
-$post_id = ${postId};
-$scopes = array();
-foreach (array('title_generation', 'content_summary', 'content_rewrite') as $task) {
-	$scopes[] = hash_hmac('sha256', $post_id . '|' . $task, wp_salt('auth'));
-}
-$removed = array();
-foreach (array(
-	Npcink_Cloud_Observability_Collector::BUFFER_OPTION => 'events',
-	Npcink_Cloud_Editor_Assist_Quality::PENDING_OPTION => 'pending',
-) as $option => $kind) {
-	$records = get_option($option, null);
-	$removed[$kind] = 0;
-	if (!is_array($records)) { continue; }
-	$remaining = array();
-	foreach ($records as $record) {
-		$owned = is_array($record) && ('pending' === $kind
-			? $post_id === (int) ($record['post_id'] ?? 0)
-			: 'editor_assist_quality.v2' === ($record['quality_contract'] ?? '')
-				&& in_array($record['object_scope_hash'] ?? '', $scopes, true));
-		if ($owned) { ++$removed[$kind]; } else { $remaining[] = $record; }
-	}
-	if ($removed[$kind] > 0) {
-		update_option($option, $remaining, false);
-		if (get_option($option) !== $remaining) {
-			throw new RuntimeException('Fixture quality cleanup verification failed.');
-		}
-	}
-}
-echo wp_json_encode($removed);
-`;
-}
-
-function cleanupFixtureQuality(postId) {
-	return parseJson(wpCli(['eval', fixtureQualityCleanupSource(postId)]), 'Fixture quality cleanup');
+	return { optionDeleted, pluginDeleted: !existsSync(fakeProvider.pluginPath) };
 }
 
 function localBaseUrl(rawValue) {
@@ -1399,7 +1235,7 @@ Set WP_AI_TEXT_EXPECT_CREDIT_DELTA=8 to add the deterministic signed-entitlement
 before/after assertion for the three real Provider calls.
 Set WP_AI_TEXT_VALIDATE_PROVIDER_QUALITY=1 for a real-Provider technical checkpoint
 that fails before dispatch unless metadata-only monitoring is enabled and then
-verifies the three generated suggestions and their three local-save outcomes.
+checks explicit editor saves, not legacy telemetry or inferred adoption.
 This mode also requires WP_AI_TEXT_PROVIDER_LEDGER_PLAN with one bounded ledger
 experiment and unique title_generation, content_summary, and content_rewrite dispatches.
 Set WP_AI_TEXT_PROVIDER_LEDGER_PYTHON to an explicit Python executable when the
@@ -1475,6 +1311,10 @@ if (cliMode === 'help') {
 	console.log(usage());
 	process.exit(0);
 }
+if (env('WP_AI_TEXT_VALIDATE_QUALITY') === '1') {
+	console.error('FAIL: Legacy quality correlation is retired. No fixture or provider dispatch.');
+	process.exit(2);
+}
 if (cliMode === 'preflight') {
 	runPreflightOnly();
 }
@@ -1486,10 +1326,8 @@ const failureScreenshotPath = resolve(env('WP_AI_TEXT_FAILURE_SCREENSHOT', `${ar
 const summaryPath = env('WP_AI_TEXT_SUMMARY_PATH', '');
 const fakeProviderMode = env('WP_AI_TEXT_FAKE_PROVIDER') === '1';
 const scenarioMode = env('WP_AI_TEXT_SCENARIO', '');
-const qualityValidationMode = env('WP_AI_TEXT_VALIDATE_QUALITY') === '1';
 const providerQualityValidationMode = env('WP_AI_TEXT_VALIDATE_PROVIDER_QUALITY') === '1';
 const providerLedgerPlanRaw = env('WP_AI_TEXT_PROVIDER_LEDGER_PLAN');
-const qualityEvidenceMode = qualityValidationMode || providerQualityValidationMode;
 const expectedCreditDeltaRaw = env('WP_AI_TEXT_EXPECT_CREDIT_DELTA');
 const expectedCreditDelta = expectedCreditDeltaRaw === '' ? 0 : Number(expectedCreditDeltaRaw);
 const creditAssertionMode = expectedCreditDeltaRaw !== '';
@@ -1498,10 +1336,6 @@ if (
 	&& expectedCreditDelta !== 8
 ) {
 	console.error('FAIL: WP_AI_TEXT_EXPECT_CREDIT_DELTA supports only the reviewed value 8.');
-	process.exit(2);
-}
-if (qualityValidationMode && providerQualityValidationMode) {
-	console.error('FAIL: Select only one quality-correlation validation mode.');
 	process.exit(2);
 }
 if (scenarioMode !== '' && !['cancel-reload', 'concurrent-tabs', 'permission-denied'].includes(scenarioMode)) {
@@ -1550,7 +1384,6 @@ let cleanupDeleted = false;
 let fakeProvider = null;
 let fakeProviderEvidence = null;
 let fakeProviderCleanup = { optionDeleted: false, pluginDeleted: false };
-let qualityCorrelationEvidence = null;
 let titleFlowStartedAt = 0;
 let titleFirstSuggestionAt = 0;
 let titleInsertedAt = 0;
@@ -1570,10 +1403,6 @@ try {
 	const readiness = preflight();
 	assertReadiness(baseUrl, readiness);
 	aiVersion = readiness.ai_version;
-	if (qualityValidationMode) {
-		assert(fakeProviderMode, 'Quality-correlation validation requires fake-provider mode.');
-		assert(readiness.monitoring_enabled === true, 'Quality-correlation validation requires verified metadata-only monitoring.');
-	}
 	if (providerQualityValidationMode) {
 		assert(!fakeProviderMode, 'Real quality-correlation validation requires configured Cloud Provider mode.');
 		assert(
@@ -2158,75 +1987,6 @@ try {
 			'Fake-provider evidence: all three editor tasks remain internal, result-only, suggestion-only, and network-preempted.'
 		);
 	}
-	if (qualityEvidenceMode) {
-		qualityCorrelationEvidence = readQualityCorrelationEvidence(postId);
-	}
-	if (qualityValidationMode) {
-		assert(
-			qualityCorrelationEvidence.event_total === 9
-			&& qualityCorrelationEvidence.session_total === 3
-			&& qualityCorrelationEvidence.pending_count === 0,
-			'Quality evidence: four successful generations, one superseded generation, and three outcomes resolve into three complete editor sessions.'
-		);
-		assert(
-			qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.generation.presented'] === 4
-			&& qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.generation.repeated'] === 1
-			&& qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.generation.superseded'] === 1
-			&& qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.outcome.observed'] === 3,
-			'Quality evidence: completed, Regenerate, and local-save event counts are complete.'
-		);
-		assert(
-			qualityCorrelationEvidence.task_counts?.title_generation === 5
-			&& qualityCorrelationEvidence.task_counts?.content_summary === 2
-			&& qualityCorrelationEvidence.task_counts?.content_rewrite === 2
-			&& qualityCorrelationEvidence.outcome_by_task?.title_generation?.saved_after_generation_unmatched === 1
-			&& qualityCorrelationEvidence.outcome_by_task?.content_summary?.saved_exact_output === 1
-			&& qualityCorrelationEvidence.outcome_by_task?.content_rewrite?.saved_exact_output === 1,
-			'Quality evidence: title editing, summary adoption, and rewrite adoption are classified by task.'
-		);
-		assert(
-			qualityCorrelationEvidence.invalid_content_storage === 0
-			&& Array.isArray(qualityCorrelationEvidence.forbidden_fields)
-			&& qualityCorrelationEvidence.forbidden_fields.length === 0,
-			'Quality evidence: Cloud-bound correlation contains only metadata and omits content and local identities.'
-		);
-	}
-	if (providerQualityValidationMode) {
-		assert(
-			qualityCorrelationEvidence.event_total === 6
-			&& qualityCorrelationEvidence.session_total === 3
-			&& qualityCorrelationEvidence.pending_count === 0,
-			'Real quality evidence: three successful generations resolve into three complete editor sessions.'
-		);
-		assert(
-			qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.generation.presented'] === 3
-			&& (qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.generation.repeated'] || 0) === 0
-			&& qualityCorrelationEvidence.kind_counts?.['addon.editor_assist.outcome.observed'] === 3,
-			'Real quality evidence: each generated suggestion has one metadata-only local-save outcome.'
-		);
-		assert(
-			qualityCorrelationEvidence.task_counts?.title_generation === 2
-			&& qualityCorrelationEvidence.task_counts?.content_summary === 2
-			&& qualityCorrelationEvidence.task_counts?.content_rewrite === 2
-			&& qualityCorrelationEvidence.outcome_by_task?.title_generation?.saved_exact_output === 1
-			&& qualityCorrelationEvidence.outcome_by_task?.content_summary?.saved_exact_output === 1
-			&& qualityCorrelationEvidence.outcome_by_task?.content_rewrite?.saved_exact_output === 1,
-			'Real quality evidence: title, summary, and rewrite adoption are classified independently.'
-		);
-		assert(
-			qualityCorrelationEvidence.invalid_content_storage === 0
-			&& Array.isArray(qualityCorrelationEvidence.forbidden_fields)
-			&& qualityCorrelationEvidence.forbidden_fields.length === 0,
-			'Real quality evidence: Cloud-bound correlation contains only metadata and omits content and local identities.'
-		);
-	}
-	if (qualityEvidenceMode) {
-		qualityCorrelationEvidence = {
-			validated: true,
-			mode: providerQualityValidationMode ? 'configured_cloud_provider' : 'local_fake_provider',
-			...qualityCorrelationEvidence,
-		};
-	}
 	if (creditAssertionMode) {
 		creditAfter = readAiCreditSummary('AI-credit result');
 		const usedDelta = creditAfter.used - creditBefore.used;
@@ -2290,9 +2050,6 @@ try {
 			time_to_first_suggestion_ms: Math.max(0, titleFirstSuggestionAt - titleFlowStartedAt),
 			insert_to_save_ms: Math.max(0, titleSaveCompletedAt - titleInsertedAt),
 		},
-		quality_correlation_evidence: qualityEvidenceMode ? qualityCorrelationEvidence : {
-			validated: false,
-		},
 		ai_credit_evidence: creditAssertionMode ? {
 			validated: true,
 			expected_delta: expectedCreditDelta,
@@ -2334,10 +2091,6 @@ try {
 	}
 	if (fakeProvider) {
 		try {
-			if (postId > 0) {
-				cleanupFixtureQuality(postId);
-				pass('Fixture-scoped quality buffer and pending records were removed before upload isolation ended.');
-			}
 			fakeProviderCleanup = removeFakeProvider(fakeProvider);
 			if (!fakeProviderCleanup.optionDeleted || !fakeProviderCleanup.pluginDeleted) {
 				throw new Error('Disposable fake-provider state was not fully removed.');
@@ -2398,7 +2151,6 @@ if (failure) {
 		content_fields_recorded: false,
 		option_deleted: fakeProviderMode ? fakeProviderCleanup.optionDeleted : true,
 		plugin_deleted: fakeProviderMode ? fakeProviderCleanup.pluginDeleted : true,
-		journey_events_removed: fakeProviderMode ? fakeProviderCleanup.journeyEventsRemoved : 0,
 	};
 	const encodedSummary = JSON.stringify(machineSummary);
 	if (summaryPath) {

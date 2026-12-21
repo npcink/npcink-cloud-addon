@@ -21,7 +21,6 @@
     "ai:i18n:audit": "@php scripts/audit-ai-plugin-localization.php",
     "ai:i18n:check": "@php scripts/audit-ai-plugin-localization.php --strict-ui",
     "local:runtime": "@php scripts/describe-local-runtime.php",
-    "local:journey:inspect": "sh scripts/wp-cli-local.sh --require WP_EXPECTED_SITE_URL scripts/inspect-natural-journey.php",
     "smoke:wp-ai-abilities": "sh scripts/wp-cli-local.sh scripts/smoke-wordpress-ai-abilities.php",
     "acceptance:wp-ai-provider": "sh scripts/wp-cli-local.sh scripts/smoke-wordpress-ai-provider-acceptance.php",
     "acceptance:wp-ai-provider:quality": "bash scripts/evaluate-wordpress-ai-provider-acceptance.sh",

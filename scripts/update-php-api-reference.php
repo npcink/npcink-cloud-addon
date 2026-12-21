@@ -26,7 +26,6 @@ require_once MACA_TEST_ROOT . '/includes/bootstrap.php';
 		'is_configured',
 		'get_connection_state',
 		'get_manual_readiness_result',
-		'get_customer_journey_summary',
 		'pull_media_artifact',
 		'acknowledge_media_artifact_delivery',
 		'dispatch_media_derivative_cloud_request',

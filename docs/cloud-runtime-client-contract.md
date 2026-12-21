@@ -37,7 +37,6 @@ not by itself make a WordPress hook or an internal helper part of the public API
 npcink_cloud_addon_is_configured(): bool
 npcink_cloud_addon_get_connection_state(): array
 npcink_cloud_addon_get_manual_readiness_result(): array
-npcink_cloud_addon_get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '')
 npcink_cloud_addon_pull_media_artifact(string $artifact_id, string $trace_id = '')
 npcink_cloud_addon_acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string $trace_id = '')
 npcink_cloud_addon_dispatch_media_derivative_cloud_request(array $ability_response, array $source_artifact, string $trace_id = '', string $idempotency_key = '', array $watermark_artifact = [], string $processing_purpose = '')
@@ -114,7 +113,6 @@ execute_wordpress_ai_connector_runtime(array $request, string $trace_id = '', st
 execute_wordpress_ai_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 get_agent_feedback_summary(int $window_hours = 24, string $trace_id = '')
 get_current_entitlement(string $trace_id = '')
-get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '', string $trace_id = '')
 get_observability_summary(int $window_hours = 24, string $trace_id = '')
 get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
@@ -125,7 +123,6 @@ probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
-send_customer_journey_events(array $events, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
 upload_media_artifact(array $file, string $trace_id = '', string $idempotency_key = '')
 upload_wordpress_ai_alt_text_source(array $file, string $trace_id = '', string $idempotency_key = '')
@@ -240,8 +237,6 @@ operator authorization and the Addon does not store task associations.
 | `send_agent_feedback_event()` | `POST /v1/agent-feedback/events` |
 | `get_agent_feedback_summary()` | `GET /v1/agent-feedback/summary` |
 | `get_observability_summary()` | `GET /v1/observability/plugin-summary` |
-| `send_customer_journey_events()` | `POST /v1/customer-journey/events` |
-| `get_customer_journey_summary()` | `GET /v1/customer-journey/summary` |
 
 ## Diagnostics Surface
 

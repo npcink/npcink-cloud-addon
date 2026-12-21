@@ -41,9 +41,9 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `cloud-runtime-client-contract.md` — signed transport client contract.
 - [WordPress AI standard connector](wordpress-ai-standard-connector-contract-v1.md) — local default, retired implementations and recovery.
 - `ai-task-runtime-contract-v1.md` — AI task runtime payload contract.
-- `customer-journey-transport-v1.md` — customer-journey event transport.
-- `editor-assist-quality-correlation-v1.md` — editor assist quality seam.
-- [Editor native feedback](editor-native-feedback-v1.md) — local feedback transport contract.
+- `customer-journey-transport-v1.md` — retired journey transport archive.
+- `editor-assist-quality-correlation-v1.md` — retired quality correlation archive.
+- [Editor native feedback](editor-native-feedback-v1.md) — retired native feedback archive.
 - `site-knowledge-vector-operations.md` — Site Knowledge vector operations.
 - [Native media search: development transport](native-media-search.md)
 - `site-knowledge-full-index-delivery.md` — full-index delivery flow.

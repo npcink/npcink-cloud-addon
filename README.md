@@ -17,7 +17,7 @@ Cloud runtimes reject v2 rather than silently claiming spacing-only success.
 
 Standalone WordPress plugin for connecting a local Npcink installation to `npcink-cloud`.
 
-The addon is a thin Cloud connector. It stores the Cloud Base URL and the Cloud API Key signing credentials returned by Cloud site authorization, sends signed runtime requests, reads health and entitlement status, transports opt-in metadata-only plugin observability, customer journey, and Agent feedback data, bridges public Site Knowledge change hints to Cloud, and exposes a minimal PHP interface for local plugins. Signing credentials are persisted as one authenticated encrypted envelope rather than plaintext option fields.
+The addon is a thin Cloud connector. It stores the Cloud Base URL and the Cloud API Key signing credentials returned by Cloud site authorization, sends signed runtime requests, reads health and entitlement status, transports opt-in metadata-only plugin observability and Agent feedback data, bridges public Site Knowledge change hints to Cloud, and exposes a minimal PHP interface for local plugins. Signing credentials are persisted as one authenticated encrypted envelope rather than plaintext option fields.
 
 Cross-project platform coordination starts from
 `docs/platform/README.md` in the `npcink-workflow-toolbox` repository. This
@@ -51,8 +51,8 @@ pause flag cannot restore these transports.
 - [媒体同步验收与复盘](docs/media-source-sync-retrospective-2026-11-12.md)汇总删除、
   漏通知、许可关闭和三次失败恢复的实测，区分测试站、生产与未验证事项。
 
-- [Editor native feedback](docs/editor-native-feedback-v1.md) defines exact-save
-  adoption, consent/privacy boundaries, bounded retry and controlled verification.
+- [Retired editor feedback](docs/editor-native-feedback-v1.md) archives the old
+  save correlation. Native generation is not adoption evidence.
 
 - [插件上报接通与验证交接（2026-09-11）](docs/observability-producer-handoff-2026-09-11.md)
   records producer hooks, consent boundaries, real delivery evidence, and remaining trial acceptance.
@@ -100,10 +100,6 @@ The addon owns:
 - Bounded Agent feedback event transport and read-only quality projection:
   - `POST /v1/agent-feedback/events`
   - `GET /v1/agent-feedback/summary`
-- Opt-in privacy-safe customer journey transport and manual summary read:
-  - `POST /v1/customer-journey/events`
-  - `GET /v1/customer-journey/summary`
-  - [Customer journey transport contract](docs/customer-journey-transport-v1.md)
 - Site Knowledge public content change bridge through `POST /v1/runtime/execute`, including a bounded settings-page status and manual public refresh transport.
 - Toolbox Site Knowledge runtime bridge through `POST /v1/runtime/execute`.
 - No dedicated Nightly Inspection history list; the addon retains bounded runtime transport methods for maintained integrations without exposing a WordPress run console.
@@ -193,7 +189,6 @@ the WordPress caller; follow the [caller authorization contract](docs/cloud-runt
 npcink_cloud_addon_is_configured(): bool
 npcink_cloud_addon_get_connection_state(): array
 npcink_cloud_addon_get_manual_readiness_result(): array
-npcink_cloud_addon_get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '')
 npcink_cloud_addon_pull_media_artifact(string $artifact_id, string $trace_id = '')
 npcink_cloud_addon_acknowledge_media_artifact_delivery(string $artifact_id, array $payload, string $trace_id = '')
 npcink_cloud_addon_dispatch_media_derivative_cloud_request(array $ability_response, array $source_artifact, string $trace_id = '', string $idempotency_key = '', array $watermark_artifact = [], string $processing_purpose = '')
@@ -257,7 +252,6 @@ execute_wordpress_ai_connector_runtime(array $request, string $trace_id = '', st
 execute_wordpress_ai_image_generation_runtime(array $request, string $trace_id = '', string $idempotency_key = '')
 get_agent_feedback_summary(int $window_hours = 24, string $trace_id = '')
 get_current_entitlement(string $trace_id = '')
-get_customer_journey_summary(int $window_hours = 24, string $cohort_id = '', string $trace_id = '')
 get_observability_summary(int $window_hours = 24, string $trace_id = '')
 get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
@@ -268,7 +262,6 @@ probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
-send_customer_journey_events(array $events, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
 upload_media_artifact(array $file, string $trace_id = '', string $idempotency_key = '')
 upload_wordpress_ai_alt_text_source(array $file, string $trace_id = '', string $idempotency_key = '')
@@ -566,22 +559,6 @@ media bytes, raw request/response payloads, provider credentials, Cloud API
 secrets, passwords, cookies, nonces, Authorization headers, database names,
 table names, or filesystem paths.
 
-The customer-journey subset records only supported editor steps such as
-generation start, success, failure, retry, acceptance, save, and abandonment.
-It excludes raw WordPress user and post ids, email addresses, URLs, DOM data,
-and free-form error messages. Signed uploads are associated with the configured
-Cloud site for diagnosis, but are not used for advertising, individual user
-scoring, automatic approval, or automatic WordPress content changes.
-
-Normal production operation does not require a cohort tag: every signed event
-is already associated with the authenticated Cloud site. For an explicitly
-controlled experiment, an operator may optionally set
-`NPCINK_CLOUD_ADDON_CUSTOMER_JOURNEY_COHORT_ID` on the participating sites.
-Valid values are 1-64 characters from letters, digits, `.`, `_`, `:`, and `-`;
-they must not encode editor, account, site, article, prompt, or content
-identity. The optional tag is projected only on new customer-journey events and
-allows the existing Cloud summary to isolate that experiment from other data.
-It is not part of the normal production-user setup.
 
 Cloud observability summaries are dashboard projections only. They must not be
 used to approve proposals, change Core status, execute WordPress writes, or
