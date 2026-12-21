@@ -1989,7 +1989,8 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( ! str_contains( $project->invoke( null, $sample . ' api_key=unsafe', 500 ), 'unsafe' ), 'Native: redact assignments even next to code.' );
 	maca_assert( 'before [已省略] after' === $project->invoke( null, 'before &lt;input value="a&gt;b" type="password"&gt; after', 500 ), 'Native: quoted angle brackets do not disclose attribute values or discard the tutorial.' );
 	maca_assert( 'before [已省略]' === $project->invoke( null, 'before &lt;input value="unfinished', 500 ), 'Native: drop an incomplete input without losing the public prefix.' );
-	foreach ( array( '&lt;password&gt;SYNTHETIC_ONLY&lt;/password&gt;', '&lt;input value="SYNTHETIC_ONLY" type="PASSWORD"&gt;', '&lt;api_key&gt;SYNTHETIC_ONLY&lt;/api_key&gt;' ) as $literal ) {
+	maca_assert( 'a<b 时，计算 token 数量。后文应当保留。' === $project->invoke( null, 'a&lt;b 时，计算 token 数量。后文应当保留。', 500 ), 'Native: a comparison is not a literal credential tag.' );
+	foreach ( array( '&lt;add note="a&gt;b" key="password" value="SYNTHETIC_ONLY"/&gt;', '&lt;password&gt;SYNTHETIC_ONLY&lt;/password&gt;', '&lt;input value="SYNTHETIC_ONLY" type="PASSWORD"&gt;', '&lt;api_key&gt;SYNTHETIC_ONLY&lt;/api_key&gt;' ) as $literal ) {
 		foreach ( array( 500, 49500 ) as $limit ) {
 			maca_assert( ! str_contains( (string) $project->invoke( null, $sample . $literal, $limit ), 'SYNTHETIC_ONLY' ), 'Native: protect literal credential markup before title or body delivery.' );
 		}
