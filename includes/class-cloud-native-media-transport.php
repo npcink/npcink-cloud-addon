@@ -118,7 +118,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** No paths, URLs or user-supplied image bytes accepted. */
-	private static function source( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): string {
+	private static function source( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null, bool $allow_new_editor = false ): string {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
@@ -133,11 +133,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		return self::pinned_file( $id, $pin, $observed_file, $source, $normalized ) ?? '';
+		return self::pinned_file( $id, $pin, $observed_file, $source, $normalized, $allow_new_editor ) ?? '';
 	}
 
 	/** Null means unavailable, not a proven replacement permitting a withdrawal. */
-	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): ?string {
+	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null, bool $allow_new_editor = false ): ?string {
 		$file = get_attached_file( $id, true );
 		$base = wp_get_upload_dir()['basedir'] ?? '';
 		if ( ! $file || ! $base || wp_is_stream( $file ) || wp_is_stream( $base ) ) {
@@ -192,7 +192,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 		}
 		$name = null;
 		$input = $editor ? '' : self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
-		if ( '' === $input && ( ! $pin || $editor ) ) {
+		if ( '' === $input && ( $allow_new_editor || $editor ) ) {
 			$info = @getimagesizefromstring( $bytes );
 			if ( $info && ( ! $direct || $info[0] * $info[1] > 16000000 ) ) {
 				$name = 'core-editor-v1';
@@ -410,7 +410,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return null;
 			}
 		}
-		$bytes = self::source( $id, null, $observed_file, $source, $normalized );
+		// A new resampling path can change the JPEG even when only mtime changed.
+		// A large primary with an uncertain prior still needs a verified WP size.
+		$allow_new_editor = ! $prior || 'replaced' === $state;
+		$bytes = self::source( $id, null, $observed_file, $source, $normalized, $allow_new_editor );
 		if ( '' === $bytes ) {
 			return null;
 		}

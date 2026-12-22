@@ -409,3 +409,25 @@ maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before + 1, 
 $probe_only = false;
 $memory_budget = 32 * 1048576;
 maca_assert( null === $media_class::fingerprint( 8 ), 'Ordinary GD decode respects the same reserve.' );
+
+// A changed timestamp alone must not switch a pinned 1024px sibling to Core.
+$memory_budget = 268435456;
+$picture( 7, 'drift', 0x70ab40, 0 );
+$master = imagecreatefrompng( $files[7] );
+for ( $x = 0; $x < 3000; $x += 17 ) {
+	imageline( $master, $x, 0, $x, 1499, 0x220033 );
+}
+imagepng( $master, $files[7], 0 );
+touch( $files[7], time() - 10 );
+$sub = $folder . '/drift-1024x512.png';
+imagepng( imagescale( $master, 1024, 512 ), $sub );
+unset( $master );
+clearstatcache();
+$thumbnail_meta[7]['filesize'] = filesize( $files[7] );
+$thumbnail_meta[7]['sizes'] = array( 'large' => array( 'file' => basename( $sub ), 'width' => 1024, 'height' => 512, 'mime-type' => 'image/png', 'filesize' => filesize( $sub ) ) );
+$grant['items'][7] = $media_class::fingerprint( 7 );
+maca_assert( ! empty( $grant['items'][7] ), 'Pin the full-frame 1024px intermediate before timestamp drift.' );
+update_option( $key, $grant );
+$before = $loads;
+touch( $files[7], time() + 5 );
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before && get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 'Timestamp drift cannot propose a replacement through another resampling path.' );
