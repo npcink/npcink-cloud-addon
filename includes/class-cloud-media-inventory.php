@@ -224,6 +224,8 @@ final class Npcink_Cloud_Media_Inventory {
 		}
 		return array(
 			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
+			'renew_fence' => ( $grant['upload_blocked_generation'] ?? null ) === $grant['generation']
+				|| Npcink_Cloud_Native_Media_Transport::needs_rotation( $scope, $grant['generation'] ),
 			'items' => (object) $items, 'skip' => $skip, 'limit' => $next > 0,
 			'before_id' => $before_id, 'next_before_id' => $next, 'recovery_ids' => $recovery_ids,
 			// limit describes discovery only. A partial grant never returns a snapshot.

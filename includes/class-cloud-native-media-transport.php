@@ -223,6 +223,12 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return 'npcink_cloud_native_media_revoked_' . hash( 'sha256', $scope . '|' . $generation );
 	}
 
+	/** Read-only inventory signal. Only a verified host reconciliation can rotate the grant. */
+	public static function needs_rotation( string $scope, string $generation ): bool {
+		$key = self::fence( $scope, $generation );
+		return isset( self::$withdrawn[ $key ] ) || false !== get_option( $key, false );
+	}
+
 	/** Block reentrant delivery even when both durable writes fail. */
 	private static array $withdrawn = array();
 
