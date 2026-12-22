@@ -161,24 +161,22 @@ test('failed background reads keep the last status, never show server diagnostic
 	}
 });
 
-test('monitoring prompt uses native modal where supported and Escape submits only the existing decline action', () => {
-	let declined = 0;
-	let shown = 0;
-	const no = { click() { declined++; } };
-	const dialog = node();
-	dialog.querySelector = selector => '[data-npcink-monitoring-decline]' === selector ? no : null;
-	dialog.removeAttribute = name => assert.equal(name, 'open');
-	const nodes = { '.npcink-cloud-monitoring-consent': dialog };
-	run('admin-permissions.js', nodes, {}, []);
-	assert.equal(dialog.listeners.cancel, undefined, 'without showModal the two server-rendered forms stay available inline');
-	dialog.showModal = () => { shown++; };
-	run('admin-permissions.js', nodes, {}, []);
-	assert.equal(shown, 1);
-	assert.equal(declined, 0);
-	let prevented = false;
-	dialog.listeners.cancel({ preventDefault() { prevented = true; } });
-	assert.equal(prevented, true);
-	assert.equal(declined, 1);
+test('recovery submits only the current valid browser address, not a stale default', () => {
+	const recovery = node(), button = node(), address = node();
+	button.disabled = true;
+	recovery.querySelector = () => button;
+	recovery.elements = { base_url: node() };
+	address.reportValidity = () => !!address.value;
+	run('admin-permissions.js', { '#npcink-cloud-recovery': recovery, '#npcink-cloud-base-url': address }, {}, []);
+	assert.equal(button.disabled, false);
+	let blocked = false;
+	recovery.listeners.submit({ preventDefault() { blocked = true; } });
+	assert.equal(blocked, true);
+	for (const url of ['https://one.example', 'https://two.example']) {
+		address.value = url;
+		recovery.listeners.submit({ preventDefault: assert.fail });
+		assert.equal(recovery.elements.base_url.value, url);
+	}
 });
 
 test('usage refresh moves quota warnings, dates and image capacity together, and labels retained data on failure', async () => {
@@ -270,4 +268,33 @@ test('delivery follows visible Core heartbeats only and stops on completion', ()
 	events['heartbeat-send']({}, after);
 	assert.deepEqual(after, {});
 	assert.equal(result.calls(), 0);
+});
+
+test('concurrent usage failures share one retry; a partial recovery restores the remaining control', async () => {
+	const container = node(), credits = node('Retry credits'), usage = node(), status = node('Usage failed');
+	container.dataset.npcinkEntitlementState = 'stale';
+	const plan = node('Pro');
+	container.querySelector = key => ({ '[data-npcink-entitlement-summary]': plan, '[data-npcink-entitlement-retry]': credits }[key]);
+	let reads = 0;
+	usage.click = () => { reads++; };
+	const nodes = {
+		'[data-npcink-entitlement-state]': container,
+		'[data-npcink-entitlement-retry]': credits,
+		'[data-npcink-site-knowledge-status-retry]': usage,
+		'[data-npcink-site-knowledge-read-status]': status,
+	};
+	const result = run('admin-entitlement.js', nodes, { npcinkCloudEntitlement: { ...config, retryBothLabel: 'Retry both' } }, [
+		new Error('offline'), { success: true, data: { label: 'Plan', state: 'fresh' } },
+	]);
+	await settle();
+	assert.equal(credits.textContent, 'Retry both');
+	assert.equal(usage.hidden, true);
+	assert.equal(status.hidden, true);
+	await credits.listeners.click();
+	assert.equal(reads, 1);
+	assert.equal(result.calls(), 2);
+	assert.equal(credits.hidden, true);
+	assert.equal(credits.textContent, 'Retry credits');
+	assert.equal(usage.hidden, false);
+	assert.equal(status.hidden, false);
 });

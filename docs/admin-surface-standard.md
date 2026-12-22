@@ -55,8 +55,8 @@ Cloud Base URL must use HTTPS except for exact local development hosts
 local environment (or the local-development constant opts in). The environment default is
 `http://localhost:8010/` for local WordPress environments and
 `https://cloud.npc.ink/` otherwise. Manual address and recovery code entry live only in
-`Developer settings`, collapsed inline on Connect and Connection for administrators.
-A changed address cannot reuse an existing key. The separate folded browser
+`Developer settings`, linked from Connect and folded inline on Manage connection for administrators. Share one editable address, with a separate, initially collapsed recovery form.
+A changed address cannot reuse an existing key. The separate browser
 authorization form changes only the authorization target for a
 compatible Npcink Cloud deployment; it must not save partial credentials before
 authorization completes and must not manage Cloud sites, keys, billing, models,
@@ -192,7 +192,7 @@ Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
   JS/no-JS confirmation and nonce checks, and distinguish disconnect in red.
 - Rechecking returns to its originating Checks or Connection tab; only those
   two local return destinations are accepted.
-- Only Developer settings folds the recovery form. The legacy developer URL expands it inline.
+- Only Developer settings folds the recovery form. The developer URL opens the same controls without requiring a prior connection.
   No new options, transport calls, or control-plane ownership are introduced.
 
 ## Content Exclusions (2026-11-04)
@@ -462,7 +462,7 @@ second local or cloud control plane.
 - The knowledge exclusion entry distinguishes confirmed excluded items from
   pending exclusion/restore intents. Search explains the effect on Cloud knowledge
   and preservation of WordPress content. Filters remain closed unless active.
-- Connection shows status and account together. Verification time belongs inside management. Developer settings keeps the inline recovery form closed by default. Disconnect remains last in management with its confirmation safeguards.
+- Connection shows status and account together. Verification time is internal, not a management action. Developer settings keeps the inline recovery form closed by default. Disconnect remains last in management with its confirmation safeguards.
 
 ## Expanded-State Acceptance (2026-11-04)
 

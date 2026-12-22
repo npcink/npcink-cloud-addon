@@ -46,15 +46,18 @@
 		}
 	}
 
-	var consent = document.querySelector( '.npcink-cloud-monitoring-consent' );
-	var decline = consent && consent.querySelector( '[data-npcink-monitoring-decline]' );
-	if ( decline && typeof consent.showModal === 'function' ) {
-		// Leave the server-rendered prompt inline when native modal support is absent.
-		consent.removeAttribute( 'open' );
-		consent.showModal();
-		consent.addEventListener( 'cancel', function( event ) {
-			event.preventDefault();
-			decline.click();
+	// Only the local recovery POST gets a copy of the address. The browser
+	// authorization form never owns the recovery code or its nonce.
+	var recovery = document.querySelector( '#npcink-cloud-recovery' );
+	var address = document.querySelector( '#npcink-cloud-base-url' );
+	if ( recovery && address ) {
+		recovery.addEventListener( 'submit', function( event ) {
+			if ( ! address.reportValidity() ) {
+				event.preventDefault();
+				return;
+			}
+			recovery.elements.base_url.value = address.value;
 		} );
+		recovery.querySelector( 'button' ).disabled = false;
 	}
 }() );

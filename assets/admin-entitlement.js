@@ -127,7 +127,7 @@
 			container.classList.toggle( 'npcink-cloud-entitlement--attention', [ 'unavailable', 'refreshing', 'stale' ].includes( container.dataset.npcinkEntitlementState ) );
 			if ( usageFreshness ) {
 				usageFreshness.textContent = usagePendingLabel;
-				usageFreshness.hidden = ! [ 'unavailable', 'refreshing', 'stale' ].includes( container.dataset.npcinkEntitlementState );
+				usageFreshness.hidden = true;
 			}
 			retry.hidden = true;
 			try {
@@ -153,9 +153,9 @@
 			// Only server-provided messages are display-ready; a browser network
 			// error text such as "Failed to fetch" must fall back to the
 			// translated config labels below.
-			const actionableMessage = error && error.fromServer && error.message && 'entitlement_refresh_failed' !== error.message ? error.message : '';
+			const actionableMessage = error && error.fromServer && error.message && error.message !== config.failedLabel && 'entitlement_refresh_failed' !== error.message ? error.message : '';
 			summary.textContent = hasRetainedSummary
-				? retainedLabel + ' · ' + ( actionableMessage || config.updateFailedLabel || 'Update failed' )
+				? retainedLabel + ( actionableMessage || ! usageFreshness ? ' · ' + ( actionableMessage || config.updateFailedLabel || 'Update failed' ) : '' )
 				: ( actionableMessage || config.failedLabel || 'Plan and entitlement are temporarily unavailable.' );
 			container.dataset.npcinkEntitlementState = 'unavailable';
 			container.classList.add( 'npcink-cloud-entitlement--attention' );
@@ -168,12 +168,19 @@
 			markRetainedUsage();
 		} finally {
 			setLoading( false );
+			window.npcinkCloudSyncUsageRetry?.();
 		}
 	};
 
-	retry.addEventListener( 'click', () => refresh( 'retry' ) );
+	retry.addEventListener( 'click', () => {
+		const status = document.querySelector( '[data-npcink-site-knowledge-read-status]' );
+		if ( status && status.hidden && status.textContent ) {
+			document.querySelector( '[data-npcink-site-knowledge-status-retry]' )?.click();
+		}
+		return refresh( 'retry' );
+	} );
 
-	if ( 'not_refreshed' === initialState || 'stale' === initialState ) {
+	if ( [ 'not_refreshed', 'stale', 'refreshing' ].includes( initialState ) ) {
 		refresh( 'auto' );
 	}
 }() );

@@ -138,7 +138,7 @@ for ( const scenario of [ { failure: true }, { state: 'stale' }, { state: null }
 		if ( scenario.failure ) {
 			assert.equal( f.retry.hidden, false );
 			assert.equal( f.container.classes.has( 'screen-reader-text' ), false );
-			assert.equal( f.summary.textContent, 'Pro · cached · 更新失败' );
+			assert.equal( f.summary.textContent, 'Pro · cached' );
 			assert.equal( f.container.classes.has( 'npcink-cloud-entitlement--attention' ), true );
 		}
 	} );

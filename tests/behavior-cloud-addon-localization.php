@@ -73,9 +73,9 @@ maca_assert(
 		'Advanced connection',
 		'npcink-cloud-addon'
 	)
-	&& '使用此端点授权' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Authorize with this endpoint',
-		'Authorize with this endpoint',
+	&& '使用浏览器授权' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Authorize in browser',
+		'Authorize in browser',
 		'npcink-cloud-addon'
 	)
 	&& '功能' === Npcink_Cloud_Addon_Localization::filter_gettext(

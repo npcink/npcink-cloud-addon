@@ -91,6 +91,7 @@
 			refreshController.dataset.npcinkSiteKnowledgeState = 'unavailable';
 		} finally {
 			setLoading( false );
+			window.npcinkCloudSyncUsageRetry?.();
 		}
 	};
 
