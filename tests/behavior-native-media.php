@@ -52,6 +52,7 @@ $wpdb = new class {
 	}
 	public function get_results( $names ) {
 		if ( isset( $names['attachment'] ) ) {
+			if ( ! empty( $GLOBALS['fail_thumbnail_once'] ) ) { $GLOBALS['fail_thumbnail_once'] = false; return array(); }
 			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ];
 			return array( (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => $meta['file'] ?? '' ),
 				(object) array( 'meta_key' => '_wp_attachment_metadata', 'meta_value' => serialize( $meta ) ) );
@@ -249,6 +250,7 @@ if ( 'placeholder' !== $jpeg ) {
 	} );
 	$full = imagecreatetruecolor( 1600, 800 );
 	imagepng( $full, $test_file );
+	touch( $test_file, time() - 5 );
 	$size_image = imagecreatetruecolor( 768, 384 );
 	imagefill( $size_image, 0, 0, 0xffffff );
 	imagepng( $size_image, $sub );
@@ -264,6 +266,39 @@ if ( 'placeholder' !== $jpeg ) {
 	$approved['items'][71] = $original_pin;
 	update_option( 'npcink_cloud_native_media_scope', $approved );
 	maca_assert( $original_pin === Media::fingerprint( 71 ), 'Existing original pin remains valid after WordPress generates a size.' );
+	$approved['items'][71] = $small_pin;
+	update_option( 'npcink_cloud_native_media_scope', $approved );
+	$before_lost = count( $maca_http_requests );
+	rename( $sub, $sub . '.held' );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( null === Media::fingerprint( 71 ) && count( $maca_http_requests ) === $before_lost, 'A missing approved size cannot trigger original fallback or revoke a readable master.' );
+	rename( $sub . '.held', $sub );
+	$fail_thumbnail_once = true;
+	maca_assert( null === Media::fingerprint( 71 ) && ! $fail_thumbnail_once, 'A single failed SQL check aborts this inventory without reselecting.' );
+	maca_assert( Media::fingerprint( 71 ) === $small_pin, 'Clean observation restores the same approved size.' );
+	$black = file_get_contents( $test_file );
+	imagefill( $full, 0, 0, 0xff0000 );
+	imagepng( $full, $test_file );
+	clearstatcache();
+	$thumbnail_meta[71]['filesize'] = filesize( $test_file );
+	touch( $sub, filemtime( $test_file ) );
+	$red_pin = Media::fingerprint( 71 );
+	maca_assert( $red_pin && $red_pin['source'] === hash_file( 'sha256', $test_file ) && $red_pin['sha256'] !== $small_pin['sha256'], 'A same-second primary replacement cannot inherit a stale approved derivative.' );
+	file_put_contents( $test_file, $black );
+	touch( $test_file, time() - 5 );
+	$thumbnail_meta[71] = $meta;
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	$scaled = $folder . '/shot-scaled.png';
+	rename( $test_file, $scaled );
+	$test_file = $scaled;
+	$thumbnail_meta[71]['file'] = 'shot-scaled.png';
+	$thumbnail_meta[71]['original_image'] = 'other.png';
+	maca_assert( $original_pin === Media::fingerprint( 71 ), 'An unrelated original name cannot authorize the unsuffixed size.' );
+	$thumbnail_meta[71]['original_image'] = 'shot.png';
+	maca_assert( $small_pin === Media::fingerprint( 71 ), 'Core -scaled master accepts the original stem when metadata agrees.' );
+	$test_file = $folder . '/shot.png';
+	rename( $scaled, $test_file );
 	update_option( 'npcink_cloud_native_media_scope', $grant );
 	foreach ( array( 'file' => '../shot-768x384.png', 'width' => 360, 'height' => 768, 'mime-type' => 'image/jpeg', 'filesize' => 10 ) as $field => $bad ) {
 		$thumbnail_meta[71] = $meta;
@@ -297,6 +332,8 @@ if ( 'placeholder' !== $jpeg ) {
 	$thumbnail_meta[71]['filesize'] = filesize( $test_file );
 	touch( $sub, filemtime( $test_file ) - 2 );
 	maca_assert( null === Media::fingerprint( 71 ), 'No stale thumbnail or direct fallback above 8 MiB.' );
+	touch( $sub, filemtime( $test_file ) );
+	maca_assert( null === Media::fingerprint( 71 ), 'Ambiguous same-second sizes cannot admit oversized originals.' );
 	touch( $sub, filemtime( $test_file ) + 1 );
 	$large_pin = Media::fingerprint( 71 );
 	maca_assert( $large_pin && $large_pin['sha256'] === $small_pin['sha256'] && $large_pin['source'] !== $small_pin['source'], '12 MiB master uses the same bounded JPEG with a new source version.' );
