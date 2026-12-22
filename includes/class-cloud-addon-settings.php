@@ -376,6 +376,13 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 			}
 
 			$current = self::get_settings();
+			if ( ! empty( $current['verified'] ) && empty( $normalized['verified'] ) ) {
+				foreach ( array( 'base_url', 'site_id', 'key_id', 'secret' ) as $field ) {
+					if ( (string) ( $current[ $field ] ?? '' ) !== (string) ( $normalized[ $field ] ?? '' ) ) {
+						return false;
+					}
+				}
+			}
 			$unchanged = $current === $normalized;
 			$legacy_verified = ! empty( $current['verified'] ) && self::SETTINGS_SCHEMA_VERSION > absint( $current_stored['settings_schema_version'] ?? 0 );
 			if ( null === $generation && $unchanged && ! $legacy_verified ) {

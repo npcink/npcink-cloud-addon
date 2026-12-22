@@ -190,8 +190,8 @@ documented reason here; prefer paying it down instead. The settings-page
 handler split has landed: `Npcink_Cloud_Settings_Actions` owns the twelve
 admin-post/wp-ajax request handlers, the authorization flow machinery, and the
 shared transient state (notices, permission feedback, readiness results,
-consent prompt); the page class renders and reads that state through the
-public accessor seam. Further paydown direction for the remaining render class
+local permission feedback); the page class renders and reads that state through the
+public accessor seam. The former one-time monitoring consent prompt was removed in the 2026-12-21 simplification because it had no UI consumer. Further paydown direction for the remaining render class
 is collapsing duplicated disclosure markup behind shared partials, keeping
 `docs/admin-surface-standard.md` tab and copy rules authoritative.
 

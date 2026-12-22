@@ -35,7 +35,7 @@ foreach ( array( 'settings-page', 'settings-actions', 'site-knowledge-admin-acti
 	foreach ( $admin_matches[1] as $admin_source ) {
 		$admin_source = str_replace( array( "\\'", '\\\\' ), array( "'", '\\' ), $admin_source );
 		// Brand, accessibility glyph, number pair and currency identifier.
-		if ( in_array( $admin_source, array( 'Cloud', 'i', '%1$s / %2$s', '%s USD' ), true ) ) {
+		if ( in_array( $admin_source, array( 'Npcink Cloud Addon', 'Cloud', 'i', '%1$s / %2$s', '%s USD' ), true ) ) {
 			continue;
 		}
 		if ( $admin_source === Npcink_Cloud_Addon_Localization::filter_gettext( $admin_source, $admin_source, 'npcink-cloud-addon' ) ) {
@@ -73,9 +73,9 @@ maca_assert(
 		'Advanced connection',
 		'npcink-cloud-addon'
 	)
-	&& '使用浏览器授权' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Authorize in browser',
-		'Authorize in browser',
+	&& '使用此端点授权' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Authorize with this endpoint',
+		'Authorize with this endpoint',
 		'npcink-cloud-addon'
 	)
 	&& '功能' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -88,14 +88,14 @@ maca_assert(
 		'Site Knowledge',
 		'npcink-cloud-addon'
 	)
-	&& '帮助与反馈' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Help and feedback',
-		'Help and feedback',
+	&& '高级与排查' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Advanced and troubleshooting',
+		'Advanced and troubleshooting',
 		'npcink-cloud-addon'
 	)
-	&& '向支持团队反馈' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Send feedback to support',
-		'Send feedback to support',
+	&& '技术投递详情' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Technical delivery details',
+		'Technical delivery details',
 		'npcink-cloud-addon'
 	)
 	&& '正在获取套餐与权益…' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -188,9 +188,9 @@ maca_assert(
 				'Open Cloud',
 				'npcink-cloud-addon'
 			)
-			&& '更换账号或断开连接' === Npcink_Cloud_Addon_Localization::filter_gettext(
-			'Change account or disconnect',
-			'Change account or disconnect',
+			&& '连接管理' === Npcink_Cloud_Addon_Localization::filter_gettext(
+			'Connection management',
+			'Connection management',
 			'npcink-cloud-addon'
 		)
 		&& '更换 Cloud 账号' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -336,28 +336,28 @@ maca_assert(
 		'Knowledge base details',
 		'npcink-cloud-addon'
 	)
-		&& '自动更新延迟，AI 可能找不到最新内容。' === Npcink_Cloud_Addon_Localization::filter_gettext(
-			'Automatic updates are delayed. AI may not find recent content.',
-			'Automatic updates are delayed. AI may not find recent content.',
+		&& '重新更新' === Npcink_Cloud_Addon_Localization::filter_gettext(
+			'Update again',
+			'Update again',
 			'npcink-cloud-addon'
 		)
-	&& '有 %d 条公开内容未能同步。' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'%d public content updates could not be delivered.',
-		'%d public content updates could not be delivered.',
+	&& '%d 条变更记录已不在本地投递缓冲区。请刷新公开内容以重新核对。' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
+		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback covers compact Site Knowledge usage and delivery status copy.'
 );
 
 maca_assert(
-	'有 %d 条公开内容未能同步。' === Npcink_Cloud_Addon_Localization::filter_ngettext(
-		'%d public content updates could not be delivered.',
-		'%d public content update could not be delivered.',
-		'%d public content updates could not be delivered.',
+	'%d 条变更记录已不在本地投递缓冲区。请刷新公开内容以重新核对。' === Npcink_Cloud_Addon_Localization::filter_ngettext(
+		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
+		'%d change notification is no longer in the local delivery buffer. Request a public content refresh to reconcile it.',
+		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
 		2,
 		'npcink-cloud-addon'
 	),
-	'Addon localization fallback covers plural fallback for missed updates.'
+	'Addon localization fallback covers dynamic Site Knowledge delivery-buffer plural copy.'
 );
 
 maca_assert(
@@ -537,7 +537,3 @@ maca_assert(
 		&& '未找到 Npcink Cloud 模型元数据。' === Npcink_Cloud_Addon_Localization::filter_gettext( '', 'Npcink Cloud model metadata not found.', 'npcink-cloud-addon' ),
 	'Addon localization fallback covers the disconnect, model metadata, and complete AI task contract error vocabulary in zh_CN.'
 );
-
-foreach ( array( 'Choose knowledge sources', 'Exclude selected sources', 'Copy troubleshooting information', 'Technical delivery details', 'Manual update', 'Update again', 'Automatic updates are delayed. Check the site scheduler in Checks.' ) as $retired ) {
-	maca_assert( ! isset( $translation_map[ $retired ] ), 'Retired controls have no translation fallback: ' . $retired );
-}

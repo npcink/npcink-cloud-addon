@@ -122,7 +122,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				);
 			}
 
+			// The waiting count renders server-side, so return the refreshed
+			// label too and let the page update it in place instead of reloading.
+			$coverage = is_array( $summary['article_coverage'] ?? null ) ? $summary['article_coverage'] : array();
+			$health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
+			$waiting_count = max( absint( $health['buffer_count'] ?? 0 ), absint( $coverage['not_indexed_count'] ?? 0 ) );
+			$data['waiting_count'] = $waiting_count;
 			$data['status_fragments'] = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
+			$data['waiting_label'] = $waiting_count > 0
+				? sprintf(
+					/* translators: %d: number of content updates waiting for automatic processing. */
+					__( 'Updates waiting: %d', 'npcink-cloud-addon' ),
+					$waiting_count
+				)
+				: '';
 			wp_send_json_success( $data );
 		}
 
@@ -143,15 +156,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			$base_url = isset( $_POST['base_url'] ) ? sanitize_text_field( wp_unslash( $_POST['base_url'] ) ) : '';
 			// Keep invalid submitted values distinct from an intentionally blank key.
 			$api_key  = isset( $_POST['api_key'] ) ? wp_unslash( $_POST['api_key'] ) : '';
-			if ( '' === trim( $base_url ) && '' !== $api_key ) {
-				self::set_admin_notice( 'error', __( 'Enter the service address first.', 'npcink-cloud-addon' ) );
-				self::redirect_to_page( 'developer' );
-			}
 			$timeout  = isset( $_POST['timeout'] ) ? absint( wp_unslash( $_POST['timeout'] ) ) : 8;
+			$monitoring_enabled = ! empty( $_POST['monitoring_enabled'] );
+			$site_knowledge_delivery_enabled = ! empty( $_POST['site_knowledge_delivery_enabled'] );
+			$wordpress_ai_connector_enabled = ! empty( $_POST['wordpress_ai_connector_enabled'] );
+
 			$payload = array(
-				'base_url' => $base_url,
-				'api_key'  => $api_key,
-				'timeout'  => $timeout,
+				'base_url'           => $base_url,
+				'api_key'            => $api_key,
+				'timeout'            => $timeout,
+				'monitoring_enabled' => $monitoring_enabled,
+				'site_knowledge_delivery_enabled' => $site_knowledge_delivery_enabled,
+				'wordpress_ai_connector_enabled' => $wordpress_ai_connector_enabled,
 			);
 
 			$settings = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $payload );
@@ -220,7 +236,17 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			}
 
 			if ( 'inactive' === (string) ( $exchange['activation_state'] ?? '' ) ) {
-				self::persist_inactive_exchange( $settings, $generation );
+				if ( ! Npcink_Cloud_Addon_Settings::write_settings( $settings, $generation ) ) {
+					self::set_admin_notice(
+						'error',
+						__( 'The connection could not be saved on this site. Ask your host to check the site security keys, then connect again.', 'npcink-cloud-addon' )
+					);
+				} else {
+					self::set_admin_notice(
+						'warning',
+						__( 'Connected, but this site still needs to be turned on in Npcink Cloud. Turn it on there, then check again here.', 'npcink-cloud-addon' )
+					);
+				}
 				self::redirect_to_page( 'status' );
 			}
 
@@ -233,30 +259,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			if ( $first_connection ) {
 				set_transient( self::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 10 * MINUTE_IN_SECONDS );
 			}
-
 			// First connection lands on Overview (ready state + where to try AI);
 			// a reconnect or account change lands on Connection to show the identity.
 			self::redirect_to_page( $first_connection ? '' : 'connection' );
-		}
-
-		/** Preserve an existing working connection until a different candidate verifies. */
-		private static function persist_inactive_exchange( array $settings, string $generation ): void {
-			$current = Npcink_Cloud_Addon_Settings::get_settings();
-			if ( ! empty( $current['verified'] ) && ! self::same_connection_credentials( $current, $settings ) ) {
-				self::set_admin_notice( 'error', __( 'The new account could not be connected, so the current one was kept.', 'npcink-cloud-addon' ) );
-				return;
-			}
-			if ( ! Npcink_Cloud_Addon_Settings::write_settings( $settings, $generation ) ) {
-				self::set_admin_notice(
-					'error',
-					__( 'The connection could not be saved on this site. Ask your host to check the site security keys, then connect again.', 'npcink-cloud-addon' )
-				);
-			} else {
-				self::set_admin_notice(
-					'warning',
-					__( 'Connected, but this site still needs to be turned on in Npcink Cloud. Turn it on there, then check again here.', 'npcink-cloud-addon' )
-				);
-			}
 		}
 
 		/**
@@ -379,11 +384,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			self::redirect_to_cloud_authorization( $base_url );
 		}
 
-		/** Bind consent to the displayed destination and setting, not the latest open tab. */
-		public static function permission_nonce_action( string $permission, array $settings ): string {
-			return self::ACTION_UPDATE_LOCAL_PERMISSION . ':' . $permission . ':' . hash( 'sha256', $settings['base_url'] . '|' . $settings['site_id'] );
-		}
-
 		/**
 		 * Handles one local permission switch.
 		 *
@@ -394,26 +394,33 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
 			}
 
-			$permission = isset( $_POST['permission'] ) ? sanitize_key( wp_unslash( $_POST['permission'] ) ) : '';
-			$settings = Npcink_Cloud_Addon_Settings::get_settings();
-			check_admin_referer( self::permission_nonce_action( $permission, $settings ) );
-			$value = isset( $_POST['enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['enabled'] ) ) : '';
-			if ( ! in_array( $value, array( '0', '1' ), true ) || ( 'monitoring_enabled' === $permission && '0' !== $value ) ) {
-				wp_die( esc_html__( 'This setting is not supported.', 'npcink-cloud-addon' ) );
-			}
-			$enabled = '1' === $value;
-			$revoking = 'monitoring_enabled' === $permission && ! $enabled && ! empty( $settings['monitoring_enabled'] );
-			if ( ! $revoking && ! Npcink_Cloud_Addon_Settings::is_verified() ) {
-				self::set_admin_notice( 'error', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
-				self::redirect_to_page( 'status' );
+			$permission_base_url = isset( $_POST['permission_base_url'] ) ? esc_url_raw( wp_unslash( $_POST['permission_base_url'] ) ) : '';
+			$permission_site_id = isset( $_POST['permission_site_id'] ) ? sanitize_text_field( wp_unslash( $_POST['permission_site_id'] ) ) : '';
+			$permission_key_id = isset( $_POST['permission_key_id'] ) ? sanitize_text_field( wp_unslash( $_POST['permission_key_id'] ) ) : '';
+			$permission_nonce_action = self::ACTION_UPDATE_LOCAL_PERMISSION . '|' . hash( 'sha256', implode( '|', array( $permission_base_url, $permission_site_id, $permission_key_id ) ) );
+			check_admin_referer( $permission_nonce_action );
+
+			$current_settings = Npcink_Cloud_Addon_Settings::get_settings();
+			if ( (string) ( $current_settings['base_url'] ?? '' ) !== $permission_base_url
+				|| (string) ( $current_settings['site_id'] ?? '' ) !== $permission_site_id
+				|| (string) ( $current_settings['key_id'] ?? '' ) !== $permission_key_id ) {
+				self::set_admin_notice( 'error', __( 'This settings page is out of date. Open it again before changing local permissions.', 'npcink-cloud-addon' ) );
+				self::redirect_to_page( 'connection' );
 			}
 
+			$permission = isset( $_POST['permission'] ) ? sanitize_key( wp_unslash( $_POST['permission'] ) ) : '';
 			$definitions = self::get_local_permission_definitions();
 			if ( ! isset( $definitions[ $permission ] ) ) {
 				self::set_admin_notice( 'error', __( 'This setting is not supported.', 'npcink-cloud-addon' ) );
 				self::redirect_to_page( 'status' );
 			}
 
+			$enabled = ! empty( $_POST['enabled'] );
+			if ( ! Npcink_Cloud_Addon_Settings::is_verified() && ( 'monitoring_enabled' !== $permission || $enabled ) ) {
+				self::set_admin_notice( 'error', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
+				self::redirect_to_page( 'connection' );
+			}
+			$settings = $current_settings;
 			if ( ! Npcink_Cloud_Addon_Settings::write_local_permission( $settings, $permission, $enabled ) ) {
 				self::set_local_permission_feedback(
 					'error',
@@ -528,7 +535,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				if ( empty( $summary['available'] ) ) {
 					self::set_admin_notice(
 						'warning',
-						__( 'Connected, but credits could not be loaded. Check again later.', 'npcink-cloud-addon' )
+						sprintf(
+							/* translators: %s: entitlement refresh message. */
+							__( 'Connected, but credits could not be loaded. Check again later. (%s)', 'npcink-cloud-addon' ),
+							self::bound_admin_error_detail( (string) ( $summary['message'] ?? __( 'Unknown entitlement refresh result.', 'npcink-cloud-addon' ) ) )
+						)
 					);
 					return;
 				}
@@ -558,13 +569,21 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 					}
 					self::set_admin_notice(
 						'error',
-						__( 'The connection could not be checked. Click Check again on this page.', 'npcink-cloud-addon' )
+						sprintf(
+							/* translators: %s: Cloud connectivity error. */
+							__( 'The connection could not be checked (%s). Click Check again on this page.', 'npcink-cloud-addon' ),
+							$message
+						)
 					);
 					return;
 				}
 				self::set_admin_notice(
 					'error',
-					__( 'The new account could not be connected, so the current one was kept.', 'npcink-cloud-addon' )
+					sprintf(
+						/* translators: %s: Cloud connectivity error. */
+						__( 'The new account could not be connected, so the current one was kept. (%s)', 'npcink-cloud-addon' ),
+						$message
+					)
 				);
 				return;
 			}
@@ -688,7 +707,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			if ( is_wp_error( $response ) ) {
 				return new WP_Error(
 					'cloud_authorization_exchange_failed',
-					__( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' )
+					sprintf(
+						/* translators: %s: request error message. */
+						__( 'Connection failed (%s). Click Connect again.', 'npcink-cloud-addon' ),
+						self::bound_admin_error_detail( self::redact_sensitive_message( $response->get_error_message() ) )
+					)
 				);
 			}
 
@@ -741,15 +764,34 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 
 			switch ( $error_code ) {
 				case 'service.site_limit_exceeded':
-					return __( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
 				case 'service.site_bind_limit_exceeded':
-					return __( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
 				case 'service.wordpress_addon_connection_code_invalid':
 				case 'service.wordpress_addon_connection_code_expired':
 				case 'service.wordpress_addon_connection_state_invalid':
 				case 'service.wordpress_addon_connection_payload_invalid':
-					return __( 'The connection link expired. Click Connect again.', 'npcink-cloud-addon' );
-
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'The connection link expired. Click Connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
+				default:
+					if ( '' !== $error_code ) {
+						return sprintf(
+							/* translators: %s: stable Cloud error code. */
+							__( 'Connection failed. Connect again, or send this code to support: %s', 'npcink-cloud-addon' ),
+							$error_code
+						);
+					}
 			}
 
 			return __( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' );
@@ -946,10 +988,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		 * @return void
 		 */
 		private static function set_local_permission_feedback( string $type, string $message, string $permission ): void {
-			if ( 'monitoring_enabled' === $permission ) {
-				self::set_admin_notice( $type, 'success' === $type ? __( 'Anonymous diagnostics are off.', 'npcink-cloud-addon' ) : $message );
-				return;
-			}
 			set_transient(
 				self::local_permission_feedback_transient_key(),
 				array(
@@ -960,7 +998,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				60
 			);
 		}
-
 
 		/**
 		 * Redacts connection credentials from operator-facing failure text.
@@ -1011,7 +1048,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				),
 				'site_knowledge_delivery_enabled' => array(
 					'label'       => __( 'Enable Site Knowledge', 'npcink-cloud-addon' ),
-					'description' => __( 'Automatically sync public posts and pages to Cloud for AI reference.', 'npcink-cloud-addon' ),
+					'description' => __( 'Keep public posts and pages updated automatically so AI can reference them.', 'npcink-cloud-addon' ),
 				),
 				'monitoring_enabled' => array(
 					'label'       => __( 'Send anonymous diagnostics', 'npcink-cloud-addon' ),

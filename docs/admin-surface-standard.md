@@ -10,14 +10,7 @@ Status: active for `Npcink AI -> Cloud Addon` when Toolbox is active, with
 > over compatibility UI when a surface has no current consumer.
 >
 > - **Overview** keeps only connection state, current-period usage, and the
->   Site Knowledge enablement/automatic-delivery status. Only first connection
->   offers AI settings and the Posts list when available. Show account usage and public-content consent as two
->   rows. Keep plan and reset date in native details, expanded on read failure
->   or missing usage; credit alerts remain outside. Describe Cloud sync beside
->   the checkbox instead of repeating healthy or disabled status.
->   Keep More settings below the overview. Show a delivery
->   issue once under Site Knowledge, never in usage. Media removal warnings must
->   survive concurrent article recovery. These rules supersede older examples.
+>   Site Knowledge enablement/automatic-delivery status.
 > - **Content visibility has one owner:** WordPress native public/private,
 >   draft, password, and trash states determine whether content is delivered.
 >   The Addon must not provide search, selection, exclusion, restore, or other
@@ -54,10 +47,12 @@ Cloud Base URL must use HTTPS except for exact local development hosts
 (`localhost`, `127.0.0.1`, or `::1`) when WordPress explicitly reports the
 local environment (or the local-development constant opts in). The environment default is
 `http://localhost:8010/` for local WordPress environments and
-`https://cloud.npc.ink/` otherwise. Manual address and recovery code entry live only in
-`Developer settings`, linked from Connect and folded inline on Manage connection for administrators. Share one editable address, with a separate, initially collapsed recovery form.
-A changed address cannot reuse an existing key. The separate browser
-authorization form changes only the authorization target for a
+`https://cloud.npc.ink/` otherwise. Manual Base URL and Cloud API Key wrapper
+entry belong in `Connection Management > Manual fallback` as a recovery
+fallback for local debugging or authorization outages.
+
+The default `Connect` view may expose one folded `Advanced connection /
+Self-hosted Cloud endpoint` entry. That entry only changes the authorization target for a
 compatible Npcink Cloud deployment; it must not save partial credentials before
 authorization completes and must not manage Cloud sites, keys, billing, models,
 router, workflows, or runtime policy.
@@ -117,7 +112,7 @@ The following remain stable secondary destinations, reachable from Overview's
 - `Checks`: stored connection verification, recheck action, troubleshooting
   summary and closed technical details;
 - `Connection`: verified connection summary, site-scoped Cloud account entry,
-  visible account change/disconnect, and the advanced connection fallback.
+  folded account change/disconnect, and the advanced connection fallback.
 
 Do not reintroduce separate `Status`, `Troubleshooting`, `Advanced and
 troubleshooting`, `Details`, `Site Knowledge`, or `Runtime Runs` primary tabs.
@@ -187,12 +182,12 @@ Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
 - Connection shows verification context without mixing in plan labels. Current
   transport has no account name/email projection; use a site-scoped Cloud entry
   for account verification rather than inventing an identity or adding API fields.
-- Account change and local disconnect are directly visible on Connection.
-  Keep consequences beside each action, preserve
+- Account change and local disconnect share a closed-by-default Connection
+  management disclosure. Keep consequences beside each revealed action, preserve
   JS/no-JS confirmation and nonce checks, and distinguish disconnect in red.
 - Rechecking returns to its originating Checks or Connection tab; only those
   two local return destinations are accepted.
-- Only Developer settings folds the recovery form. The developer URL opens the same controls without requiring a prior connection.
+- Connection management and Advanced connection are the two low-frequency disclosures.
   No new options, transport calls, or control-plane ownership are introduced.
 
 ## Content Exclusions (2026-11-04)
@@ -224,7 +219,7 @@ Low-frequency details may include:
 - a local disconnect action that explicitly says it clears only WordPress-side
   credentials and buffers, does not release the Cloud site, and does not start
   the cross-account cooldown;
-- a plain failure summary and feedback path, never stored errors or classifications;
+- a last connection failure and sanitized Cloud error classification, when present;
 - compact package and availability fields plus one combined credit usage row;
 - links to Cloud-owned technical detail when a local abnormal status needs investigation;
 - sanitized diagnostics rows and Cloud detail links;
@@ -301,9 +296,11 @@ history of the earlier mapping pass lives in
 `docs/user-facing-error-surfacing-closeout-2026-10-02.md` (see the 2026-10-21
 addendum).
 
-An automatic Site Knowledge usage read is auxiliary. On failure retain the
-last status without offering manual retry or triggering another read. Keep
-real delivery, capacity, consent and withdrawal warnings independent.
+Site Knowledge usage reads are a narrower case: show one plain-language failure
+and one labeled retry for the existing read, not for delivery or indexing.
+Keep a bounded diagnostic code out of the message, in a failure-only collapsed
+detail. Label retained usage as last available, and hide read recovery and
+diagnostics after success. Do not apply this exception to editor error routing.
 
 Apply the same separation to Overview account-credit recovery. For verified
 sites, put an expired-read reminder below the tabs. If the automatic read
@@ -416,7 +413,7 @@ the default UI.
   including failures recorded only as an error code.
 - Never treat missing response state or expired cached evidence as current
   service or indexing success. Retain the most recent valid value on a later
-  read failure. Offer retry for account reads only, not auxiliary knowledge usage.
+  read failure, disclose the failure and offer retry only while it exists.
 - Describe accepted recovery as scheduled or updating. Describe an empty
   delivery as no content sent. Clear historical dropped-content attention only
   after the existing full public-content delivery completes; do not erase
@@ -460,7 +457,9 @@ second local or cloud control plane.
 - The knowledge exclusion entry distinguishes confirmed excluded items from
   pending exclusion/restore intents. Search explains the effect on Cloud knowledge
   and preservation of WordPress content. Filters remain closed unless active.
-- Connection shows status and account together. Verification time is internal, not a management action. Developer settings keeps the inline recovery form closed by default. Disconnect remains last in management with its confirmation safeguards.
+- Connection has only Connection management and Advanced connection disclosures;
+  the latter contains support guidance, ownership context and the existing manual
+  form. Disconnect remains last in management with its confirmation safeguards.
 
 ## Expanded-State Acceptance (2026-11-04)
 
