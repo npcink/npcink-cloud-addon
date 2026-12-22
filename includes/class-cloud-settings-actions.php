@@ -28,6 +28,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		public const ACTION_DISCONNECT = 'npcink_cloud_addon_disconnect';
 		public const ACTION_CHANGE_ACCOUNT = 'npcink_cloud_addon_change_account';
 		public const ACTION_UPDATE_LOCAL_PERMISSION = 'npcink_cloud_addon_update_local_permission';
+		public const ACTION_DISMISS_MONITORING_PROMPT = 'npcink_cloud_addon_dismiss_monitoring_prompt';
+		public const MONITORING_PROMPT_ANSWERED_OPTION = 'npcink_cloud_addon_monitoring_prompt_answered';
 		public const ACTION_REFRESH_SITE_KNOWLEDGE_STATUS = 'npcink_cloud_addon_refresh_site_knowledge_status';
 		public const ACTION_MANAGE_SITE_KNOWLEDGE_INDEX = 'npcink_cloud_addon_manage_site_knowledge_index';
 		public const ACTION_REFRESH_ENTITLEMENT = 'npcink_cloud_addon_refresh_entitlement';
@@ -122,7 +124,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				);
 			}
 
+			// The waiting count renders server-side, so return the refreshed
+			// label too and let the page update it in place instead of reloading.
+			$coverage = is_array( $summary['article_coverage'] ?? null ) ? $summary['article_coverage'] : array();
+			$health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
+			$waiting_count = max( absint( $health['buffer_count'] ?? 0 ), absint( $coverage['not_indexed_count'] ?? 0 ) );
+			$data['waiting_count'] = $waiting_count;
 			$data['status_fragments'] = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
+			$data['waiting_label'] = $waiting_count > 0
+				? sprintf(
+					/* translators: %d: number of content updates waiting for automatic processing. */
+					__( 'Updates waiting: %d', 'npcink-cloud-addon' ),
+					$waiting_count
+				)
+				: '';
 			wp_send_json_success( $data );
 		}
 
@@ -138,20 +153,24 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 
 			check_admin_referer( self::ACTION_SAVE );
 
+			$was_verified = Npcink_Cloud_Addon_Settings::is_verified();
 			$return_tab = is_string( $_POST['return_tab'] ?? null ) && in_array( $_POST['return_tab'], array( 'checks', 'connection' ), true ) ? $_POST['return_tab'] : '';
 
 			$base_url = isset( $_POST['base_url'] ) ? sanitize_text_field( wp_unslash( $_POST['base_url'] ) ) : '';
 			// Keep invalid submitted values distinct from an intentionally blank key.
 			$api_key  = isset( $_POST['api_key'] ) ? wp_unslash( $_POST['api_key'] ) : '';
-			if ( '' === trim( $base_url ) && '' !== $api_key ) {
-				self::set_admin_notice( 'error', __( 'Enter the service address first.', 'npcink-cloud-addon' ) );
-				self::redirect_to_page( 'developer' );
-			}
 			$timeout  = isset( $_POST['timeout'] ) ? absint( wp_unslash( $_POST['timeout'] ) ) : 8;
+			$monitoring_enabled = ! empty( $_POST['monitoring_enabled'] );
+			$site_knowledge_delivery_enabled = ! empty( $_POST['site_knowledge_delivery_enabled'] );
+			$wordpress_ai_connector_enabled = ! empty( $_POST['wordpress_ai_connector_enabled'] );
+
 			$payload = array(
-				'base_url' => $base_url,
-				'api_key'  => $api_key,
-				'timeout'  => $timeout,
+				'base_url'           => $base_url,
+				'api_key'            => $api_key,
+				'timeout'            => $timeout,
+				'monitoring_enabled' => $monitoring_enabled,
+				'site_knowledge_delivery_enabled' => $site_knowledge_delivery_enabled,
+				'wordpress_ai_connector_enabled' => $wordpress_ai_connector_enabled,
 			);
 
 			$settings = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $payload );
@@ -170,6 +189,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				self::redirect_to_page( $return_tab );
 			}
 			self::persist_and_verify_settings( $settings, __( 'Saved. The site is connected.', 'npcink-cloud-addon' ), $generation );
+			if ( Npcink_Cloud_Authorization_State::is_current( $generation ) ) {
+				self::maybe_prompt_for_monitoring_consent( $was_verified );
+			}
 			self::redirect_to_page( $return_tab );
 		}
 
@@ -220,7 +242,17 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			}
 
 			if ( 'inactive' === (string) ( $exchange['activation_state'] ?? '' ) ) {
-				self::persist_inactive_exchange( $settings, $generation );
+				if ( ! Npcink_Cloud_Addon_Settings::write_settings( $settings, $generation ) ) {
+					self::set_admin_notice(
+						'error',
+						__( 'The connection could not be saved on this site. Ask your host to check the site security keys, then connect again.', 'npcink-cloud-addon' )
+					);
+				} else {
+					self::set_admin_notice(
+						'warning',
+						__( 'Connected, but this site still needs to be turned on in Npcink Cloud. Turn it on there, then check again here.', 'npcink-cloud-addon' )
+					);
+				}
 				self::redirect_to_page( 'status' );
 			}
 
@@ -233,30 +265,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			if ( $first_connection ) {
 				set_transient( self::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 10 * MINUTE_IN_SECONDS );
 			}
+			self::maybe_prompt_for_monitoring_consent( $was_verified );
 
 			// First connection lands on Overview (ready state + where to try AI);
 			// a reconnect or account change lands on Connection to show the identity.
 			self::redirect_to_page( $first_connection ? '' : 'connection' );
-		}
-
-		/** Preserve an existing working connection until a different candidate verifies. */
-		private static function persist_inactive_exchange( array $settings, string $generation ): void {
-			$current = Npcink_Cloud_Addon_Settings::get_settings();
-			if ( ! empty( $current['verified'] ) && ! self::same_connection_credentials( $current, $settings ) ) {
-				self::set_admin_notice( 'error', __( 'The new account could not be connected, so the current one was kept.', 'npcink-cloud-addon' ) );
-				return;
-			}
-			if ( ! Npcink_Cloud_Addon_Settings::write_settings( $settings, $generation ) ) {
-				self::set_admin_notice(
-					'error',
-					__( 'The connection could not be saved on this site. Ask your host to check the site security keys, then connect again.', 'npcink-cloud-addon' )
-				);
-			} else {
-				self::set_admin_notice(
-					'warning',
-					__( 'Connected, but this site still needs to be turned on in Npcink Cloud. Turn it on there, then check again here.', 'npcink-cloud-addon' )
-				);
-			}
 		}
 
 		/**
@@ -379,11 +392,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			self::redirect_to_cloud_authorization( $base_url );
 		}
 
-		/** Bind consent to the displayed destination and setting, not the latest open tab. */
-		public static function permission_nonce_action( string $permission, array $settings ): string {
-			return self::ACTION_UPDATE_LOCAL_PERMISSION . ':' . $permission . ':' . hash( 'sha256', $settings['base_url'] . '|' . $settings['site_id'] );
-		}
-
 		/**
 		 * Handles one local permission switch.
 		 *
@@ -394,26 +402,25 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
 			}
 
-			$permission = isset( $_POST['permission'] ) ? sanitize_key( wp_unslash( $_POST['permission'] ) ) : '';
-			$settings = Npcink_Cloud_Addon_Settings::get_settings();
-			check_admin_referer( self::permission_nonce_action( $permission, $settings ) );
-			$value = isset( $_POST['enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['enabled'] ) ) : '';
-			if ( ! in_array( $value, array( '0', '1' ), true ) || ( 'monitoring_enabled' === $permission && '0' !== $value ) ) {
-				wp_die( esc_html__( 'This setting is not supported.', 'npcink-cloud-addon' ) );
-			}
-			$enabled = '1' === $value;
-			$revoking = 'monitoring_enabled' === $permission && ! $enabled && ! empty( $settings['monitoring_enabled'] );
-			if ( ! $revoking && ! Npcink_Cloud_Addon_Settings::is_verified() ) {
+			check_admin_referer( self::ACTION_UPDATE_LOCAL_PERMISSION );
+
+			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				self::set_admin_notice( 'error', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
 				self::redirect_to_page( 'status' );
 			}
 
+			$permission = isset( $_POST['permission'] ) ? sanitize_key( wp_unslash( $_POST['permission'] ) ) : '';
 			$definitions = self::get_local_permission_definitions();
 			if ( ! isset( $definitions[ $permission ] ) ) {
 				self::set_admin_notice( 'error', __( 'This setting is not supported.', 'npcink-cloud-addon' ) );
 				self::redirect_to_page( 'status' );
 			}
 
+			$enabled = ! empty( $_POST['enabled'] );
+			$settings = Npcink_Cloud_Addon_Settings::get_settings();
+			if ( 'monitoring_enabled' === $permission ) {
+				self::clear_monitoring_consent_prompt();
+			}
 			if ( ! Npcink_Cloud_Addon_Settings::write_local_permission( $settings, $permission, $enabled ) ) {
 				self::set_local_permission_feedback(
 					'error',
@@ -430,6 +437,21 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				$permission
 			);
 			self::redirect_to_local_permission( $permission );
+		}
+
+		/**
+		 * Dismisses the one-time monitoring consent prompt after connection.
+		 *
+		 * @return void
+		 */
+		public static function handle_dismiss_monitoring_prompt(): void {
+			if ( ! current_user_can( Npcink_Cloud_Settings_Page::MENU_CAPABILITY ) ) {
+				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
+			}
+
+			check_admin_referer( self::ACTION_DISMISS_MONITORING_PROMPT );
+			self::clear_monitoring_consent_prompt();
+			self::redirect_to_page( 'permissions' );
 		}
 
 		/** Handles a bounded Cloud-owned Site Knowledge index operation. */
@@ -528,7 +550,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				if ( empty( $summary['available'] ) ) {
 					self::set_admin_notice(
 						'warning',
-						__( 'Connected, but credits could not be loaded. Check again later.', 'npcink-cloud-addon' )
+						sprintf(
+							/* translators: %s: entitlement refresh message. */
+							__( 'Connected, but credits could not be loaded. Check again later. (%s)', 'npcink-cloud-addon' ),
+							self::bound_admin_error_detail( (string) ( $summary['message'] ?? __( 'Unknown entitlement refresh result.', 'npcink-cloud-addon' ) ) )
+						)
 					);
 					return;
 				}
@@ -558,13 +584,21 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 					}
 					self::set_admin_notice(
 						'error',
-						__( 'The connection could not be checked. Click Check again on this page.', 'npcink-cloud-addon' )
+						sprintf(
+							/* translators: %s: Cloud connectivity error. */
+							__( 'The connection could not be checked (%s). Click Check again on this page.', 'npcink-cloud-addon' ),
+							$message
+						)
 					);
 					return;
 				}
 				self::set_admin_notice(
 					'error',
-					__( 'The new account could not be connected, so the current one was kept.', 'npcink-cloud-addon' )
+					sprintf(
+						/* translators: %s: Cloud connectivity error. */
+						__( 'The new account could not be connected, so the current one was kept. (%s)', 'npcink-cloud-addon' ),
+						$message
+					)
 				);
 				return;
 			}
@@ -688,7 +722,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			if ( is_wp_error( $response ) ) {
 				return new WP_Error(
 					'cloud_authorization_exchange_failed',
-					__( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' )
+					sprintf(
+						/* translators: %s: request error message. */
+						__( 'Connection failed (%s). Click Connect again.', 'npcink-cloud-addon' ),
+						self::bound_admin_error_detail( self::redact_sensitive_message( $response->get_error_message() ) )
+					)
 				);
 			}
 
@@ -741,15 +779,34 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 
 			switch ( $error_code ) {
 				case 'service.site_limit_exceeded':
-					return __( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
 				case 'service.site_bind_limit_exceeded':
-					return __( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
 				case 'service.wordpress_addon_connection_code_invalid':
 				case 'service.wordpress_addon_connection_code_expired':
 				case 'service.wordpress_addon_connection_state_invalid':
 				case 'service.wordpress_addon_connection_payload_invalid':
-					return __( 'The connection link expired. Click Connect again.', 'npcink-cloud-addon' );
-
+					return sprintf(
+						/* translators: %s: stable Cloud error code. */
+						__( 'The connection link expired. Click Connect again. (%s)', 'npcink-cloud-addon' ),
+						$error_code
+					);
+				default:
+					if ( '' !== $error_code ) {
+						return sprintf(
+							/* translators: %s: stable Cloud error code. */
+							__( 'Connection failed. Connect again, or send this code to support: %s', 'npcink-cloud-addon' ),
+							$error_code
+						);
+					}
 			}
 
 			return __( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' );
@@ -882,7 +939,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		private static function redirect_to_local_permission( string $permission ): void {
 			$url = add_query_arg(
 				array(
-					'tab' => 'monitoring_enabled' === $permission ? 'connection' : 'permissions',
+					'tab' => 'permissions',
 					'permission' => sanitize_key( $permission ),
 				),
 				self::page_url()
@@ -920,6 +977,29 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		}
 
 		/**
+		 * Returns the one-time monitoring consent prompt key for the current administrator.
+		 *
+		 * @return string
+		 */
+		private static function monitoring_consent_prompt_transient_key(): string {
+			return 'npcink_cloud_monitoring_consent_' . absint( get_current_user_id() );
+		}
+
+		/**
+		 * Marks the first successful connection for one-time monitoring consent.
+		 *
+		 * @param bool $was_verified Whether the site was already verified before this request.
+		 * @return void
+		 */
+		private static function maybe_prompt_for_monitoring_consent( bool $was_verified ): void {
+			if ( $was_verified || ! Npcink_Cloud_Addon_Settings::is_verified() || Npcink_Cloud_Addon_Settings::is_monitoring_enabled() || get_option( self::MONITORING_PROMPT_ANSWERED_OPTION ) ) {
+				return;
+			}
+
+			set_transient( self::monitoring_consent_prompt_transient_key(), true, DAY_IN_SECONDS );
+		}
+
+		/**
 		 * Stores an admin notice for the redirected request.
 		 *
 		 * @param string $type Notice type.
@@ -946,10 +1026,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		 * @return void
 		 */
 		private static function set_local_permission_feedback( string $type, string $message, string $permission ): void {
-			if ( 'monitoring_enabled' === $permission ) {
-				self::set_admin_notice( $type, 'success' === $type ? __( 'Anonymous diagnostics are off.', 'npcink-cloud-addon' ) : $message );
-				return;
-			}
 			set_transient(
 				self::local_permission_feedback_transient_key(),
 				array(
@@ -961,6 +1037,16 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			);
 		}
 
+		/**
+		 * Clears the one-time monitoring consent prompt.
+		 *
+		 * @return void
+		 */
+		private static function clear_monitoring_consent_prompt(): void {
+			delete_transient( self::monitoring_consent_prompt_transient_key() );
+			// The owner answered once (prompt or toggle); never ask again, even after reconnecting.
+			update_option( self::MONITORING_PROMPT_ANSWERED_OPTION, 1, false );
+		}
 
 		/**
 		 * Redacts connection credentials from operator-facing failure text.
@@ -999,6 +1085,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		}
 
 		/**
+		 * Returns whether the one-time monitoring consent prompt is pending.
+		 *
+		 * @return bool
+		 */
+		public static function has_monitoring_consent_prompt(): bool {
+			return (bool) get_transient( self::monitoring_consent_prompt_transient_key() );
+		}
+
+		/**
 		 * Returns local permission switch definitions.
 		 *
 		 * @return array<string,array{label:string,description:string,more?:string}>
@@ -1011,7 +1106,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				),
 				'site_knowledge_delivery_enabled' => array(
 					'label'       => __( 'Enable Site Knowledge', 'npcink-cloud-addon' ),
-					'description' => __( 'Automatically sync public posts and pages to Cloud for AI reference.', 'npcink-cloud-addon' ),
+					'description' => __( 'Keep public posts and pages updated automatically so AI can reference them.', 'npcink-cloud-addon' ),
 				),
 				'monitoring_enabled' => array(
 					'label'       => __( 'Send anonymous diagnostics', 'npcink-cloud-addon' ),
