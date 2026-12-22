@@ -162,7 +162,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return null;
 		}
 		$primary = hash( 'sha256', $bytes );
+		$editor_primary = $primary;
 		if ( ! $direct ) {
+			// Core re-renders and checks the exact approved JPEG on every use. A
+			// timestamp change alone must not redirect that pin to another size.
+			$editor_primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $primary ) ) );
 			$primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $stat['mtime'], $primary ) ) );
 		}
 		if ( $pin && $direct && $pin['source'] === $primary ) {
@@ -171,7 +175,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 		// Reconstruct the approved input kind from the primary alone. A missing
 		// sibling cannot masquerade as a replacement of the master.
 		$sizes = array( 'medium_large', 'large' );
-		$editor = $pin && self::size_pin( $primary, 'core-editor-v1', $pin['sha256'] ) === $pin['source'];
+		$editor = $pin && self::size_pin( $editor_primary, 'core-editor-v1', $pin['sha256'] ) === $pin['source'];
 		if ( $pin ) {
 			$sizes = array_filter( $sizes, static fn( $name ) => self::size_pin( $primary, $name, $pin['sha256'] ) === $pin['source'] );
 			if ( ! $sizes && ! $editor ) {
@@ -196,6 +200,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 			$info = @getimagesizefromstring( $bytes );
 			if ( $info && ( ! $direct || $info[0] * $info[1] > 16000000 ) ) {
 				$name = 'core-editor-v1';
+				$primary = $editor_primary;
 				$input = self::editor_size( $id, $path, $root, $stat, $info );
 			}
 		}
