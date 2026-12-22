@@ -674,7 +674,7 @@ maca_assert(
 	false !== strpos( $overview_rendered, 'data-npcink-entitlement-state' )
 	&& false !== strpos( $overview_rendered, 'data-npcink-entitlement-summary' )
 	&& false !== strpos( $overview_rendered, 'npcink-cloud-site-knowledge-summary' )
-	&& false !== strpos( $overview_rendered, 'Usage this period' )
+	&& false !== strpos( $overview_rendered, 'Account usage this period' )
 	&& false !== strpos( $overview_rendered, 'Site Knowledge' )
 	&& false === strpos( $overview_rendered, 'Remaining knowledge documents' )
 	&& false === strpos( $overview_rendered, 'Privacy settings' )
@@ -888,7 +888,7 @@ $overview_with_entitlement = (string) ob_get_clean();
 maca_assert(
 	false === strpos( $overview_with_entitlement, 'No additional entitlement parameters were returned by Cloud.' )
 	&& false === strpos( $overview_with_entitlement, 'View AI credit details in Cloud' )
-	&& false !== strpos( $overview_with_entitlement, 'Usage this period' )
+	&& false !== strpos( $overview_with_entitlement, 'Account usage this period' )
 	&& (
 		false === strpos( $overview_with_entitlement, 'npcink-cloud-entitlement-block' )
 		|| false !== strpos( $overview_with_entitlement, 'npcink-cloud-overview-entitlements' )
@@ -1119,7 +1119,7 @@ $site_knowledge_renderer->invoke(
 $built_index_rendered = (string) ob_get_clean();
 maca_assert(
 	false === strpos( $built_index_rendered, 'Start indexing' )
-	&& false !== strpos( $built_index_rendered, 'Automatic content updates are enabled.' )
+	&& false !== strpos( $built_index_rendered, 'data-npcink-site-knowledge-refresh' ) && false === strpos( $built_index_rendered, 'npcink-cloud-knowledge-state' )
 	&& false === strpos( $built_index_rendered, 'Ready to index' ),
 	'Behavior: the initial indexing bootstrap disappears once the knowledge base has been built.'
 );
@@ -1169,7 +1169,7 @@ ob_start();
 $site_knowledge_renderer->invoke( null, $idle_delivery, Npcink_Cloud_Addon_Settings::get_settings(), true );
 $coverage_gap_html = (string) ob_get_clean();
 maca_assert(
-	false !== strpos( $coverage_gap_html, 'Automatic content updates are enabled.' )
+	false !== strpos( $coverage_gap_html, 'data-npcink-site-knowledge-refresh' ) && false === strpos( $coverage_gap_html, 'npcink-cloud-knowledge-state' )
 	&& false !== strpos( $coverage_gap_html, 'Last sent to Cloud:' )
 	&& false === strpos( $coverage_gap_html, 'Sending public content' )
 	&& false === strpos( $coverage_gap_html, 'Updating automatically' )
@@ -1243,7 +1243,7 @@ $dropped_cleared_rendered = (string) ob_get_clean();
 maca_assert(
 	false === strpos( $dropped_cleared_rendered, 'were dropped' )
 	&& false === strpos( $dropped_cleared_rendered, 'Update again' )
-	&& false !== strpos( $dropped_cleared_rendered, 'Automatic content updates are enabled.' )
+	&& false !== strpos( $dropped_cleared_rendered, 'data-npcink-site-knowledge-refresh' ) && false === strpos( $dropped_cleared_rendered, 'npcink-cloud-knowledge-state' )
 	&& false === strpos( $dropped_cleared_rendered, 'All public content is up to date' ),
 	'Behavior: the dropped-change recovery entry hides again once the dropped fact is cleared.'
 );
@@ -1420,7 +1420,7 @@ $http_before_fragments = count( $GLOBALS['maca_http_requests'] );
 $healthy_fragments = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
 maca_assert(
 	'' === trim( $healthy_fragments['connection'] )
-	&& false !== strpos( $healthy_fragments['knowledge'], 'Automatic content updates are enabled.' )
+	&& false !== strpos( $healthy_fragments['knowledge'], 'data-npcink-site-knowledge-refresh' ) && false === strpos( $healthy_fragments['knowledge'], 'npcink-cloud-knowledge-state' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'All public content is up to date' )
 	&& false === strpos( $healthy_fragments['knowledge'], '>Update knowledge base<' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'View knowledge base in Cloud' )
@@ -1749,7 +1749,8 @@ $information_xpath = new DOMXPath( $beginner_dom );
 maca_assert(
 	false !== strpos( $exhausted_overview, 'AI credits are used up.' ) && false === strpos( $exhausted_overview, 'AI credits are running low.' )
 	&& 0 === $information_xpath->query( '//*[@data-npcink-credit-attention]/ancestor::details[not(@open)]' )->length
-	&& 1 === $information_xpath->query( '//*[@data-npcink-entitlement-metric="usage"]//span[text()="Account credits used this period"]' )->length,
+	&& 1 === $information_xpath->query( '//details[not(@open)]//div[@data-npcink-account-usage]' )->length
+	&& 1 === $information_xpath->query( '//details/summary//*[@data-npcink-entitlement-metric="usage"]//span[text()="credits"]' )->length,
 	'Information completeness: zero credits are explicitly exhausted and the main usage figure states its account scope.'
 );
 

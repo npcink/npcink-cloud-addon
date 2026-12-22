@@ -11,7 +11,11 @@ Status: active for `Npcink AI -> Cloud Addon` when Toolbox is active, with
 >
 > - **Overview** keeps only connection state, current-period usage, and the
 >   Site Knowledge enablement/automatic-delivery status. Only first connection
->   offers the Posts list. Keep More settings below the overview. Show a delivery
+>   offers the Posts list. Show account usage and public-content consent as two
+>   rows. Keep plan and reset date in native details, expanded on read failure
+>   or missing usage; credit alerts remain outside. Describe Cloud sync beside
+>   the checkbox instead of repeating healthy or disabled status.
+>   Keep More settings below the overview. Show a delivery
 >   issue once under Site Knowledge, never in usage. Media removal warnings must
 >   survive concurrent article recovery. These rules supersede older examples.
 > - **Content visibility has one owner:** WordPress native public/private,

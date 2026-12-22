@@ -634,7 +634,7 @@ maca_assert(
 
 maca_assert(
 	false !== strpos( $zh_cn_po, 'msgstr "服务地址"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "本期用量"' )
+	&& false !== strpos( $zh_cn_po, 'msgstr "账号本期用量"' )
 	&& false === strpos( $zh_cn_po, 'msgstr "高级与排查"' )
 		&& false !== strpos( $zh_cn_po, 'msgstr "打开 Npcink Cloud"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "启用站点知识库"' )
@@ -1273,7 +1273,7 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $settings_page, 'Usage this period' )
+	false !== strpos( $settings_page, 'Account usage this period' )
 	&& false !== strpos( $settings_page, 'data-npcink-entitlement-state' )
 	&& false === strpos( $settings_page, 'Credit and capacity details' )
 	&& false === strpos( $settings_page, 'Remaining image capacity' )

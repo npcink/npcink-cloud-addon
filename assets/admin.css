@@ -305,7 +305,6 @@
 }
 
 .npcink-cloud-overview .npcink-cloud-overview-entitlements,
-.npcink-cloud-overview .npcink-cloud-overview-panel,
 .npcink-cloud-overview .npcink-cloud-site-knowledge-summary,
 .npcink-cloud-overview .npcink-cloud-local-permissions {
 	background: transparent;
@@ -319,10 +318,6 @@
 	width: 100%;
 }
 
-.npcink-cloud-overview .npcink-cloud-overview-panel {
-	margin-bottom: 0;
-}
-
 .npcink-cloud-overview .npcink-cloud-site-knowledge-summary {
 	margin-top: 12px;
 	margin-bottom: 0;
@@ -331,16 +326,6 @@
 .npcink-cloud-overview .npcink-cloud-local-permissions {
 	margin-top: 10px;
 	margin-bottom: 0;
-}
-
-.npcink-cloud-overview-panel {
-	background: transparent;
-	border: 0;
-	box-sizing: border-box;
-	margin: 0 0 16px;
-	max-width: 720px;
-	padding: 0;
-	width: 100%;
 }
 
 .npcink-cloud-local-permission {
@@ -677,21 +662,17 @@ button.npcink-cloud-icon-button.button-link:focus {
 	padding: 2px 0 0 0;
 }
 
-.npcink-cloud-entitlement-more,
 .npcink-cloud-checks-detail {
 	margin-top: 12px;
 	max-width: 720px;
 }
 
-.npcink-cloud-entitlement-more > summary,
 .npcink-cloud-checks-detail > summary {
 	color: #646970;
 	font-size: 13px;
 	font-weight: 500;
 }
 
-.npcink-cloud-entitlement-more > summary:hover,
-.npcink-cloud-entitlement-more > summary:focus,
 .npcink-cloud-checks-detail > summary:hover,
 .npcink-cloud-checks-detail > summary:focus {
 	color: #1d35b4;
@@ -706,14 +687,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-developer-form .regular-text,
 .npcink-cloud-endpoint-advanced__controls .regular-text { box-sizing: border-box; margin-inline: 0; max-width: 100%; min-width: 0; }
 .npcink-cloud-developer-form .submit { margin-bottom: 0; padding-bottom: 0; }
-
-.npcink-cloud-overview-panel__metrics {
-	border-top: 0;
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 0 8px;
-	margin-top: 0;
-}
 
 .npcink-cloud-stat {
 	display: flex;
@@ -1251,11 +1224,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 		gap: 10px;
 	}
 
-
-	.npcink-cloud-overview-panel__metrics {
-		grid-template-columns: 1fr;
-	}
-
 	.npcink-cloud-stat,
 	.npcink-cloud-stat:first-child,
 	.npcink-cloud-stat:last-child {
@@ -1343,10 +1311,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 
 
-/* Keep metric column rules on visible cells when a paused quota is hidden. */
-.npcink-cloud-overview-panel__metrics {
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-}
 
 .npcink-cloud-stat[hidden] + .npcink-cloud-stat {
 	border-left: 0;
@@ -1452,8 +1416,8 @@ button.npcink-cloud-icon-button.button-link:focus {
 	align-items: baseline;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10px;
-	margin: 12px 0 4px;
+	gap: 5px;
+	margin: 0;
 }
 
 .npcink-cloud-period-usage[hidden] {
@@ -1462,7 +1426,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 .npcink-cloud-period-usage__value {
 	color: var(--npcink-ui-text-strong, #1d2327);
-	font-size: 28px;
+	font-size: 18px;
 	font-variant-numeric: tabular-nums;
 	font-weight: 600;
 	line-height: 1.3;
@@ -1488,38 +1452,12 @@ button.npcink-cloud-icon-button.button-link:focus {
 	font-weight: 400;
 }
 
-.npcink-cloud-addon .npcink-cloud-overview details.npcink-cloud-entitlement-more > summary { color: #50575e; }
-.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-stat__value {
-	font-size: 13px;
-	font-variant-numeric: tabular-nums;
-	font-weight: 400;
-}
-.npcink-cloud-overview .npcink-cloud-overview-panel__metrics { display: block; }
-.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-stat,
-.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-entitlement-grid__item {
-	align-items: baseline;
-	display: grid;
-	gap: 4px 16px;
-	grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
-	padding: 6px 0;
-}
-.npcink-cloud-overview .npcink-cloud-entitlement-more [hidden] { display: none; }
 .npcink-cloud-overview .npcink-cloud-entitlement-block { margin: 0; }
 .npcink-cloud-overview .npcink-cloud-credit-ownership { font-size: 12px; margin: 12px 0; }
-.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-site-knowledge-usage,
-.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-site-knowledge-usage__main { gap: 4px; margin: 0; }
 
-.npcink-cloud-knowledge-area {
-	border-top: 1px solid var(--npcink-ui-border, #dcdcde);
-	margin-top: 24px;
-	padding-top: 20px;
-}
-
-.npcink-cloud-knowledge-control { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.npcink-cloud-knowledge-control h2 { margin: 0; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission { margin: 0; padding: 0; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__control { align-items: center; display: flex; padding: 0; }
-.npcink-cloud-knowledge-control .npcink-cloud-local-permission__copy {
+.npcink-cloud-knowledge-control .npcink-cloud-local-permission__title {
 	clip-path: inset(50%);
 	height: 1px;
 	overflow: hidden;
@@ -1529,7 +1467,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__feedback,
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__progress { margin: 8px 0 0; }
-.npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary { margin-top: 8px; }
+
 .npcink-cloud-knowledge-status-line { align-items: baseline; display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .npcink-cloud-knowledge-state { margin: 0; }
 .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary__meta { margin: 0; }
@@ -1578,7 +1516,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 
 @media screen and (max-width: 782px) {
-	.npcink-cloud-overview .npcink-cloud-overview-panel__metrics,
 	.npcink-cloud-overview .npcink-cloud-entitlement-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -1598,11 +1535,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 		justify-content: flex-start;
 		width: auto;
 	}
-}
-
-@media screen and (max-width: 480px) {
-	.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-stat,
-	.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-entitlement-grid__item { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Checks and Connection use the same compact column as Overview. */
@@ -1643,12 +1575,12 @@ button.npcink-cloud-icon-button.button-link:focus {
 /* Keep novice guidance beside its control, with results on a separate line. */
 .npcink-cloud-editor-entry { margin: 8px 0 0; }
 .npcink-cloud-autosave-hint { color: #646970; font-size: 12px; }
-.npcink-cloud-knowledge-control .npcink-cloud-local-permission { display: grid; grid-template-columns: 50px auto; align-items: center; gap: 8px 12px; }
+.npcink-cloud-knowledge-control .npcink-cloud-local-permission { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__progress[hidden],
 .npcink-cloud-knowledge-control noscript:empty { display: none; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__feedback,
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__progress,
-.npcink-cloud-knowledge-control noscript { grid-column: 1 / -1; }
+.npcink-cloud-knowledge-control noscript { flex-basis: 100%; }
 .npcink-cloud-local-permissions .npcink-cloud-autosave-hint { display: block; margin-top: 8px; }
 .npcink-cloud-addon .npcink-cloud-autosave-hint[hidden] { display: none; }
 
@@ -1693,247 +1625,52 @@ button.npcink-cloud-icon-button.button-link:focus {
 	margin: 22px 0 26px;
 }
 
-.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {
-	border-bottom: 1px solid #dcdcde;
-	margin: 0;
-	padding: 0 0 28px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview-entitlements .npcink-cloud-section-title {
-	align-items: baseline;
-	gap: 6px 18px;
-	margin: 0 0 20px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview-entitlements .npcink-cloud-section-title h2 {
-	color: #1d2327;
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.4;
-}
-
-.npcink-cloud-addon .npcink-cloud-entitlement {
-	color: #646970;
-	font-size: 13px;
-}
-
-.npcink-cloud-addon .npcink-cloud-period-usage {
-	align-items: baseline;
-	gap: 10px 14px;
-	margin: 0 0 14px;
-}
-
-.npcink-cloud-addon .npcink-cloud-period-usage__value {
-	font-size: 34px;
-	font-weight: 600;
-	letter-spacing: -0.02em;
-	line-height: 1.15;
-}
-
-.npcink-cloud-addon .npcink-cloud-period-usage .npcink-cloud-stat__label {
-	color: #646970;
-	font-size: 14px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview [data-npcink-account-usage] {
-	color: #50575e;
-	line-height: 1.6;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-entitlement-more {
-	margin-top: 20px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-entitlement-more > summary,
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-knowledge-help > summary {
-	color: #50575e;
-	cursor: pointer;
-	font-size: 13px;
-	font-weight: 400;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-entitlement-more > summary:hover,
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-entitlement-more > summary:focus-visible,
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-knowledge-help > summary:hover,
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-knowledge-help > summary:focus-visible {
-	color: #2271b1;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area {
-	border-top: 0;
-	margin: 0;
-	padding: 28px 0 0;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control {
-	align-items: center;
-	column-gap: 18px;
-	row-gap: 8px;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control h2 {
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.4;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control .npcink-cloud-local-permission {
-	min-width: 0;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control .npcink-cloud-autosave-hint {
-	color: #646970;
-	font-size: 13px;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary {
-	margin-top: 18px;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary__meta {
-	line-height: 1.6;
-	margin: 0;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-summary__actions {
-	align-items: center;
-	column-gap: 18px;
-	margin-top: 20px;
-	row-gap: 12px;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-summary__actions .button {
-	margin: 0;
-}
-
-@media screen and (max-width: 600px) {
-	.npcink-cloud-addon .npcink-cloud-overview > [data-npcink-capability-attention],
-	.npcink-cloud-addon .npcink-cloud-overview > [data-npcink-credit-attention] {
-		margin: 18px 0 22px;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-overview-entitlements .npcink-cloud-section-title {
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 4px;
-		margin-bottom: 18px;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-period-usage__value {
-		font-size: 32px;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-knowledge-control {
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-summary__actions {
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 12px;
-	}
-}
-
-/* Keep the Site Knowledge heading, switch, and autosave hint on one control row. */
-.npcink-cloud-addon .npcink-cloud-knowledge-control {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control > h2 {
-	grid-column: 1;
-	grid-row: 1;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control > .npcink-cloud-local-permission {
-	align-items: center;
-	display: flex !important;
-	grid-column: 2;
-	grid-row: 1;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control .npcink-cloud-local-permission__control {
-	align-items: center;
-	display: flex;
-	gap: 0;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control .npcink-cloud-autosave-hint {
-	margin-left: 12px;
-	white-space: nowrap;
-}
-
-@media screen and (max-width: 600px) {
-	.npcink-cloud-addon .npcink-cloud-knowledge-control {
-		align-items: center;
-		column-gap: 14px;
-		flex-direction: initial;
-		grid-template-columns: minmax(0, 1fr) auto;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-knowledge-control > h2 {
-		grid-column: 1;
-		grid-row: 1;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-knowledge-control > .npcink-cloud-local-permission {
-		grid-column: 2;
-		grid-row: 1;
-	}
-
-	.npcink-cloud-addon .npcink-cloud-knowledge-control .npcink-cloud-autosave-hint {
-		display: none;
-	}
-}
-
-/* The control belongs next to its heading, not at the far edge of the column. */
-.npcink-cloud-addon .npcink-cloud-knowledge-control {
-	grid-template-columns: max-content auto minmax(0, 1fr);
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control > h2 {
-	grid-column: 1;
-}
-
-.npcink-cloud-addon .npcink-cloud-knowledge-control > .npcink-cloud-local-permission {
-	grid-column: 2;
-}
-
-@media screen and (max-width: 600px) {
-	.npcink-cloud-addon .npcink-cloud-knowledge-control {
-		grid-template-columns: max-content auto;
-	}
-}
-
-/* Overview blocks: two native admin sections, not one continuous text column. */
-.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements,
-.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
+/* A single settings list, with the same label column for both rows. */
+.npcink-cloud-overview > .npcink-cloud-overview-entitlements,
+.npcink-cloud-overview > .npcink-cloud-knowledge-area {
 	background: #fff;
-	border: 1px solid #dcdcde;
+	border: 1px solid #c3c4c7;
 	box-sizing: border-box;
-	padding: 24px;
+	margin: 0;
+	padding: 16px 20px;
+	overflow-wrap: anywhere;
 }
-
-.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {
-	border-bottom: 1px solid #dcdcde;
-	margin: 0 0 16px;
+.npcink-cloud-overview > .npcink-cloud-knowledge-area { border-top: 0; }
+.npcink-cloud-usage-details > summary,
+.npcink-cloud-knowledge-control {
+	align-items: center;
+	display: grid;
+	gap: 8px 16px;
+	grid-template-columns: 9rem minmax(0, 1fr);
 }
-
-.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
-	padding-top: 24px;
+.npcink-cloud-usage-details > summary {
+	cursor: pointer;
+	grid-template-columns: 9rem minmax(0, 1fr) auto;
+	list-style: none;
 }
-
-.npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary {
-	margin-top: 20px;
+.npcink-cloud-usage-details > summary::-webkit-details-marker { display: none; }
+.npcink-cloud-usage-link { color: #2271b1; grid-column: 3; }
+.npcink-cloud-usage-link::after { content: ' ▾'; }
+.npcink-cloud-usage-details[open] .npcink-cloud-usage-link::after { content: ' ▴'; }
+.npcink-cloud-usage-details .npcink-cloud-entitlement { margin-top: 12px; }
+.npcink-cloud-usage-details .npcink-cloud-entitlement,
+.npcink-cloud-usage-details [data-npcink-account-usage] { color: #50575e; }
+#npcink-cloud-entitlements-title,
+.npcink-cloud-addon .npcink-cloud-knowledge-control h2 {
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+	margin: 0;
 }
-
+.npcink-cloud-knowledge-control .npcink-cloud-local-permission__control { gap: 6px; }
+.npcink-cloud-knowledge-control .npcink-cloud-local-permission__desc { color: #2c3338; margin: 0; }
+.npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary { margin: 0; padding: 0; }
+.npcink-cloud-knowledge-status-line:has(.npcink-cloud-knowledge-state, .npcink-cloud-site-knowledge-summary__meta:not([hidden])) { margin-top: 10px; }
 @media screen and (max-width: 600px) {
-	.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements,
-	.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
-		padding: 18px 16px;
-	}
+	.npcink-cloud-usage-details > summary { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+	.npcink-cloud-knowledge-control { grid-template-columns: minmax(0, 1fr); }
+	.npcink-cloud-overview > .npcink-cloud-overview-entitlements,
+	.npcink-cloud-overview > .npcink-cloud-knowledge-area { padding: 14px; }
 }
 
 /* Keep secondary Site Knowledge destinations available without competing with recovery. */

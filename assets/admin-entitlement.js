@@ -24,7 +24,11 @@
 		return;
 	}
 
+	const details = document.querySelector( '.npcink-cloud-usage-details' );
 	const markRetainedUsage = () => {
+		if ( details ) {
+			details.open = true;
+		}
 		if ( usageFreshness && hasRetainedSummary ) {
 			usageFreshness.textContent = config.usageFailedLabel || config.updateFailedLabel || 'Update failed';
 			usageFreshness.hidden = false;
@@ -53,6 +57,9 @@
 			const progress = row.querySelector( '[data-npcink-entitlement-progress]' );
 
 			row.hidden = ! metric.available;
+			if ( details && 'usage' === key && row.hidden ) {
+				details.open = true;
+			}
 			if ( metricContainer ) {
 				metricContainer.title = metric.available && metric.tooltip ? metric.tooltip : '';
 			}

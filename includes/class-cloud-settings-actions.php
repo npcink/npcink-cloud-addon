@@ -1072,7 +1072,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				),
 				'site_knowledge_delivery_enabled' => array(
 					'label'       => __( 'Enable Site Knowledge', 'npcink-cloud-addon' ),
-					'description' => __( 'Keep public posts and pages updated automatically so AI can reference them.', 'npcink-cloud-addon' ),
+					'description' => __( 'Automatically sync public posts and pages to Cloud for AI reference.', 'npcink-cloud-addon' ),
 				),
 				'monitoring_enabled' => array(
 					'label'       => __( 'Send anonymous diagnostics', 'npcink-cloud-addon' ),

@@ -978,24 +978,24 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php endif; ?>
 				</div>
 				<div class="npcink-cloud-overview-entitlements" aria-labelledby="npcink-cloud-entitlements-title">
-					<div class="npcink-cloud-section-title">
-						<h2 id="npcink-cloud-entitlements-title"><?php esc_html_e( 'Usage this period', 'npcink-cloud-addon' ); ?></h2>
-						<?php $entitlement_attention = $show_entitlement_retry; ?>
-						<div class="npcink-cloud-entitlement<?php echo $entitlement_attention ? ' npcink-cloud-entitlement--attention' : ''; ?>" data-npcink-entitlement-state="<?php echo esc_attr( $entitlement_state ); ?>">
+					<details class="npcink-cloud-usage-details"<?php echo $show_entitlement_retry || 'stale' === $entitlement_state || empty( $entitlement_metrics['usage']['available'] ) ? ' open' : ''; ?>>
+						<summary>
+							<span id="npcink-cloud-entitlements-title"><?php esc_html_e( 'Account usage this period', 'npcink-cloud-addon' ); ?></span>
+							<span class="npcink-cloud-period-usage" data-npcink-entitlement-metric="usage"<?php echo empty( $entitlement_metrics['usage']['available'] ) ? ' hidden' : ''; ?>>
+								<strong class="npcink-cloud-period-usage__value" data-npcink-entitlement-metric-value aria-live="polite"><?php echo esc_html( (string) $entitlement_metrics['usage']['value_label'] ); ?></strong>
+								<span class="npcink-cloud-stat__label"><?php esc_html_e( 'credits', 'npcink-cloud-addon' ); ?></span>
+							</span>
+							<span class="npcink-cloud-usage-link"><?php esc_html_e( 'Details', 'npcink-cloud-addon' ); ?></span>
+						</summary>
+						<div class="npcink-cloud-entitlement<?php echo $show_entitlement_retry ? ' npcink-cloud-entitlement--attention' : ''; ?>" data-npcink-entitlement-state="<?php echo esc_attr( $entitlement_state ); ?>">
 							<span class="npcink-cloud-current-plan-label"><?php esc_html_e( 'Current plan', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?></span>
 							<span data-npcink-entitlement-summary aria-live="polite"><?php echo esc_html( self::format_overview_entitlement( $entitlement, $is_verified ) ); ?></span>
 							<span class="spinner npcink-cloud-entitlement__spinner" aria-hidden="true"></span>
 							<button type="button" class="button button-secondary npcink-cloud-entitlement__retry" data-npcink-entitlement-retry<?php echo $show_entitlement_retry ? '' : ' hidden'; ?>><?php esc_html_e( 'Retry loading credits', 'npcink-cloud-addon' ); ?></button>
 						</div>
-					</div>
-					<div class="npcink-cloud-overview-panel">
-					<div class="npcink-cloud-period-usage" data-npcink-entitlement-metric="usage"<?php echo empty( $entitlement_metrics['usage']['available'] ) ? ' hidden' : ''; ?>>
-						<strong class="npcink-cloud-period-usage__value" data-npcink-entitlement-metric-value aria-live="polite"><?php echo esc_html( (string) $entitlement_metrics['usage']['value_label'] ); ?></strong>
-						<span class="npcink-cloud-stat__label"><?php esc_html_e( 'Account credits used this period', 'npcink-cloud-addon' ); ?></span>
-					</div>
-					<div data-npcink-account-usage><?php self::render_status_account_usage( $entitlement ); ?></div>
+						<div data-npcink-account-usage><?php self::render_status_account_usage( $entitlement ); ?></div>
+					</details>
 					<p class="description npcink-cloud-usage-freshness" data-npcink-usage-freshness role="status" hidden><?php esc_html_e( 'Showing the last available figures while usage refreshes.', 'npcink-cloud-addon' ); ?></p>
-					</div>
 				</div>
 				<div class="npcink-cloud-knowledge-area" id="npcink-cloud-feature-settings">
 				<div class="npcink-cloud-knowledge-control">
@@ -1227,7 +1227,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					: __( 'Content changes are waiting to be sent automatically.', 'npcink-cloud-addon' );
 			} else {
 				$badge_class = 'muted';
-				$badge_label = __( 'Automatic content updates are enabled.', 'npcink-cloud-addon' );
+				$badge_label = '';
 			}
 			// The initial full-index manifest is the bootstrap for existing
 			// content; offer it once, while the index has never been built.
@@ -1244,7 +1244,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			?>
 			<section id="npcink-cloud-site-knowledge" class="npcink-cloud-site-knowledge-summary" aria-labelledby="npcink-cloud-site-knowledge-status-title">
 						<div class="npcink-cloud-knowledge-status-line">
-						<?php if ( $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
+						<?php if ( '' !== $badge_label && $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
 						<?php $delivery_time = self::format_delivery_time( (string) ( $site_knowledge['last_delivery_at'] ?? '' ) ); ?>
 						<div class="npcink-cloud-site-knowledge-summary__meta"<?php echo $delivery_time ? '' : ' hidden'; ?>>
 							<span hidden data-npcink-site-knowledge-waiting></span>
@@ -1310,13 +1310,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<button hidden type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
 						<?php endif; ?>
 					</section>
-				<?php if ( ! $delivery_enabled ) : ?>
-					<p class="description npcink-cloud-site-knowledge-disabled-note"><?php esc_html_e( 'Site Knowledge is off.', 'npcink-cloud-addon' ); ?></p>
-					<?php
-					return;
-					endif;
-					?>
+				<?php if ( $delivery_enabled ) : ?>
 					<span hidden data-npcink-site-knowledge-refresh data-npcink-site-knowledge-state="<?php echo esc_attr( (string) ( $cloud_usage['state'] ?? 'not_refreshed' ) ); ?>"></span>
+				<?php endif; ?>
 		<?php
 		}
 		/**
