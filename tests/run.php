@@ -20,9 +20,11 @@ declare(strict_types=1);
 //   custom value, which behavior-performance-guards.php already fixes to the
 //   default by loading the plugin file, and constants cannot be redefined;
 // - the outbound DNS test substitutes the resolver and cURL functions.
-passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-native-media.php' ), $media_status );
-if ( 0 !== $media_status ) {
-	exit( $media_status );
+foreach ( array( 'behavior-native-media.php', 'behavior-media-inventory.php' ) as $media_test ) {
+	passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/' . $media_test ), $media_status );
+	if ( 0 !== $media_status ) {
+		exit( $media_status );
+	}
 }
 
 $approval_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-wordpress-ai-approval.php' );

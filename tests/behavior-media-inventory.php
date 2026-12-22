@@ -1,0 +1,95 @@
+<?php
+declare(strict_types=1);
+use Npcink_Cloud_Media_Inventory as Inventory;
+use Npcink_Cloud_Site_Knowledge_Change_Bridge as Bridge;
+define( 'WP_CLI', true );
+define( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT', true );
+require_once __DIR__ . '/helpers.php';
+maca_load_addon_classes();
+require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridge.php';
+require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
+require_once MACA_TEST_ROOT . '/includes/class-cloud-media-inventory.php';
+function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['deny'] ?? '' ); }
+function get_post( $id ) { return $GLOBALS['images'][ $id ] ?? null; }
+function get_attached_file( $id, $raw ) { return $GLOBALS['files'][ $id ] ?? ''; }
+function wp_get_upload_dir() { return array( 'basedir' => sys_get_temp_dir() ); }
+function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
+function get_post_mime_type( $id ) { return 'image/png'; }
+function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
+maca_reset_test_state();
+maca_seed_settings( true );
+$wpdb = new class {
+	public string $posts = 'posts';
+	public string $last_error = '';
+	public array $ids = array();
+	public function get_col( $sql ) { return $this->ids; }
+};
+$key = 'npcink_cloud_native_media_scope';
+$grant = array( 'scope' => Bridge::lifecycle_scope(), 'generation' => str_repeat( 'a', 32 ), 'items' => array() );
+$images[7] = (object) array( 'post_type' => 'attachment', 'post_parent' => 9, 'post_status' => 'inherit', 'post_password' => '', 'post_mime_type' => 'image/png' );
+$images[9] = (object) array( 'post_status' => 'publish', 'post_password' => '' );
+maca_assert( Inventory::eligible( 7 ) && is_wp_error( Inventory::snapshot() ), 'Local eligibility never grants delivery.' );
+foreach ( array( 'draft', 'pending', 'future', 'private', 'trash' ) as $status ) {
+	$images[9]->post_status = $status;
+	maca_assert( ! Inventory::eligible( 7 ), 'Automatic inventory excludes ' . $status );
+}
+$images[9]->post_status = 'publish';
+$images[9]->post_password = '0';
+maca_assert( ! Inventory::eligible( 7 ), 'A zero password is still protected.' );
+$images[7]->post_parent = 0;
+maca_assert( Inventory::eligible( 7 ), 'Unattached is eligible only within the independent grant.' );
+update_option( $key, $grant );
+if ( ! function_exists( 'imagepng' ) || ! function_exists( 'imagejpeg' ) ) {
+	maca_assert( is_wp_error( Inventory::snapshot() ), 'Missing decoder cannot produce a replacement manifest.' );
+	exit;
+}
+$file = tempnam( sys_get_temp_dir(), 'media-inv-' );
+register_shutdown_function( static function () use ( $file ) { unlink( $file ); } );
+$image = imagecreatetruecolor( 16, 16 );
+imagepng( $image, $file );
+$files[7] = $file;
+$wpdb->ids = array( '7' );
+$initial = Inventory::snapshot();
+$pins = (array) $initial['items'];
+maca_assert( isset( $pins[7] ) && get_option( $key ) === $grant, 'Upload discovered without adopting or transmitting it.' );
+$grant['items'] = $pins;
+update_option( $key, $grant );
+$wpdb->ids = array();
+maca_assert( $pins === (array) Inventory::snapshot()['items'], 'Existing grant outside discovery page is retained.' );
+imagefill( $image, 0, 0, 0xffffff );
+imagepng( $image, $file );
+maca_assert( $pins[7]['sha256'] !== Inventory::snapshot()['items']->{'7'}['sha256'], 'Different pixels require a new digest.' );
+$deny = 'read_post';
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Permission errors never imply deletion.' );
+$deny = '';
+$files[7] = '';
+maca_assert( is_wp_error( Inventory::snapshot() ), 'File read failure does not silently shrink scope.' );
+$wpdb->last_error = 'offline';
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Database failure cannot yield an empty manifest.' );
+$wpdb->last_error = '';
+$images[7]->post_status = 'trash';
+maca_assert( ! (array) Inventory::snapshot()['items'], 'Trash removes the candidate without reading bytes.' );
+$images[7]->post_status = 'inherit';
+$files[7] = $file;
+maca_assert( isset( Inventory::snapshot()['items']->{'7'} ), 'Restored attachment is reconsidered.' );
+unset( $images[7] );
+maca_assert( ! (array) Inventory::snapshot()['items'] && ! $GLOBALS['maca_http_requests'] && get_option( $key ) === $grant, 'Deletion changes only the proposed set; no grant writes or HTTP.' );
+
+// A full grant must never silently evict older attachments to admit newer ones.
+$grant['items'] = array_fill_keys( range( 11, 110 ), $pins[7] );
+foreach ( range( 11, 111 ) as $id ) {
+	$images[ $id ] = (object) array( 'post_type' => 'attachment', 'post_parent' => 0, 'post_status' => 'inherit', 'post_password' => '', 'post_mime_type' => 'image/png' );
+	$files[ $id ] = $file;
+}
+update_option( $key, $grant );
+$wpdb->ids = array( '111' );
+$full = Inventory::snapshot();
+maca_assert( $full['limit'] && array_keys( $grant['items'] ) === array_keys( (array) $full['items'] ), 'A full inventory keeps existing pins ahead of new uploads.' );
+$images[11]->post_parent = 9;
+$images[12]->post_status = 'trash';
+unset( $images[13] );
+$changed = (array) Inventory::snapshot()['items'];
+maca_assert( array( 11, 12, 13 ) === array_keys( array_diff_key( $grant['items'], $changed ) ) && isset( $changed[111] ), 'Protected parent, trash and permanent removal are accounted for in one proposal.' );
+$grant['scope'] = 'other-site';
+update_option( $key, $grant );
+maca_assert( is_wp_error( Inventory::snapshot() ) && ! $GLOBALS['maca_http_requests'], 'No inventory across sites or implicit requests.' );

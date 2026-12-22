@@ -1,0 +1,99 @@
+<?php
+/** Local discovery for the trusted, independently authorized media host. */
+declare(strict_types=1);
+
+defined( 'ABSPATH' ) || exit;
+
+final class Npcink_Cloud_Media_Inventory {
+	private const LIMIT = 100;
+	private const OPTION = 'npcink_cloud_native_media_scope';
+
+	/**
+	 * Each WP call may issue a fresh query and replace last_error.
+	 *
+	 * @phpstan-impure
+	 */
+	private static function database_failed(): bool {
+		global $wpdb;
+		return '' !== $wpdb->last_error;
+	}
+
+	/** Automatic delivery is narrower than a manually approved editor preview. */
+	public static function eligible( int $id ): bool {
+		if ( $id < 1 ) {
+			return false;
+		}
+		$post = get_post( $id );
+		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
+			|| '' !== $post->post_password || ! in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return false;
+		}
+		if ( ! $post->post_parent ) {
+			return true;
+		}
+		$parent = get_post( $post->post_parent );
+		return $parent && 'publish' === $parent->post_status && '' === $parent->post_password && is_post_publicly_viewable( $parent );
+	}
+
+	/**
+	 * Compute a complete replacement for the bounded grant, NOT a page of it.
+	 * Local only: the caller must still obtain Cloud approval before adoption.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function snapshot() {
+		global $wpdb;
+		$grant = get_option( self::OPTION );
+		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+		if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) || ! NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT
+			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' )
+			|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+			|| ( $grant['scope'] ?? null ) !== $scope || ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] )
+			|| ! is_array( $grant['items'] ?? null ) || ( $grant['items'] && ! Npcink_Cloud_Native_Media_Transport::available() ) ) {
+			return new WP_Error( 'cloud_media_inventory_denied' );
+		}
+		$base = wp_get_upload_dir()['basedir'] ?? '';
+		if ( ! $base || ! is_readable( $base ) || ! function_exists( 'imagejpeg' ) || ! function_exists( 'imagecreatefromstring' ) ) {
+			return new WP_Error( 'cloud_media_inventory_unavailable' );
+		}
+		// The discovery window limits additions only. Never evict an older pin to make room.
+		$ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type='attachment' AND post_status='inherit' AND post_mime_type IN ('image/jpeg','image/png','image/webp') ORDER BY ID DESC LIMIT 201" );
+		if ( self::database_failed() || ! is_array( $ids ) ) {
+			return new WP_Error( 'cloud_media_inventory_unavailable' );
+		}
+		$items = array();
+		$skip = 0;
+		$prior = array_keys( $grant['items'] );
+		foreach ( array_unique( array_merge( $prior, $ids ) ) as $candidate ) {
+			if ( count( $items ) >= self::LIMIT ) {
+				break;
+			}
+			$id = (int) $candidate;
+			if ( $id <= 0 || (string) $id !== (string) $candidate ) {
+				return new WP_Error( 'cloud_media_inventory_invalid_id' );
+			}
+			$eligible = self::eligible( $id );
+			if ( self::database_failed() ) {
+				return new WP_Error( 'cloud_media_inventory_unavailable' );
+			}
+			$pin = $eligible ? Npcink_Cloud_Native_Media_Transport::fingerprint( $id ) : null;
+			if ( self::database_failed() || ( $eligible && ! $pin && isset( $grant['items'][ $id ] ) ) ) {
+				// Transient read/decoder or current-user failure is not deletion authority.
+				return new WP_Error( 'cloud_media_inventory_incomplete' );
+			}
+			if ( $pin ) {
+				$items[ $id ] = $pin;
+			} else {
+				++$skip;
+			}
+		}
+		if ( $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
+			return new WP_Error( 'cloud_media_inventory_changed' );
+		}
+		return array(
+			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
+			'items' => (object) $items, 'skip' => $skip, 'limit' => count( $ids ) > 200 || count( $items ) >= self::LIMIT,
+			'previous' => count( $prior ), 'prior' => $prior,
+		);
+	}
+}
