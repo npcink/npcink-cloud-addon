@@ -1006,7 +1006,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			self::render_manual_connection_disclosure( $settings );
 			$definitions = Npcink_Cloud_Settings_Actions::get_local_permission_definitions();
 				?>
-				<details class="npcink-cloud-advanced-detail npcink-cloud-fold npcink-cloud-fold--bottom">
+				<details class="npcink-cloud-advanced-detail npcink-cloud-fold npcink-cloud-fold--bottom"<?php echo 'monitoring_enabled' === (string) ( $permission_feedback['permission'] ?? '' ) ? ' open' : ''; ?>>
 					<summary><?php esc_html_e( 'Privacy settings', 'npcink-cloud-addon' ); ?></summary>
 					<div class="npcink-cloud-advanced-detail__body">
 						<?php self::render_local_permission_switch( 'monitoring_enabled', $definitions['monitoring_enabled'], ! empty( $settings['monitoring_enabled'] ), $permission_feedback ); ?>
@@ -1351,7 +1351,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<div class="npcink-cloud-summary__actions"></div>
 						<?php if ( $delivery_enabled ) : ?>
 							<p hidden data-npcink-site-knowledge-read-status role="status"></p>
-							<button hidden type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
+							<button<?php echo in_array( (string) ( $cloud_usage['state'] ?? '' ), array( 'unavailable', 'refreshing' ), true ) ? '' : ' hidden'; ?> type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
 						<?php endif; ?>
 					</section>
 				<?php if ( ! $delivery_enabled ) : ?>
