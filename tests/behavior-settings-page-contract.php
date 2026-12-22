@@ -818,6 +818,61 @@ maca_assert(
 	'Checks failure: the page stays feedback-oriented and hides copyable diagnostics and implementation codes.'
 );
 
+// Checks must not call an auxiliary read failure fully healthy. The retained
+// Site Knowledge projection is intentionally the same read used by Overview;
+// it changes only the Checks attention state and keeps the response feedback-first.
+$checks_status_cache_key = 'npcink_cloud_site_knowledge_status_' . md5(
+	implode(
+		'|',
+		array(
+			(string) Npcink_Cloud_Addon_Settings::get_settings()['base_url'],
+			(string) Npcink_Cloud_Addon_Settings::get_settings()['site_id'],
+			(string) Npcink_Cloud_Addon_Settings::get_settings()['key_id'],
+		)
+	)
+);
+foreach ( array( 'not_refreshed' ) as $status_state ) {
+	// No retained status is the real not_refreshed path. The other bounded
+	// failure states are returned by the refresh transport and are not cached.
+	unset( $GLOBALS['maca_transients'][ $checks_status_cache_key ] );
+	ob_start();
+	$checks_renderer->invoke(
+		null,
+		Npcink_Cloud_Addon_Settings::get_settings(),
+		Npcink_Cloud_Addon_Settings::get_credential_state(),
+		array( 'state' => 'fresh' ),
+		true
+	);
+	$auxiliary_failure_checks = (string) ob_get_clean();
+	maca_assert(
+		false !== strpos( $auxiliary_failure_checks, 'Something needs attention.' )
+		&& false !== strpos( $auxiliary_failure_checks, 'Send feedback to support' )
+		&& false === strpos( $auxiliary_failure_checks, 'Everything looks connected.' )
+		&& false === strpos( $auxiliary_failure_checks, 'content could not be delivered' ),
+		'Checks: Site Knowledge auxiliary status ' . $status_state . ' is visible as feedback-oriented attention without being reported as a delivery failure.'
+	);
+}
+$GLOBALS['maca_transients'][ $checks_status_cache_key ] = array(
+	'available' => true,
+	'state' => 'cached',
+	'stale' => false,
+	'fresh_until' => gmdate( 'Y-m-d H:i:s', time() + 1800 ) . ' UTC',
+);
+ob_start();
+$checks_renderer->invoke(
+	null,
+	Npcink_Cloud_Addon_Settings::get_settings(),
+	Npcink_Cloud_Addon_Settings::get_credential_state(),
+	array( 'state' => 'fresh' ),
+	true
+);
+$healthy_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $healthy_checks, 'Everything looks connected.' )
+	&& false === strpos( $healthy_checks, 'Something needs attention.' ),
+	'Checks: a current Site Knowledge projection remains quiet.'
+);
+
 ob_start();
 $connection_renderer->invoke(
 	null,
@@ -1490,6 +1545,12 @@ maca_assert(
 
 
 // Historical verification stays distinct from current service health; failures stay discoverable.
+// Seed a current Site Knowledge projection so the healthy case is genuinely healthy.
+$GLOBALS['maca_transients'][ $status_cache_key ] = array(
+	'available' => true,
+	'state' => 'cached',
+	'fresh_until' => gmdate( 'Y-m-d H:i:s', time() + 1800 ) . ' UTC',
+);
 $_GET['tab'] = 'checks';
 ob_start();
 $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), true );
@@ -1503,6 +1564,18 @@ maca_assert(
 	&& false === strpos( $healthy_checks, 'Technical details' ),
 	'Behavior: healthy checks stays compact and feedback-oriented without historical diagnostics or return-context actions.'
 );
+
+update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array( 'last_error_code' => 'media_withdrawal_blocked' ), false );
+ob_start();
+$checks_media_failure = $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), true );
+$checks_media_failure = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $checks_media_failure, 'Something needs attention.' )
+	&& false !== strpos( $checks_media_failure, 'Send feedback to support' )
+	&& false === strpos( $checks_media_failure, 'Everything looks connected.' ),
+	'Checks: media-only withdrawal failure is actionable instead of being reported healthy.'
+);
+update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array(), false );
 $previous_monitoring_status = get_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array() );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_error' => 'Temporary upload failure.' ), false );
 ob_start();

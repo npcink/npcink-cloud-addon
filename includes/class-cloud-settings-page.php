@@ -1065,13 +1065,22 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$connection_ok = ! empty( $state['verified'] );
 			$media_cleanup_overdue = self::is_media_cleanup_overdue( $site_knowledge );
 			$site_knowledge_needs_attention = self::delivery_schedule_delayed( $site_knowledge ) || $media_cleanup_overdue
+				|| self::is_media_removal_blocked( $site_knowledge )
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| 0 < absint( $site_knowledge['dropped_count'] ?? 0 );
 			$portal_status_url = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
 			$portal_support_url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal_status_url . '/support' );
+			$entitlement_state = sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
 			$entitlement_unavailable = ! empty( $entitlement['stale'] )
-				|| in_array( sanitize_key( (string) ( $entitlement['state'] ?? '' ) ), array( 'unavailable', 'refreshing', 'stale' ), true );
+				|| in_array( $entitlement_state, array( 'unavailable', 'not_returned', 'not_refreshed', 'refreshing', 'stale' ), true );
+			$status_summary = ! empty( $site_knowledge['delivery_enabled'] )
+				? Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()
+				: array();
+			$site_knowledge_status_state = sanitize_key( (string) ( $status_summary['state'] ?? '' ) );
+			$site_knowledge_status_unavailable = ! empty( $site_knowledge['delivery_enabled'] )
+				&& empty( $status_summary['available'] )
+				&& in_array( $site_knowledge_status_state, array( 'missing', 'unavailable', 'not_returned', 'not_refreshed' ), true );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
 				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
@@ -1080,7 +1089,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				$tone = 'warn';
 				$message = __( 'The connection needs attention.', 'npcink-cloud-addon' );
 				$hint = __( 'Reconnect this site. If the problem continues, send feedback to support.', 'npcink-cloud-addon' );
-			} elseif ( $site_knowledge_needs_attention || $entitlement_unavailable ) {
+			} elseif ( $site_knowledge_needs_attention || $entitlement_unavailable || $site_knowledge_status_unavailable ) {
 				$tone = 'bad';
 				$message = __( 'Something needs attention.', 'npcink-cloud-addon' );
 				$hint = __( 'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.', 'npcink-cloud-addon' );
@@ -1177,7 +1186,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<p class="description"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><code><?php echo esc_html( $base_url ); ?></code></p>
 				<p class="description"><?php esc_html_e( 'Once connected, AI features turn on automatically. You can change them in Overview at any time.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
-				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
+				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
 				<?php if ( $configured && '' !== (string) ( $state['last_verification_error'] ?? '' ) ) : ?>
 					<p class="description"><?php esc_html_e( 'Details for support', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><code><?php echo esc_html( Npcink_Cloud_Settings_Actions::bound_admin_error_detail( (string) $state['last_verification_error'] ) ); ?></code></p>
 				<?php endif; ?>
