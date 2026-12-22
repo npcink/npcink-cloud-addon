@@ -188,6 +188,11 @@ $images[11] = $wpdb->uncached[11];
 $wpdb->uncached = array();
 $full = Inventory::snapshot();
 maca_assert( $full['limit'] && true === $full['prior_complete'] && array_keys( $grant['items'] ) === array_keys( (array) $full['items'] ), 'A full inventory keeps existing pins ahead of new uploads.' );
+maca_assert( is_wp_error( Inventory::snapshot( 0, array( 111 ) ) ), 'Do not silently drop eligible recovery IDs at capacity.' );
+maca_assert( 100 === count( Inventory::snapshot( 0, range( 11, 110 ) )['prior'] ), 'Prior and recovery overlap does not double-count grants.' );
+$wpdb->uncached[999] = clone $images[111];
+maca_assert( is_wp_error( Inventory::snapshot( 0, array( 999 ) ) ), 'Even at capacity, cached absence must agree with SQL for recovery IDs.' );
+$wpdb->uncached = array();
 $images[11]->post_parent = 9;
 $images[12]->post_status = 'trash';
 unset( $images[13] );
@@ -217,6 +222,15 @@ $images[111]->post_parent = 9;
 $images[9]->post_password = '';
 $first = Inventory::snapshot();
 maca_assert( ! isset( $first['items']->{'111'} ) && 310 === ( $first['next_before_id'] ?? null ), 'The first window yields an exclusive history cursor, not a permanent cutoff.' );
+$recovery = array( 111, 14, 999 );
+$recovered = Inventory::snapshot( 0, $recovery );
+maca_assert( $recovery === $recovered['recovery_ids'] && array( 14, 111 ) === array_keys( (array) $recovered['items'] ) && 310 === $recovered['next_before_id'], 'Recovery rechecks off-page IDs without moving the historical window.' );
+$files[111] = '';
+maca_assert( is_wp_error( Inventory::snapshot( 0, $recovery ) ), 'An unreadable recovery image cannot be silently skipped.' );
+$files[111] = $file;
+foreach ( array( array( 0 ), array( -1 ), array( 2147483648 ), array( true ), array( '111' ), array( 111, 111 ), array( 1 => 111 ), range( 1, 101 ) ) as $invalid ) {
+	maca_assert( is_wp_error( Inventory::snapshot( 0, $invalid ) ), 'Only bounded unique integer lists can request recovery.' );
+}
 $images[511] = clone $images[14];
 $files[511] = $file;
 array_unshift( $wpdb->ids, '511' );

@@ -119,7 +119,7 @@ final class Npcink_Cloud_Media_Inventory {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function snapshot( int $before_id = 0 ) {
+	public static function snapshot( int $before_id = 0, array $recovery_ids = array() ) {
 		global $wpdb;
 		if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) || ! NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT
 			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' ) ) {
@@ -127,6 +127,17 @@ final class Npcink_Cloud_Media_Inventory {
 		}
 		if ( $before_id < 0 || $before_id > 2147483647 ) {
 			return new WP_Error( 'cloud_media_inventory_invalid_id' );
+		}
+		// A lost host response can leave a newly approved ID outside both discovery windows.
+		if ( count( $recovery_ids ) > self::LIMIT ) {
+			return new WP_Error( 'cloud_media_inventory_invalid_id' );
+		}
+		$recheck = array();
+		foreach ( $recovery_ids as $offset => $id ) {
+			if ( $offset !== count( $recheck ) || ! is_int( $id ) || $id < 1 || $id > 2147483647 || isset( $recheck[ $id ] ) ) {
+				return new WP_Error( 'cloud_media_inventory_invalid_id' );
+			}
+			$recheck[ $id ] = true;
 		}
 		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
 		$connection = get_option( Npcink_Cloud_Addon_Settings::option_name() );
@@ -169,8 +180,8 @@ final class Npcink_Cloud_Media_Inventory {
 		$files = array();
 		$skip = 0;
 		$prior = array_keys( $grant['items'] );
-		foreach ( array_unique( array_merge( $prior, $ids ) ) as $candidate ) {
-			if ( count( $items ) >= self::LIMIT ) {
+		foreach ( array_unique( array_merge( $prior, $recovery_ids, $ids ) ) as $candidate ) {
+			if ( count( $items ) >= self::LIMIT && ! isset( $recheck[ $candidate ] ) ) {
 				break;
 			}
 			$id = (int) $candidate;
@@ -181,8 +192,11 @@ final class Npcink_Cloud_Media_Inventory {
 			if ( self::database_failed() ) {
 				return new WP_Error( 'cloud_media_inventory_unavailable' );
 			}
+			if ( $eligible && count( $items ) >= self::LIMIT ) {
+				return new WP_Error( 'cloud_media_inventory_incomplete' );
+			}
 			$pin = $eligible ? Npcink_Cloud_Native_Media_Transport::fingerprint( $id, $observed_file ) : null;
-			if ( self::database_failed() || ( $eligible && ! $pin && isset( $grant['items'][ $id ] ) ) ) {
+			if ( self::database_failed() || ( $eligible && ! $pin && ( isset( $grant['items'][ $id ] ) || isset( $recheck[ $id ] ) ) ) ) {
 				// Transient read/decoder or current-user failure is not deletion authority.
 				return new WP_Error( 'cloud_media_inventory_incomplete' );
 			}
@@ -199,7 +213,7 @@ final class Npcink_Cloud_Media_Inventory {
 		return array(
 			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
 			'items' => (object) $items, 'skip' => $skip, 'limit' => $next > 0 || count( $items ) >= self::LIMIT,
-			'before_id' => $before_id, 'next_before_id' => $next,
+			'before_id' => $before_id, 'next_before_id' => $next, 'recovery_ids' => $recovery_ids,
 			// limit describes discovery only. A partial grant never returns a snapshot.
 			'previous' => count( $prior ), 'prior' => $prior, 'prior_complete' => true,
 		);
