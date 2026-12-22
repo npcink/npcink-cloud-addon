@@ -109,12 +109,6 @@ parameters:
 			path: includes/class-cloud-runtime-client.php
 
 		-
-			message: '#^Static method Npcink_Cloud_Settings_Page\:\:advanced_section_labels\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: includes/class-cloud-settings-page.php
-
-		-
 			message: '#^Static method Npcink_Cloud_Settings_Page\:\:page_form_action_url\(\) is unused\.$#'
 			identifier: method.unused
 			count: 1

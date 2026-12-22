@@ -1620,9 +1620,9 @@ maca_assert(
 
 maca_assert(
 	false !== strpos( $settings_page, "\$default = \$is_verified ? 'permissions' : 'connect';" )
-	&& false !== strpos( $settings_page, "'permissions' => __( 'Overview'" )
-	&& false !== strpos( $settings_page, "'checks'      => __( 'Checks'" )
-	&& false !== strpos( $settings_page, "'connection'  => __( 'Connection'" )
+	&& false !== strpos( $settings_page, "array( 'permissions', 'checks', 'connection' )" )
+	&& false !== strpos( $settings_page, "self::tab_url( 'checks' )" )
+	&& false !== strpos( $settings_page, "self::tab_url( 'connection' )" )
 	&& false === strpos( $settings_page, 'Credit and capacity details' )
 	&& false === strpos( $settings_page, 'Check connection and account access' )
 	&& false === strpos( $settings_page, 'View details in Cloud' ),
@@ -1772,16 +1772,17 @@ maca_assert(
 	&& false === strpos( $settings_actions, 'wp_redirect(' )
 	&& false !== strpos( $settings_page, 'class="npcink-cloud-connect-more npcink-cloud-fold"' )
 	&& false !== strpos( $settings_page, 'target="_blank" rel="noopener noreferrer"' )
-	&& false !== strpos( $settings_page, '<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">' )
-	&& false !== strpos( $settings_page, 'Advanced settings' )
-	&& false !== strpos( $settings_page, 'Connect through your browser instead' )
-	&& false !== strpos( $settings_page, 'Authorize with this endpoint' )
+	&& false !== strpos( $settings_page, 'npcink-cloud-recovery' )
+	&& false === strpos( $settings_page, 'Advanced settings' )
+	&& false === strpos( $settings_actions, 'monitoring_consent_prompt' )
+	&& false !== strpos( $settings_page, 'Use a recovery code instead' )
+	&& false !== strpos( $settings_page, 'Authorize in browser' )
 	&& false !== strpos( $settings_page, 'formtarget="_blank"' )
 	&& false === strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-connect-context' )
-	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced' )
+	&& false === strpos( $admin_css, '.npcink-cloud-endpoint-advanced' )
 	&& false !== strpos( $admin_css, 'max-width: 720px' )
-	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced__body' )
+	&& false !== strpos( $admin_css, '.npcink-cloud-developer-form' )
 	&& false !== strpos( $admin_css, 'border-left: 0' )
 	&& false !== strpos( $admin_surface_standard, '`Developer settings`' )
 	&& false !== strpos( $admin_surface_standard, 'must not save partial credentials before' )
@@ -1791,8 +1792,8 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $zh_cn_po, 'msgid "Authorize with this endpoint"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "使用此端点授权"' )
+	false !== strpos( $zh_cn_po, 'msgid "Authorize in browser"' )
+	&& false !== strpos( $zh_cn_po, 'msgstr "使用浏览器授权"' )
 	&& false === strpos( $zh_cn_po, 'msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"' ),
 	'Self-hosted endpoint connection copy has zh_CN translations for the visible admin UI.'
 );

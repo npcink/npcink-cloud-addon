@@ -37,7 +37,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_DISCONNECT, array( Npcink_Cloud_Settings_Actions::class, 'handle_disconnect' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_CHANGE_ACCOUNT, array( Npcink_Cloud_Settings_Actions::class, 'handle_change_account' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION, array( Npcink_Cloud_Settings_Actions::class, 'handle_update_local_permission' ) );
-			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_DISMISS_MONITORING_PROMPT, array( Npcink_Cloud_Settings_Actions::class, 'handle_dismiss_monitoring_prompt' ) );
 			add_action( 'wp_ajax_' . Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS, array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge_status' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX, array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index' ) );
 			add_action( 'wp_ajax_' . Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT, array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement' ) );
@@ -135,6 +134,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					'nonce' => wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT ),
 					'failedLabel' => __( 'Plan and entitlement are temporarily unavailable.', 'npcink-cloud-addon' ),
 					'updateFailedLabel' => __( 'Update failed', 'npcink-cloud-addon' ),
+					'retryBothLabel' => __( 'Retry both usage checks', 'npcink-cloud-addon' ),
 					'usageFailedLabel' => __( 'Usage could not be refreshed. Showing the last available figures.', 'npcink-cloud-addon' ),
 				)
 			);
@@ -248,7 +248,13 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php endif; ?>
 				<?php self::render_admin_notice(); ?>
 
-				<?php if ( 'connect' === $active_tab ) : ?>
+				<?php if ( 'developer' === $active_tab ) : ?>
+					<p><a href="<?php echo esc_url( self::tab_url( 'connect' ) ); ?>">&larr; <?php esc_html_e( 'Back', 'npcink-cloud-addon' ); ?></a></p>
+					<?php self::render_developer_settings( $settings ); ?>
+				<?php elseif ( 'connect' === $active_tab ) : ?>
+					<?php if ( in_array( self::request_query_arg( 'tab' ), array( 'checks', 'connection' ), true ) ) : ?>
+						<p class="description"><?php esc_html_e( 'Connect this site first to open the requested page.', 'npcink-cloud-addon' ); ?></p>
+					<?php endif; ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel">
 						<h2 class="screen-reader-text"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></h2>
 						<?php self::render_cloud_authorization_panel( $settings, $state ); ?>
@@ -329,15 +335,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @return string
 		 */
 		private static function get_active_tab( bool $is_verified, array $state ): string {
-			$tabs = self::get_tab_labels( $is_verified, $state );
+			$tabs = self::allowed_tabs( $is_verified, $state );
 			$default = $is_verified ? 'permissions' : 'connect';
 			$requested = self::request_query_arg( 'tab' );
 			$requested = self::normalize_legacy_tab_request( $requested, $is_verified );
 
 			if ( 'developer' === $requested ) {
-				return $is_verified ? 'connection' : 'connect';
+				return $is_verified ? 'connection' : 'developer';
 			}
-			return isset( $tabs[ $requested ] ) ? $requested : $default;
+			return in_array( $requested, $tabs, true ) ? $requested : $default;
 		}
 
 		/**
@@ -375,40 +381,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return 'permissions';
 		}
 
-		/**
-		 * Returns available tab labels.
-		 *
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @param array<string,mixed> $state Credential state.
-		 * @return array<string,string>
-		 */
-		private static function get_tab_labels( bool $is_verified, array $state = array() ): array {
+		/** Allowed destinations, not a second navigation menu. */
+		private static function allowed_tabs( bool $is_verified, array $state ): array {
 			if ( $is_verified ) {
-				return array(
-					'permissions' => __( 'Overview', 'npcink-cloud-addon' ),
-					'checks'      => __( 'Checks', 'npcink-cloud-addon' ),
-					'connection'  => __( 'Connection', 'npcink-cloud-addon' ),
-				);
+				return array( 'permissions', 'checks', 'connection' );
 			}
-
-			$tabs = array(
-				'connect' => __( 'Connect', 'npcink-cloud-addon' ),
-			);
-			if ( self::should_show_unverified_advanced_tab( $state ) ) {
-				// "Connect" and "Connection" both read 连接 in Chinese; label the
-				// unverified troubleshooting tab distinctly so only one 连接 shows.
-				$tabs['connection'] = __( 'Advanced settings', 'npcink-cloud-addon' );
-			}
-
-			return $tabs;
+			return self::should_show_unverified_advanced_tab( $state ) ? array( 'connect', 'connection' ) : array( 'connect' );
 		}
 
-		/**
-		 * Determines whether unverified local troubleshooting should be visible.
-		 *
-		 * @param array<string,mixed> $state Credential state.
-		 * @return bool
-		 */
 		private static function should_show_unverified_advanced_tab( array $state ): bool {
 			return ! empty( $state['configured'] )
 				|| '' !== (string) ( $state['last_verification_error'] ?? '' )
@@ -449,20 +429,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Legacy advanced&view= labels retained for deep-link documentation/tests.
-		 * Service details now live on Overview; checks/connection are top-level tabs.
-		 *
-		 * @return array<string,string>
-		 */
-		private static function advanced_section_labels(): array {
-			return array(
-				'service'    => __( 'Service details', 'npcink-cloud-addon' ),
-				'checks'     => __( 'Checks', 'npcink-cloud-addon' ),
-				'connection' => __( 'Connection', 'npcink-cloud-addon' ),
-			);
-		}
-
-		/**
 		 * Renders the default connector summary.
 		 *
 		 * @param array<string,mixed> $settings Stored settings.
@@ -477,7 +443,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$is_configured = ! empty( $state['configured'] );
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
 			// On Overview, an unavailable entitlement read has its own retry next to usage.
-			$service_needs_attention = $is_verified && ! empty( $entitlement['stale'] );
+			$service_needs_attention = $is_verified && ! empty( $entitlement['stale'] )
+				&& empty( self::get_overview_entitlement_metrics( $entitlement )['usage']['available'] );
 			if ( $is_verified && ! $service_needs_attention ) {
 				return;
 			}
@@ -735,9 +702,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php endif; ?>
 			<section class="npcink-cloud-connection-management">
 				<h2><?php esc_html_e( 'Change account or disconnect', 'npcink-cloud-addon' ); ?></h2>
-				<?php if ( ! empty( $settings['verified_at'] ) ) : ?>
-					<p class="npcink-cloud-card__meta"><?php esc_html_e( 'Last connection verification', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) $settings['verified_at'], __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
-				<?php endif; ?>
 				<div class="npcink-cloud-connection-change">
 					<?php self::render_change_account_form( 'button-link' ); ?>
 					<p class="description"><?php esc_html_e( 'Switching accounts disconnects this site first.', 'npcink-cloud-addon' ); ?></p>
@@ -894,72 +858,36 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 */
 		private static function render_developer_settings( array $settings ): void {
 			$base_url = Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings );
+			$manual = 'developer' === self::request_query_arg( 'tab' ) && 'recovery' === self::request_query_arg( 'method' );
 			?>
 			<details class="npcink-cloud-developer npcink-cloud-fold npcink-cloud-fold--bottom"<?php echo 'developer' === self::request_query_arg( 'tab' ) ? ' open' : ''; ?>>
 				<summary><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></summary>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form">
-					<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
-					<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
-					<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
-					<table class="form-table" role="presentation">
-						<tbody>
-							<tr>
-								<th scope="row">
-									<label for="npcink-cloud-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
-								</th>
-								<td>
-									<input
-										type="url"
-										class="regular-text code"
-										id="npcink-cloud-base-url"
-										name="base_url"
-										value="<?php echo esc_attr( $base_url ); ?>"
-										placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
-										required
-									/>
-								</td>
-							</tr>
-							<tr>
-								<th scope="row">
-									<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
-								</th>
-								<td>
-									<input
-										type="password"
-										class="regular-text code"
-										id="npcink-cloud-api-key"
-										name="api_key"
-										value=""
-										autocomplete="new-password" required
-										placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
-									/>
-								</td>
-							</tr>
-						</tbody>
-					</table>
-					<?php submit_button( __( 'Verify and connect', 'npcink-cloud-addon' ) ); ?>
-				</form>
-				<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">
-					<summary><?php esc_html_e( 'Connect through your browser instead', 'npcink-cloud-addon' ); ?></summary>
-					<div class="npcink-cloud-endpoint-advanced__body">
-						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-							<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>
-							<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>" />
-							<label for="npcink-cloud-self-hosted-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
-							<div class="npcink-cloud-endpoint-advanced__controls">
-								<input
-									type="url"
-									class="regular-text code"
-									id="npcink-cloud-self-hosted-base-url"
-									name="self_hosted_base_url"
-									value="<?php echo esc_attr( $base_url ); ?>"
-									placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
-									required
-								/>
-								<button type="submit" class="button button-secondary" formtarget="_blank"><?php esc_html_e( 'Authorize with this endpoint', 'npcink-cloud-addon' ); ?></button>
-							</div>
-						</form>
-					</div>
+				<?php if ( ! $manual ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form" rel="noopener noreferrer">
+						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>
+						<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>" />
+						<label for="npcink-cloud-base-url"><?php esc_html_e( 'Custom service address', 'npcink-cloud-addon' ); ?></label>
+						<input type="url" class="regular-text code" id="npcink-cloud-base-url" name="self_hosted_base_url" value="<?php echo esc_attr( $base_url ); ?>" required />
+						<button type="submit" class="button button-secondary" formtarget="_blank"><?php esc_html_e( 'Authorize in browser', 'npcink-cloud-addon' ); ?></button>
+					</form>
+				<?php endif; ?>
+				<details class="npcink-cloud-fold npcink-cloud-recovery"<?php echo $manual ? ' open' : ''; ?>>
+					<summary><?php esc_html_e( 'Use a recovery code instead', 'npcink-cloud-addon' ); ?></summary>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form" id="npcink-cloud-recovery">
+						<?php if ( $manual ) : ?>
+							<label for="npcink-cloud-manual-url"><?php esc_html_e( 'Custom service address', 'npcink-cloud-addon' ); ?></label>
+							<input type="url" class="regular-text code" id="npcink-cloud-manual-url" name="base_url" value="<?php echo esc_attr( $base_url ); ?>" required />
+						<?php else : ?>
+							<input type="hidden" name="base_url" value="" />
+							<noscript><a href="<?php echo esc_url( add_query_arg( 'method', 'recovery', self::tab_url( 'developer' ) ) ); ?>"><?php esc_html_e( 'Use a recovery code instead', 'npcink-cloud-addon' ); ?></a></noscript>
+						<?php endif; ?>
+						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
+						<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
+						<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
+						<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
+						<input type="password" class="regular-text code" id="npcink-cloud-api-key" name="api_key" value="" autocomplete="new-password" required />
+						<button type="submit" class="button button-secondary"<?php echo $manual ? '' : ' disabled'; ?>><?php esc_html_e( 'Verify and connect', 'npcink-cloud-addon' ); ?></button>
+					</form>
 				</details>
 			</details>
 			<?php
@@ -981,7 +909,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 			$permission_feedback = Npcink_Cloud_Settings_Actions::get_local_permission_feedback();
 			$entitlement_state = sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
-			$show_entitlement_retry = in_array( $entitlement_state, array( 'unavailable', 'refreshing' ), true );
+			$show_entitlement_retry = 'unavailable' === $entitlement_state;
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
 			$entitlement_metrics = self::get_overview_entitlement_metrics( $entitlement );
 			$credit_metric = is_array( $entitlement_metrics['credits'] ?? null ) ? $entitlement_metrics['credits'] : array();
@@ -1007,7 +935,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php endif; ?>
 				</div>
 				<div class="npcink-cloud-overview-entitlements" aria-labelledby="npcink-cloud-entitlements-title">
-					<details class="npcink-cloud-usage-details"<?php echo $show_entitlement_retry || 'stale' === $entitlement_state || empty( $entitlement_metrics['usage']['available'] ) ? ' open' : ''; ?>>
+					<details class="npcink-cloud-usage-details"<?php echo $show_entitlement_retry || empty( $entitlement_metrics['usage']['available'] ) ? ' open' : ''; ?>>
 						<summary>
 							<span id="npcink-cloud-entitlements-title"><?php esc_html_e( 'Account usage this period', 'npcink-cloud-addon' ); ?></span>
 							<span class="npcink-cloud-period-usage" data-npcink-entitlement-metric="usage"<?php echo empty( $entitlement_metrics['usage']['available'] ) ? ' hidden' : ''; ?>>
@@ -1171,7 +1099,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php if ( self::should_show_unverified_advanced_tab( $state ) ) : ?>
 				<p><a href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Manage connection', 'npcink-cloud-addon' ); ?></a></p>
 			<?php endif; ?>
-			<?php self::render_developer_settings( $settings ); ?>
+			<p><a href="<?php echo esc_url( self::tab_url( 'developer' ) ); ?>"><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></a></p>
 			<?php
 		}
 
@@ -1436,8 +1364,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 
-		/** Cloud-reported unavailable features only; unknown evidence is not a failure. */
-		/** Keeps actionable feature failures outside the support disclosure. */
 		/** Uses the same balance projection on first render and asynchronous reads. */
 		private static function render_credit_attention( array $entitlement ): void {
 			$credits = self::get_overview_entitlement_metrics( $entitlement )['credits'];
@@ -1472,7 +1398,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 
 			$state = sanitize_key( (string) ( $summary['state'] ?? '' ) );
-			if ( 'not_refreshed' === $state ) {
+			if ( in_array( $state, array( 'not_refreshed', 'refreshing' ), true ) && empty( $summary['available'] ) ) {
 				return __( 'Loading plan and entitlement…', 'npcink-cloud-addon' );
 			}
 

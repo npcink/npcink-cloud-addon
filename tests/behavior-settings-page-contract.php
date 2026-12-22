@@ -215,7 +215,6 @@ $expected_hooks = array(
 	'admin_post_npcink_cloud_addon_disconnect' => array( Npcink_Cloud_Settings_Actions::class, 'handle_disconnect', 10 ),
 	'admin_post_npcink_cloud_addon_change_account' => array( Npcink_Cloud_Settings_Actions::class, 'handle_change_account', 10 ),
 	'admin_post_npcink_cloud_addon_update_local_permission' => array( Npcink_Cloud_Settings_Actions::class, 'handle_update_local_permission', 10 ),
-	'admin_post_npcink_cloud_addon_dismiss_monitoring_prompt' => array( Npcink_Cloud_Settings_Actions::class, 'handle_dismiss_monitoring_prompt', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_site_knowledge_status' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge_status', 10 ),
 	'admin_post_npcink_cloud_addon_manage_site_knowledge_index' => array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_entitlement' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement', 10 ),
@@ -605,16 +604,33 @@ maca_seed_settings( false );
 		$dom = new DOMDocument();
 		@$dom->loadHTML( $normal );
 		$xpath = new DOMXPath( $dom );
-		maca_assert( ! str_contains( $normal, 'tab=developer' )
-			&& 1 === $xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@type="password"]' )->length
-			&& 0 === $xpath->query( '//input[(@type="password" or @type="url") and not(ancestor::details[not(@open)])]' )->length,
-			'Developer controls stay folded on both connection screens.' );
+		maca_assert( $verified
+			? 1 === $xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@type="password"]' )->length
+			: ( str_contains( $normal, 'tab=developer' ) && 0 === $xpath->query( '//input[@type="password" or @type="url"]' )->length ),
+			'First connection links out; management keeps developer controls folded.' );
+		if ( ! $verified ) {
+			foreach ( array( 'connection', 'checks' ) as $link ) {
+				maca_assert( str_contains( $render( $link ), 'Connect this site first' ) && ! str_contains( $normal, 'Connect this site first' ), 'Explain only unavailable deep links.' );
+			}
+		}
 		@$dom->loadHTML( $render( 'developer' ) );
 		$xpath = new DOMXPath( $dom );
 		maca_assert( 1 === $xpath->query( '//details[@open and summary="Developer settings"]' )->length
-			&& 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_save"]][.//input[@name="base_url" and @required]]//input[@name="api_key" and @type="password" and @value="" and @required]' )->length
-			&& 1 === $xpath->query( '//details[not(@open)]//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_start_custom_auth"]][not(.//input[@name="api_key"])]//input[@name="self_hosted_base_url"]' )->length
+			&& 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_save"]][.//input[@name="base_url" and @type="hidden" and @value=""]]//input[@name="api_key" and @type="password" and @value="" and @required]' )->length
+			&& 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_start_custom_auth"]][not(.//input[@name="api_key"])]//input[@name="self_hosted_base_url" and @required]' )->length
+			&& 1 === $xpath->query( '//input[@type="url"]' )->length
+			&& 1 === $xpath->query( '//details[not(@open)]//input[@name="api_key"]' )->length
 			&& ! $GLOBALS['maca_http_requests'], 'Developer: independent manual and browser authorization forms, no secret prefill or HTTP.' );
+		$_GET['method'] = 'recovery';
+		$_GET['tab'] = 'developer';
+		ob_start();
+		Npcink_Cloud_Settings_Page::render();
+		@$dom->loadHTML( (string) ob_get_clean() );
+		$xpath = new DOMXPath( $dom );
+		maca_assert( 1 === $xpath->query( '//input[@type="url"]' )->length
+			&& 1 === $xpath->query( '//form[.//input[@type="url" and @name="base_url" and @required]][.//input[@name="api_key"]]//button[not(@disabled)]' )->length,
+			'Developer: no-script recovery keeps a single required address and works without the browser form.' );
+		unset( $_GET['method'] );
 	}
 	$GLOBALS['maca_manage_options'] = false;
 	maca_assert( '' === $render( 'developer' ), 'Developer: direct link still requires manage_options.' );
@@ -703,7 +719,7 @@ maca_assert(
 	'Behavior: knowledge refresh replaces status and contextual links without replacing or duplicating the immediate-save switch.'
 );
 
-$tab_labels_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'get_tab_labels' );
+$tab_labels_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'allowed_tabs' );
 if ( PHP_VERSION_ID < 80100 ) {
 	$tab_labels_renderer->setAccessible( true );
 }
@@ -720,12 +736,7 @@ $tabs_with_site_knowledge = $tab_labels_renderer->invoke(
 	Npcink_Cloud_Addon_Settings::get_credential_state()
 );
 maca_assert(
-	! isset( $tabs_without_site_knowledge['site_knowledge'] )
-	&& ! isset( $tabs_with_site_knowledge['site_knowledge'] )
-	&& isset( $tabs_with_site_knowledge['permissions'] )
-	&& isset( $tabs_with_site_knowledge['checks'] )
-	&& isset( $tabs_with_site_knowledge['connection'] )
-	&& ! isset( $tabs_with_site_knowledge['advanced'] ),
+	$tabs_without_site_knowledge === $tabs_with_site_knowledge && array( 'permissions', 'checks', 'connection' ) === $tabs_with_site_knowledge,
 	'Behavior: verified navigation is Overview, Checks, and Connection without a Site Knowledge or Advanced tab.'
 );
 
@@ -747,27 +758,14 @@ maca_assert(
 );
 delete_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
 
-$get_tab_labels = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'get_tab_labels' );
 $get_active_tab = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'get_active_tab' );
 $checks_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_diagnostic_checks' );
 $connection_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_connection_page' );
 if ( PHP_VERSION_ID < 80100 ) {
-	$get_tab_labels->setAccessible( true );
 	$get_active_tab->setAccessible( true );
 	$checks_renderer->setAccessible( true );
 	$connection_renderer->setAccessible( true );
 }
-$verified_tabs = $get_tab_labels->invoke( null, true, array() );
-maca_assert(
-	array( 'permissions', 'checks', 'connection' ) === array_keys( $verified_tabs )
-	&& 'Overview' === $verified_tabs['permissions']
-	&& 'Checks' === $verified_tabs['checks']
-	&& 'Connection' === $verified_tabs['connection']
-	&& false === array_key_exists( 'site_knowledge', $verified_tabs )
-	&& false === array_key_exists( 'advanced', $verified_tabs ),
-	'Behavior: verified navigation is Overview, Checks, and Connection without Advanced.'
-);
-
 $_GET = array();
 maca_assert(
 	'permissions' === $get_active_tab->invoke( null, true, array( 'verified' => true ) ),
@@ -1720,9 +1718,9 @@ $connection_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(),
 $beginner_connection = (string) ob_get_clean();
 @$beginner_dom->loadHTML( $beginner_connection );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $beginner_xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@name="base_url" and @type="url"]' )->length
-	&& 1 === $beginner_xpath->query( '//section[not(ancestor::details)]/p[contains(.,"Last connection verification")]' )->length,
-	'Connected: verification time is visible, developer inputs are folded.' );
+maca_assert( 1 === $beginner_xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@name="self_hosted_base_url" and @type="url"]' )->length
+	&& 0 === $beginner_xpath->query( '//section[not(ancestor::details)]/p[contains(.,"Last connection verification")]' )->length,
+	'Connected: verification time is not displayed, developer inputs are folded.' );
 
 // Configuration evidence must not be presented as a completed generation test.
 maca_reset_test_state();
@@ -1817,6 +1815,8 @@ foreach ( array( 95 => 'Knowledge base capacity is almost full.', 100 => 'Knowle
 }
 
 $exhausted_summary = array( 'available' => true, 'state' => 'fresh', 'package_label' => 'Agency', 'ai_credit_usage_detail' => array( 'available' => true, 'summary' => array( 'used' => 100, 'limit' => 100, 'remaining' => 0 ) ) );
+$pending_cache = $render_beginner_overview( array_merge( $exhausted_summary, array( 'state' => 'stale', 'stale' => true ) ) );
+maca_assert( ! str_contains( $pending_cache, 'Check connection' ) && str_contains( $pending_cache, 'AI credits are used up.' ), 'Cached usage refresh stays quiet without hiding exhausted credit warnings.' );
 $exhausted_overview = $render_beginner_overview( $exhausted_summary );
 @$beginner_dom->loadHTML( $exhausted_overview );
 $information_xpath = new DOMXPath( $beginner_dom );
