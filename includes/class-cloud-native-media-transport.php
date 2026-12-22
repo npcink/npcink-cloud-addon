@@ -155,7 +155,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return null;
 		}
 		// Old pins are exact original-file digests. For a large primary, read only a
-		// bounded header and never feed the primary to GD.
+		// bounded header here. Only Core may open it after separate resource checks.
 		$direct = $stat['size'] <= 8388608;
 		$bytes = @file_get_contents( $path, false, null, 0, $direct ? 8388609 : 65536 );
 		if ( ! $bytes || strlen( $bytes ) !== ( $direct ? $stat['size'] : 65536 ) ) {
@@ -171,9 +171,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 		// Reconstruct the approved input kind from the primary alone. A missing
 		// sibling cannot masquerade as a replacement of the master.
 		$sizes = array( 'medium_large', 'large' );
+		$editor = $pin && self::size_pin( $primary, 'core-editor-v1', $pin['sha256'] ) === $pin['source'];
 		if ( $pin ) {
 			$sizes = array_filter( $sizes, static fn( $name ) => self::size_pin( $primary, $name, $pin['sha256'] ) === $pin['source'] );
-			if ( ! $sizes ) {
+			if ( ! $sizes && ! $editor ) {
 				// Stat drift is not a content comparison. Require a complete primary
 				// read and an unambiguous durable binding before declaring replacement.
 				if ( ! $direct ) {
@@ -189,13 +190,21 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		$input = self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
+		$name = null;
+		$input = $editor ? '' : self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
+		if ( '' === $input && ( ! $pin || $editor ) ) {
+			$info = @getimagesizefromstring( $bytes );
+			if ( $info && ( ! $direct || $info[0] * $info[1] > 16000000 ) ) {
+				$name = 'core-editor-v1';
+				$input = self::editor_size( $id, $path, $root, $stat, $info );
+			}
+		}
 		if ( null === $input || ( $pin && '' === $input ) ) {
 			return null;
 		}
 		if ( '' !== $input ) {
 			$jpeg = self::thumbnail( $id, $input );
-			if ( ! $jpeg || ( $pin && hash( 'sha256', $jpeg ) !== $pin['sha256'] ) ) {
+			if ( ! $name || ! $jpeg || ( $pin && hash( 'sha256', $jpeg ) !== $pin['sha256'] ) ) {
 				return null;
 			}
 			$normalized = $jpeg;
@@ -206,11 +215,76 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return $direct ? $bytes : null;
 	}
 
+	/** Core can decode the entire file. Check headroom before loading, not after resize. */
+	private static function editor_size( int $id, string $path, string $root, array $stat, array $info ): ?string {
+		$pixels = $info[0] * $info[1];
+		if ( ! function_exists( 'wp_get_image_editor' ) || $stat['nlink'] !== 1 || $stat['size'] > 16777216
+			|| min( $info[0], $info[1] ) < 1 || max( $info[0], $info[1] ) > 10000 || $pixels > 24000000
+			|| $info['mime'] !== get_post_mime_type( $id ) ) {
+			return null;
+		}
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+		$needed = 8 * $pixels + 2 * $stat['size'] + 16777216;
+		if ( $limit > 0 && memory_get_usage( true ) + $needed > $limit ) {
+			return null;
+		}
+		$meta = wp_get_attachment_metadata( $id, true );
+		if ( ! self::matches_attachment( $id, $path, $root, $meta ) || ! self::unchanged( $path, $stat ) ) {
+			return null;
+		}
+		$dir = sys_get_temp_dir() . '/npcink-' . bin2hex( random_bytes( 12 ) );
+		if ( ! @mkdir( $dir, 0700 ) ) {
+			return null;
+		}
+		try {
+			$editor = wp_get_image_editor( $path );
+			if ( is_wp_error( $editor ) || $editor->get_size() !== array( 'width' => $info[0], 'height' => $info[1] )
+				|| ( max( $info[0], $info[1] ) > 768 && true !== $editor->resize( 768, 768, false ) ) ) {
+				return null;
+			}
+			$ext = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
+			$file = $dir . '/preview.' . $ext[ $info['mime'] ];
+			$result = $editor->save( $file, $info['mime'] );
+			if ( is_wp_error( $result ) || ( $result['path'] ?? null ) !== $file || is_link( $file ) || ! is_file( $file ) ) {
+				return null;
+			}
+			$bytes = @file_get_contents( $file, false, null, 0, 8388609 );
+			$size = $bytes ? @getimagesizefromstring( $bytes ) : false;
+			return $size && max( $size[0], $size[1] ) <= 768 && strlen( $bytes ) <= 8388608 && $size['mime'] === $info['mime']
+				&& array( $size[0], $size[1] ) === wp_constrain_dimensions( $info[0], $info[1], 768, 768 )
+				&& self::unchanged( $path, $stat )
+				&& self::matches_attachment( $id, $path, $root, $meta ) ? $bytes : null;
+		} catch ( Throwable $error ) {
+			return null;
+		} finally {
+			foreach ( @scandir( $dir ) ?: array() as $temp ) {
+				if ( '.' !== $temp && '..' !== $temp ) {
+					@unlink( $dir . '/' . $temp );
+				}
+			}
+			@rmdir( $dir );
+		}
+	}
+
+	/** @phpstan-impure */
+	private static function unchanged( string $path, array $before ): bool {
+		clearstatcache( true, $path );
+		$after = @lstat( $path );
+		foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime', 'nlink' ) as $field ) {
+			if ( ! $after || $before[ $field ] !== $after[ $field ] ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static function size_pin( string $primary, string $name, string $jpeg ): string {
 		return hash( 'sha256', 'wp-size-v1:' . $primary . ':' . $name . ':' . $jpeg );
 	}
 
-	/** Confirm the unfiltered attachment and sizes against unique durable rows. */
+	/** Confirm the unfiltered attachment and sizes against unique durable rows.
+	 * @phpstan-impure
+	 */
 	private static function matches_attachment( int $id, string $path, string $root, $meta ): bool {
 		global $wpdb;
 		if ( ! empty( $wpdb->last_error ) || ( false !== $meta && ! is_array( $meta ) ) ) {
@@ -285,15 +359,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 			if ( ! self::matches_attachment( $id, $path, $root, $meta ) ) {
 				return null;
 			}
-			clearstatcache( true, $path );
-			clearstatcache( true, $sub );
-			foreach ( array( $path => $stat, $sub => $child ) as $file => $before ) {
-				$after = @lstat( $file );
-				foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime', 'nlink' ) as $field ) {
-					if ( ! $after || $before[ $field ] !== $after[ $field ] ) {
-						return null;
-					}
-				}
+			if ( ! self::unchanged( $path, $stat ) || ! self::unchanged( $sub, $child ) ) {
+				return null;
 			}
 			$chosen = $name;
 			return $bytes;

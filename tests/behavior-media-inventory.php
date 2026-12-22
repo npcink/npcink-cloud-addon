@@ -335,3 +335,59 @@ foreach ( array( 1, 2 ) as $pass ) {
 	maca_assert( ! is_wp_error( $proposal ) && isset( $proposal['items']->{'8'} ) && $proposal['items']->{'7'}['sha256'] !== $grant['items'][7]['sha256'], 'A verified new large master and another addition are both discoverable: ' . $pass );
 }
 maca_assert( get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 'Only the paired host may adopt the replacement.' );
+
+// The WordPress editor is available only in this last group of cases.
+if ( ! function_exists( 'wp_get_image_editor' ) ) {
+	function wp_convert_hr_to_bytes( $value ) { return $GLOBALS['memory_budget']; }
+	function wp_constrain_dimensions( $w, $h, $mw, $mh ) { return array( 768, 384 ); }
+	function wp_get_image_editor( $path ) {
+		++$GLOBALS['loads'];
+		return new class( $path ) {
+			public function __construct( private string $path ) {}
+			public function get_size() { return array( 'width' => 3000, 'height' => 1500 ); }
+			public function resize( $w, $h, $crop ) { return 768 === $w && 768 === $h && false === $crop; }
+			public function save( $file, $mime ) {
+				$GLOBALS['preview'] = $file;
+				imagepng( imagescale( imagecreatefrompng( $this->path ), 768, 384 ), $file );
+				if ( ! empty( $GLOBALS['change_master'] ) ) { touch( $this->path, time() + 5 ); }
+				if ( $GLOBALS['fail_save'] ) { throw new RuntimeException( 'partial output' ); }
+				return array( 'path' => $file );
+			}
+		};
+	}
+}
+$loads = 0;
+$memory_budget = 1;
+$fail_save = true;
+$grant['items'] = array();
+update_option( $key, $grant );
+$existing = $media_class::fingerprint( 7 );
+maca_assert( $existing && ! $loads, 'Trusted size wins without opening the editor.' );
+$sub = $folder . '/second-768x384.png';
+unlink( $sub );
+maca_assert( null === $media_class::fingerprint( 7 ) && ! $loads, 'Low headroom prevents Core loading the original.' );
+$memory_budget = 268435456;
+$grant['items'][7] = $existing;
+update_option( $key, $grant );
+maca_assert( null === $media_class::fingerprint( 7 ) && ! $loads, 'Missing approved sibling cannot switch to the editor.' );
+$grant['items'] = array();
+update_option( $key, $grant );
+maca_assert( null === $media_class::fingerprint( 7 ) && 1 === $loads && ! is_dir( dirname( $preview ) ), 'Partial save is cleaned and cannot authorize a new source.' );
+$fail_save = false;
+$original = hash_file( 'sha256', $files[7] );
+$fallback = $media_class::fingerprint( 7 );
+maca_assert( $fallback && $fallback['source'] !== $existing['source'] && $fallback['sha256'] === $existing['sha256'] && ! is_dir( dirname( $preview ) ), 'Missing size can recover using Core without leaving a preview.' );
+$grant['items'][7] = $fallback;
+update_option( $key, $grant );
+copy( $folder . '/other-768x384.png', $sub );
+maca_assert( $fallback === $media_class::fingerprint( 7 ) && 3 === $loads && hash_file( 'sha256', $files[7] ) === $original && ! $GLOBALS['maca_http_requests'], 'Editor pin remains bound to the unmodified primary, with no HTTP.' );
+$change_master = true;
+maca_assert( null === $media_class::fingerprint( 7 ) && ! is_dir( dirname( $preview ) ) && get_option( $key ) === $grant, 'Concurrent primary change stops the proposal without withdrawing.' );
+$change_master = false;
+$grant['items'] = array();
+update_option( $key, $grant );
+$handle = fopen( $files[7], 'r+' );
+ftruncate( $handle, 16777217 );
+fclose( $handle );
+$before = $loads;
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before, 'Oversized file is rejected before the editor opens it.' );
