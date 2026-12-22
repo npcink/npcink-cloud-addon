@@ -1,6 +1,6 @@
 <?php
 /**
- * Server-side connector for the two-image Cloud pilot. No local run state.
+ * Server-side connector for the bounded Cloud pilot. No local run state.
  *
  * @package NpcinkCloudAddon
  */
@@ -45,7 +45,7 @@ final class Npcink_Cloud_Media_Batch_Transport {
 	}
 
 	/**
-	 * Explicitly submit two ordered source references using the caller's durable key.
+	 * Explicitly submit one to five ordered source references using the caller's durable key.
 	 *
 	 * @param array<mixed> $sources Ordered references from upload_source().
 	 * @return array<string,mixed>|WP_Error
@@ -55,7 +55,7 @@ final class Npcink_Cloud_Media_Batch_Transport {
 		if ( is_wp_error( $client ) ) {
 			return $client;
 		}
-		if ( ! self::valid_key( $key ) || array( 0, 1 ) !== array_keys( $sources ) || $quality < 1 || $quality > 100 ) {
+		if ( ! self::valid_key( $key ) || ! self::valid_list( $sources ) || $quality < 1 || $quality > 100 ) {
 			return self::invalid_request();
 		}
 		$artifact_ids = array();
@@ -66,10 +66,10 @@ final class Npcink_Cloud_Media_Batch_Transport {
 			}
 			$artifact_ids[] = $source['artifact_id'];
 		}
-		if ( $artifact_ids[0] === $artifact_ids[1] ) {
+		if ( count( array_unique( $artifact_ids ) ) !== count( $sources ) ) {
 			return self::invalid_request();
 		}
-		return self::receipt( $client->request_media_batch_admission( array( 'sources' => $sources, 'quality' => $quality ), $key, $trace_id ) );
+		return self::receipt( $client->request_media_batch_admission( array( 'sources' => $sources, 'quality' => $quality ), $key, $trace_id ), '', count( $sources ) );
 	}
 
 	/** @return array<string,mixed>|WP_Error */
@@ -132,17 +132,22 @@ final class Npcink_Cloud_Media_Batch_Transport {
 		return is_string( $run_id ) && 1 === preg_match( self::RUN_ID, $run_id );
 	}
 
+	private static function valid_list( $items ): bool {
+		return is_array( $items ) && ! empty( $items ) && count( $items ) <= 5 && array_values( $items ) === $items;
+	}
+
 	/**
 	 * @param array<string,mixed>|WP_Error $response Cloud response.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	private static function receipt( $response, string $expected_run_id = '' ) {
+	private static function receipt( $response, string $expected_run_id = '', ?int $expected_count = null ) {
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
 		$data = $response['data'] ?? null;
 		if ( ! is_array( $data ) || self::RESULT !== ( $data['contract_version'] ?? null ) || ! self::valid_run_id( $data['run_id'] ?? null )
-			|| ( '' !== $expected_run_id && $expected_run_id !== $data['run_id'] ) || ! is_array( $data['items'] ?? null ) || array( 0, 1 ) !== array_keys( $data['items'] )
+			|| ( '' !== $expected_run_id && $expected_run_id !== $data['run_id'] ) || ! self::valid_list( $data['items'] ?? null )
+			|| ( null !== $expected_count && count( $data['items'] ) !== $expected_count )
 			|| ! is_array( $data['counts'] ?? null ) || 4 !== count( $data['counts'] )
 			|| ! is_bool( $data['idempotent_replay'] ?? null ) ) {
 			return self::invalid_response();

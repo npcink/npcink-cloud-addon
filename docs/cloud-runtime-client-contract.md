@@ -863,3 +863,7 @@ artifacts on a status read. The receipt is not an approval or a write plan.
 验证基线已快进至 `95f2ad4`，实现 `8e45c99`。独立开发常量 `NPCINK_CLOUD_ADDON_MEDIA_PREVIEW_BATCH_PILOT` 默认未开启，旧常量不能启用新请求。只接收 `media_preview_batch` 和 `media_preview_batch_result.v1`。`php tests/run.php` 与 PHPStan 通过；隔离 Cloud `5b8610a1` 真实双图 JSON 回放通过，HTTP 为替身，非共享站点或上线证明。未执行生产调用、站点写入或发包。
 
 复审 F1：仅首个按键查询的 `404 / runtime.run_not_found` 表示键未命中。已确认任务后状态读取 404 返回 `cloud_media_batch_status_unavailable`，不再返回可触发首次提交的错误组合。HTTP 替身回归先复现再通过：状态缺失仅两次 GET；全套 `tests/run.php` 和 PHPStan 通过。此修复不改变计费或站点授权。
+
+P14（基线 `93257f48`，Toolbox `0ec5c5f`）：同一签名试点由固定双图调整为 1～5 个唯一有序源。提交回执与原数量一致，查回由持有原始清单的 Toolbox 核对；保留逐项位置、状态合计、摘要和非生产开关。不拆批、不写站点。用本地 HTTP 替身验证尺寸边界与错单，回退时先停新增数量并查完在途任务。
+
+本地验证：批次 HTTP 替身用例、`php tests/run.php` 与 PHPStan 通过。未连接真实站点。

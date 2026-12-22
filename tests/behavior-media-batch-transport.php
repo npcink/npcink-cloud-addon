@@ -201,4 +201,27 @@ $batch_result = Npcink_Cloud_Media_Batch_Transport::status( $batch_run );
 maca_assert( true === $batch_result['items'][0]['artifact_available'] && 'art_' . str_repeat( 'c', 32 ) === $batch_result['items'][0]['artifact']['artifact_id'], 'Verified available WebP metadata survives the bounded projection.' );
 maca_assert( $batch_checksum === $batch_result['items'][0]['derivative_artifact']['sha256'] && ! isset( $batch_result['items'][1]['derivative_artifact'] ), 'Only an available validated result has the server-side Toolkit descriptor.' );
 maca_assert( ! $GLOBALS['maca_http_response_queue'], 'Batch connector consumes only the expected HTTP responses.' );
+
+$ordered = array();
+$pending = $batch_pending;
+$pending['items'] = array();
+foreach ( range( 1, 6 ) as $n ) {
+	$ordered[] = array( 'artifact_id' => 'art_' . str_repeat( (string) $n, 32 ), 'sha256' => 'sha256:' . str_repeat( 'a', 64 ) );
+	$pending['items'][] = array( 'position' => $n, 'status' => 'queued' );
+	$pending['counts']['queued'] = $n;
+	if ( $n <= 5 ) {
+		maca_batch_cloud_reply( $pending );
+		$result = Npcink_Cloud_Media_Batch_Transport::submit( $ordered, $batch_key );
+		maca_assert( ! is_wp_error( $result ) && count( $result['items'] ) === $n, 'All ordered batch sizes accepted.' );
+	}
+}
+maca_batch_cloud_reply( $pending );
+maca_assert( is_wp_error( Npcink_Cloud_Media_Batch_Transport::status( $batch_run ) ), 'Six-item status rejected.' );
+maca_batch_cloud_reply( $batch_pending );
+maca_assert( is_wp_error( Npcink_Cloud_Media_Batch_Transport::submit( array_slice( $ordered, 0, 3 ), $batch_key ) ), 'Wrong receipt size rejected.' );
+$GLOBALS['maca_http_requests'] = array();
+foreach ( array( array(), $ordered, array( $ordered[0], $ordered[1], $ordered[0] ), array( 1 => $ordered[0] ) ) as $invalid ) {
+	maca_assert( is_wp_error( Npcink_Cloud_Media_Batch_Transport::submit( $invalid, $batch_key ) ), 'Reject invalid source list.' );
+}
+maca_assert( ! $GLOBALS['maca_http_requests'], 'Invalid source lists send nothing.' );
 maca_reset_test_state();
