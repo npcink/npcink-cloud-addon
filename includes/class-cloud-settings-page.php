@@ -1064,7 +1064,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$credentials_ok = ! empty( $state['configured'] );
 			$connection_ok = ! empty( $state['verified'] );
 			$media_cleanup_overdue = self::is_media_cleanup_overdue( $site_knowledge );
-			$site_knowledge_needs_attention = $media_cleanup_overdue || ! empty( $site_knowledge['reconcile_overdue'] )
+			$site_knowledge_needs_attention = self::delivery_schedule_delayed( $site_knowledge ) || $media_cleanup_overdue
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| 0 < absint( $site_knowledge['dropped_count'] ?? 0 );
@@ -1706,7 +1706,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$next_flush_at = trim( (string) ( $site_knowledge['next_flush_at'] ?? '' ) );
 			$next_flush_timestamp = '' === $next_flush_at ? false : strtotime( $next_flush_at );
 
-			return false === $next_flush_timestamp || $next_flush_timestamp <= time();
+			return false === $next_flush_timestamp || $next_flush_timestamp < time() - 2 * HOUR_IN_SECONDS;
 		}
 
 		/** Article delivery cannot restart an exhausted image-removal operation. */
