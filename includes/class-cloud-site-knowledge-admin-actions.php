@@ -145,7 +145,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return self::result( false, 'not_verified', __( 'Connect this site first.', 'npcink-cloud-addon' ), $operation );
 			}
-			if ( ! in_array( $operation, array( 'start', 'rebuild', 'delete' ), true ) ) {
+			if ( ! in_array( $operation, array( 'start', 'rebuild', 'delete', 'continue' ), true ) ) {
 				return self::result( false, 'unsupported_operation', __( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ), $operation );
 			}
 			if ( in_array( $operation, array( 'rebuild', 'delete' ), true ) && strtoupper( $confirmation ) !== strtoupper( $operation ) ) {
@@ -160,6 +160,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 			$selected = is_array( $status ) ? absint( $status['last_index_action_selected_count'] ?? 0 ) : 0;
 			$batch_count = is_array( $status ) ? absint( $status['last_index_action_batch_count'] ?? 0 ) : 0;
 			switch ( $operation ) {
+				case 'continue':
 				case 'start':
 					$code = 'indexing_scheduled';
 					$message = __( 'Content changes are waiting to be sent automatically.', 'npcink-cloud-addon' );
