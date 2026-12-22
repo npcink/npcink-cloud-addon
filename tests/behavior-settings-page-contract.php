@@ -803,7 +803,7 @@ $checks_renderer->invoke(
 	Npcink_Cloud_Addon_Settings::get_settings(),
 	Npcink_Cloud_Addon_Settings::get_credential_state(),
 	array( 'available' => false ),
-	true
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()
 );
 $checks_rendered = (string) ob_get_clean();
 maca_assert(
@@ -816,9 +816,25 @@ maca_assert(
 	'Behavior: Checks is a thin feedback-oriented surface without technical instructions, raw diagnostics, or generation tests.'
 );
 
+foreach ( array(
+	'healthy' => array(),
+	'delayed' => array( 'delivery_enabled' => true, 'reconcile_overdue' => true ),
+	'other error' => array( 'last_error_code' => 'failed' ),
+) as $case => $health ) {
+	ob_start();
+	$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), $health );
+	$html = (string) ob_get_clean();
+	maca_assert(
+		( 'delayed' === $case ) === str_contains( $html, 'Automatic updates are delayed. AI may not find recent content.' )
+		&& ( 'healthy' === $case ) === str_contains( $html, 'Everything looks connected.' )
+		&& 1 === substr_count( $html, 'Send feedback to support' ),
+		'Checks uses the page snapshot and one support action: ' . $case
+	);
+}
+
 $_GET['support'] = 'ai-error';
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => false ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => false ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $support_landing = (string) ob_get_clean();
 unset( $_GET['support'] );
 maca_assert(
@@ -855,7 +871,7 @@ maca_assert(
 	'Editor error actions: non-administrators get no inaccessible settings or account link and receive an explicit administrator handoff.'
 );
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => 'unavailable' ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => 'unavailable' ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $failed_checks = (string) ob_get_clean();
 $failed_doc = new DOMDocument();
 @$failed_doc->loadHTML( '<?xml encoding="utf-8" ?>' . $failed_checks );
@@ -1558,7 +1574,7 @@ maca_assert(
 );
 
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $expired_checks = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $expired_checks, 'npcink-cloud-checks-simple' )
@@ -1572,7 +1588,7 @@ maca_assert(
 // Historical verification stays distinct from current service health; failures stay discoverable.
 $_GET['tab'] = 'checks';
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $healthy_checks = (string) ob_get_clean();
 $checks_dom = new DOMDocument();
 @$checks_dom->loadHTML( $healthy_checks );
@@ -1585,7 +1601,7 @@ maca_assert(
 );
 $inactive_state = array_merge( Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'verified' => true, 'activation_state' => 'inactive' ) );
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), $inactive_state, array( 'available' => true ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), $inactive_state, array( 'available' => true ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $inactive_checks = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $inactive_checks, '>Reconnect</button>' )
@@ -1596,7 +1612,7 @@ maca_assert(
 	'Behavior: an inactive Cloud site cannot be reported as healthy even when cached credentials are present.'
 );
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $stale_checks = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $stale_checks, 'Account usage may be out of date.' )
@@ -1606,7 +1622,7 @@ maca_assert(
 $previous_monitoring_status = get_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array() );
 update_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array( 'last_upload_error' => 'Temporary upload failure.' ), false );
 ob_start();
-$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), true );
+$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 $failed_upload_checks = (string) ob_get_clean();
 @$checks_dom->loadHTML( $failed_upload_checks );
 $checks_xpath = new DOMXPath( $checks_dom );
@@ -1694,7 +1710,7 @@ $diagnostic_capabilities = array(
 );
 $render_diagnostic_fixture = static function () use ( $checks_renderer ): string {
 	ob_start();
-	$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), true );
+	$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 	return (string) ob_get_clean();
 };
 $inactive_check = Npcink_Cloud_Runtime_Diagnostics::build_readiness_result(
@@ -1726,7 +1742,7 @@ foreach ( array( 'inactive', 'stale' ) as $case ) {
 	$config = Npcink_Cloud_Addon_Settings::get_settings();
 	if ( 'inactive' === $case ) { $config['activation_state'] = 'inactive'; }
 	ob_start();
-	$checks_renderer->invoke( null, $config, Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => $case ), true );
+	$checks_renderer->invoke( null, $config, Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => $case ), Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot() );
 	maca_assert( ! str_contains( (string) ob_get_clean(), 'Everything looks connected.' ), 'Checks reject settings-only inactive or state-only stale: ' . $case );
 }
 $status_key = Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION;

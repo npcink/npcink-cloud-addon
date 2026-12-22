@@ -260,7 +260,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php elseif ( 'checks' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
 						<h2 class="screen-reader-text"><?php esc_html_e( 'Checks', 'npcink-cloud-addon' ); ?></h2>
-						<?php self::render_diagnostic_checks( $settings, $state, $entitlement, $is_verified ); ?>
+						<?php self::render_diagnostic_checks( $settings, $state, $entitlement, $site_knowledge ); ?>
 					</section>
 				<?php elseif ( 'connection' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
@@ -671,6 +671,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return array( 'severity' => 'pending', 'label' => __( 'Not recently checked', 'npcink-cloud-addon' ), 'message' => __( 'Run a connection check when you need current service confirmation.', 'npcink-cloud-addon' ) );
 		}
 
+		private static function delivery_delay_message(): string {
+			return __( 'Automatic updates are delayed. AI may not find recent content.', 'npcink-cloud-addon' );
+		}
+
 		/** External runners can service hourly reconciliation even with visitor-triggered cron disabled. */
 		private static function delivery_schedule_delayed( array $health ): bool {
 			if ( ! empty( $health['reconcile_overdue'] ) ) {
@@ -1052,16 +1056,16 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param array<string,mixed> $settings Stored settings.
 		 * @param array<string,mixed> $state Credential state.
 		 * @param array<string,mixed> $entitlement Entitlement summary.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
+		 * @param array<string,mixed> $site_knowledge Page delivery snapshot.
 		 * @return void
 		 */
-		private static function render_diagnostic_checks( array $settings, array $state, array $entitlement, bool $is_verified ): void {
-			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
+		private static function render_diagnostic_checks( array $settings, array $state, array $entitlement, array $site_knowledge ): void {
 			$credentials_ok = ! empty( $state['configured'] );
 			$activation_inactive = 'inactive' === sanitize_key( (string) ( $state['activation_state'] ?? '' ) )
 				|| 'inactive' === ( $settings['activation_state'] ?? '' );
 			$connection_ok = ! empty( $state['verified'] ) && ! $activation_inactive;
-			$site_knowledge_needs_attention = self::delivery_schedule_delayed( $site_knowledge )
+			$delayed = self::delivery_schedule_delayed( $site_knowledge );
+			$site_knowledge_needs_attention = $delayed
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['media_cleanup_error'] ?? '' )
@@ -1084,6 +1088,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			} elseif ( $activation_warning ) {
 				$tone = 'warn';
 				$message = __( 'Cloud could not confirm this site is active.', 'npcink-cloud-addon' );
+			} elseif ( $delayed && empty( $site_knowledge['dropped_count'] ) ) {
+				$tone = 'warn';
+				$message = self::delivery_delay_message();
 			} elseif ( $site_knowledge_needs_attention || $entitlement_needs_attention ) {
 				$tone = 'warn';
 				$message = $site_knowledge_needs_attention
@@ -1279,7 +1286,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 									$dropped_count
 								) ); ?></p>
 							<?php elseif ( self::delivery_schedule_delayed( $site_knowledge ) ) : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Automatic updates are delayed. AI may not find recent content.', 'npcink-cloud-addon' ); ?></p>
+								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( self::delivery_delay_message() ); ?></p>
 							<?php else : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'New content may be missing from AI references.', 'npcink-cloud-addon' ); ?></p>
 							<?php endif; ?>
