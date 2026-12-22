@@ -371,6 +371,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Help and feedback' => '帮助与反馈',
 				'Usage may be out of date. Showing the last available figures.' => '用量暂未更新，当前显示上次的数据。',
 				'%d public content updates could not be delivered.' => '有 %d 条公开内容未能同步。',
+				'Removal of deleted images from Cloud is delayed.' => '已删除的图片尚未从云端移除。',
 				'Automatic updates are delayed. AI may not find recent content.' => '自动更新延迟，AI 可能找不到最新内容。',
 				'We could not confirm that the image was removed from the knowledge base.' => '暂时无法确认图片是否已从知识库移除。',
 				'More settings' => '更多设置',

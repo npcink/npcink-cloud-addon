@@ -720,6 +720,8 @@ foreach ( array( 'existing', 'missing', 'due' ) as $wakeup ) {
 	maca_set_site_knowledge_delivery_enabled( false );
 	$hook = Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK;
 	if ( 'missing' === $wakeup ) { wp_clear_scheduled_hook( $hook ); }
+	$paused_health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
+	maca_assert( 'disabled' === $paused_health['status'] && $paused_health['media_cleanup_pending'], 'Disabled delivery retains separate cleanup evidence.' );
 	if ( 'due' === $wakeup ) { $GLOBALS['maca_scheduled_events'][$hook] = time() - 1; }
 	$before = wp_next_scheduled( $hook ); $http = count( $GLOBALS['maca_http_requests'] );
 	Npcink_Cloud_Site_Knowledge_Change_Bridge::sync_schedule();
@@ -730,6 +732,7 @@ foreach ( array( 'existing', 'missing', 'due' ) as $wakeup ) {
 	}
 	Npcink_Cloud_Site_Knowledge_Change_Bridge::sync_schedule();
 	$op = reset( typed_scope()['operations'] );
+	maca_assert( ! Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['media_cleanup_pending'], 'Completed removal clears the cleanup signal.' );
 	maca_assert( 'completed' === $op['status'] && array( 'media:502', 'post:501' ) === array_keys( $cloud->sources ) && false === wp_next_scheduled( $hook ) && false === wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::RECONCILE_HOOK ) && ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled(), 'Consumed Cron callbacks finish only the queued withdrawal, preserve valid sources, stop scheduling and keep consent off.' );
 	foreach ( $cloud->mutations as $mutation ) { maca_assert( 'delete' === $mutation['input']['sync_mode'], 'Paused delivery never dispatches uploads during withdrawal cleanup.' ); }
 }

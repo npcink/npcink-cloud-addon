@@ -663,12 +663,30 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return array( 'severity' => 'pending', 'label' => __( 'Not recently checked', 'npcink-cloud-addon' ), 'message' => __( 'Run a connection check when you need current service confirmation.', 'npcink-cloud-addon' ) );
 		}
 
-		private static function delivery_delay_message(): string {
+		private static function delivery_delay_message( array $health ): string {
+			if ( self::media_cleanup_delayed( $health ) ) {
+				return __( 'Removal of deleted images from Cloud is delayed.', 'npcink-cloud-addon' );
+			}
 			return __( 'Automatic updates are delayed. AI may not find recent content.', 'npcink-cloud-addon' );
+		}
+
+		/** Pending removals still need the generic wakeup after delivery is turned off. */
+		private static function media_cleanup_delayed( array $health ): bool {
+			if ( empty( $health['media_cleanup_pending'] ) ) {
+				return false;
+			}
+			$flush = strtotime( (string) ( $health['next_flush_at'] ?? '' ) );
+			return ! $flush || $flush < time() - 2 * HOUR_IN_SECONDS;
 		}
 
 		/** External runners can service hourly reconciliation even with visitor-triggered cron disabled. */
 		private static function delivery_schedule_delayed( array $health ): bool {
+			if ( self::media_cleanup_delayed( $health ) ) {
+				return true;
+			}
+			if ( isset( $health['delivery_enabled'] ) && ! $health['delivery_enabled'] ) {
+				return false;
+			}
 			if ( ! empty( $health['reconcile_overdue'] ) ) {
 				return true;
 			}
@@ -729,6 +747,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<p class="description"><?php esc_html_e( 'AI features will stop on this site. Your data stays in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
 				</div>
 			</section>
+			<?php self::render_monitoring_revocation( $settings );
+		}
+
+		/** A saved local opt-in remains revocable even without readable credentials. */
+		private static function render_monitoring_revocation( array $settings ): void {
+			?>
 			<?php if ( ! empty( $settings['monitoring_enabled'] ) ) : ?>
 				<div class="npcink-cloud-connection-monitoring">
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -1076,7 +1100,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				$message = __( 'Cloud could not confirm this site is active.', 'npcink-cloud-addon' );
 			} elseif ( $delayed && empty( $site_knowledge['dropped_count'] ) ) {
 				$tone = 'warn';
-				$message = self::delivery_delay_message();
+				$message = self::delivery_delay_message( $site_knowledge );
 			} elseif ( $site_knowledge_needs_attention || $entitlement_needs_attention ) {
 				$tone = 'warn';
 				$message = $site_knowledge_needs_attention
@@ -1131,6 +1155,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<p class="description"><?php esc_html_e( 'After you confirm in Npcink Cloud, you will return here automatically.', 'npcink-cloud-addon' ); ?></p>
 				<?php endif; ?>
 			</div>
+			<?php if ( ! $configured ) { self::render_monitoring_revocation( $settings ); } ?>
 			<details class="npcink-cloud-connect-more npcink-cloud-fold" aria-label="<?php esc_attr_e( 'Connection context', 'npcink-cloud-addon' ); ?>">
 				<summary><?php esc_html_e( 'More information', 'npcink-cloud-addon' ); ?></summary>
 				<?php if ( $configured && ! empty( $settings['verified_at'] ) ) : ?>
@@ -1270,7 +1295,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 									$dropped_count
 								) ); ?></p>
 							<?php elseif ( self::delivery_schedule_delayed( $site_knowledge ) ) : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( self::delivery_delay_message() ); ?></p>
+								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( self::delivery_delay_message( $site_knowledge ) ); ?></p>
 							<?php else : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'New content may be missing from AI references.', 'npcink-cloud-addon' ); ?></p>
 							<?php endif; ?>

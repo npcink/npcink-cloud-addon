@@ -1211,6 +1211,22 @@ foreach ( array(
 	$external_html = (string) ob_get_clean();
 	maca_assert( ( ! str_starts_with( $case, 'healthy' ) ) === str_contains( $external_html, 'Send feedback to support' ), 'External schedule: ' . $case );
 }
+foreach ( array( 'missing' => '', 'late' => gmdate( 'c', time() - 3 * HOUR_IN_SECONDS ), 'scheduled' => gmdate( 'c', time() + 60 ), 'done' => '' ) as $case => $flush ) {
+	$paused = array_merge( $external_health, array(
+		'delivery_enabled' => false, 'status' => 'disabled', 'media_cleanup_pending' => 'done' !== $case,
+		'next_flush_at' => $flush, 'next_reconcile_at' => '', 'reconcile_overdue' => true,
+	) );
+	$expected_delay = in_array( $case, array( 'missing', 'late' ), true );
+	ob_start();
+	$site_knowledge_renderer->invoke( null, $paused, Npcink_Cloud_Addon_Settings::get_settings(), true );
+	$paused_html = (string) ob_get_clean();
+	ob_start();
+	$checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true ), $paused );
+	$help_html = (string) ob_get_clean();
+	foreach ( array( $paused_html, $help_html ) as $panel ) {
+		maca_assert( $expected_delay === str_contains( $panel, 'Removal of deleted images from Cloud is delayed.' ) && ! str_contains( $panel, 'Automatic updates are delayed.' ), 'Paused delivery checks removal independently of reconciliation: ' . $case );
+	}
+}
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';
 ob_start();
 $site_knowledge_renderer->invoke( null, $idle_delivery, Npcink_Cloud_Addon_Settings::get_settings(), true );
@@ -1899,5 +1915,23 @@ foreach ( array( true, false ) as $connected ) {
 	$after = Npcink_Cloud_Addon_Settings::get_settings();
 	maca_assert( $connected ? $old === $after : ( 'site_inactive' === $after['site_id'] && 'inactive' === $after['activation_state'] && ! $after['verified'] ), 'Inactive exchange ' . ( $connected ? 'preserves a working account.' : 'persists a first connection.' ) );
 }
+maca_reset_test_state();
+maca_seed_settings( true );
+maca_set_monitoring_enabled( true );
+$before_salt_change = get_option( $option );
+$GLOBALS['maca_wp_salt'] = 'fixture-changed-salt';
+Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
+$_GET = array( 'tab' => 'connection' );
+ob_start();
+Npcink_Cloud_Settings_Page::render();
+$locked_html = (string) ob_get_clean();
+maca_assert( ! Npcink_Cloud_Addon_Settings::is_configured() && 1 === substr_count( $locked_html, 'Stop sending anonymous diagnostics' ), 'Unreadable credentials retain a single reachable withdrawal action.' );
+$redirect = $submit_permission( $monitor, '0', $permission_nonce( $monitor ) );
+ob_start();
+Npcink_Cloud_Settings_Page::render();
+$revoked_html = (string) ob_get_clean();
+$before_salt_change[ $monitor ] = false;
+maca_assert( 302 === $redirect->getCode() && str_contains( $redirect->getMessage(), 'tab=connection' ) && $before_salt_change === get_option( $option )
+	&& empty( $GLOBALS['maca_http_requests'] ) && str_contains( $revoked_html, 'Anonymous diagnostics are off.' ) && ! str_contains( $revoked_html, 'Stop sending anonymous diagnostics' ), 'Salt change: revoke locally without network or credential edits and confirm after redirect.' );
 list( $_GET, $_POST, $_REQUEST ) = $prior_request;
 maca_reset_test_state();
