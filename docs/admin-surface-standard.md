@@ -10,7 +10,10 @@ Status: active for `Npcink AI -> Cloud Addon` when Toolbox is active, with
 > over compatibility UI when a surface has no current consumer.
 >
 > - **Overview** keeps only connection state, current-period usage, and the
->   Site Knowledge enablement/automatic-delivery status.
+>   Site Knowledge enablement/automatic-delivery status. Only first connection
+>   offers the Posts list. Keep More settings below the overview. Show a delivery
+>   issue once under Site Knowledge, never in usage. Media removal warnings must
+>   survive concurrent article recovery. These rules supersede older examples.
 > - **Content visibility has one owner:** WordPress native public/private,
 >   draft, password, and trash states determine whether content is delivered.
 >   The Addon must not provide search, selection, exclusion, restore, or other

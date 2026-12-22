@@ -752,22 +752,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	line-height: 1.3;
 }
 
-.npcink-cloud-overview-panel__notices {
-	border-top: 0;
-	padding: 8px 0 2px;
-}
-
-.npcink-cloud-overview-notice {
-	color: #996800;
-	margin: 0;
-	overflow-wrap: anywhere;
-}
-
-.npcink-cloud-overview-notice strong {
-	color: #1d2327;
-	font-weight: 600;
-}
-
 .npcink-cloud-entitlement {
 	align-items: center;
 	display: flex;
@@ -1404,8 +1388,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 
 /* Restrained layout: 8 / 16 / 24 spacing scale. */
-.npcink-cloud-addon .npcink-cloud-subtitle { margin: 8px 0 16px; }
-.npcink-cloud-secondary-navigation { margin: 8px 0 18px; max-width: 720px; }
+.npcink-cloud-secondary-navigation { margin: 20px 0 18px; max-width: 720px; }
 .npcink-cloud-secondary-navigation summary { color: #1d2327; cursor: pointer; font-size: 13px; font-weight: 600; }
 .npcink-cloud-secondary-navigation nav { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0 0 18px; }
 .npcink-cloud-secondary-navigation a { color: #2271b1; }
@@ -1659,7 +1642,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 /* Keep novice guidance beside its control, with results on a separate line. */
 .npcink-cloud-editor-entry { margin: 8px 0 0; }
-.npcink-cloud-editor-entry .npcink-cloud-text-action { font-size: 13px; }
 .npcink-cloud-autosave-hint { color: #646970; font-size: 12px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission { display: grid; grid-template-columns: 50px auto; align-items: center; gap: 8px 12px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__progress[hidden],
@@ -1709,21 +1691,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-addon .npcink-cloud-overview > [data-npcink-capability-attention],
 .npcink-cloud-addon .npcink-cloud-overview > [data-npcink-credit-attention] {
 	margin: 22px 0 26px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-overview-notice {
-	background: #fff8e5;
-	border-left: 4px solid #dba617;
-	box-sizing: border-box;
-	color: #50575e;
-	line-height: 1.55;
-	margin: 0;
-	max-width: 720px;
-	padding: 11px 16px;
-}
-
-.npcink-cloud-addon .npcink-cloud-overview .npcink-cloud-overview-notice a {
-	margin-left: 6px;
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {

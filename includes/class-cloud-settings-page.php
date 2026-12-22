@@ -233,7 +233,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$settings = Npcink_Cloud_Addon_Settings::get_settings();
 			$state = Npcink_Cloud_Addon_Settings::get_credential_state();
 			$entitlement = Npcink_Cloud_Entitlement_Summary::get_cached_summary();
-			$monitoring = Npcink_Cloud_Observability_Collector::get_status();
 			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 			$is_verified = ! empty( $state['verified'] );
 			$active_tab = self::get_active_tab( $is_verified, $state );
@@ -247,19 +246,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<hr class="wp-header-end" />
 				<?php elseif ( in_array( $active_tab, array( 'connection', 'checks' ), true ) ) : ?>
 					<div class="npcink-cloud-utility-heading">
-						<h1><?php echo esc_html( 'connection' === $active_tab ? __( 'Manage connection', 'npcink-cloud-addon' ) : __( 'Checks', 'npcink-cloud-addon' ) ); ?></h1>
+						<h1><?php echo esc_html( 'connection' === $active_tab ? __( 'Manage connection', 'npcink-cloud-addon' ) : __( 'Help and feedback', 'npcink-cloud-addon' ) ); ?></h1>
 						<a href="<?php echo esc_url( self::tab_url( $is_verified ? 'permissions' : 'connect' ) ); ?>">&larr; <?php echo esc_html( $is_verified ? __( 'Back to Overview', 'npcink-cloud-addon' ) : __( 'Back', 'npcink-cloud-addon' ) ); ?></a>
 					</div>
 					<hr class="wp-header-end" />
 				<?php else : ?>
 					<h1><?php esc_html_e( 'Npcink Cloud Addon', 'npcink-cloud-addon' ); ?></h1>
-					<p class="description npcink-cloud-subtitle"><?php echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) ); ?></p>
 				<?php endif; ?>
 				<?php self::render_admin_notice(); ?>
-
-				<?php if ( $is_verified && 'permissions' === $active_tab ) : ?>
-					<?php self::render_secondary_navigation( $settings ); ?>
-				<?php endif; ?>
 
 				<?php if ( 'developer' === $active_tab ) : ?>
 					<?php self::render_developer_settings( $settings ); ?>
@@ -269,7 +263,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php self::render_cloud_authorization_panel( $settings, $state ); ?>
 					</section>
 				<?php elseif ( 'permissions' === $active_tab ) : ?>
-					<?php self::render_overview_page( $settings, $state, $entitlement, $monitoring, $site_knowledge, $is_verified ); ?>
+					<?php self::render_overview_page( $settings, $state, $entitlement, $site_knowledge, $is_verified ); ?>
+					<?php self::render_secondary_navigation(); ?>
 				<?php elseif ( 'checks' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
 						<h2 class="screen-reader-text"><?php esc_html_e( 'Checks', 'npcink-cloud-addon' ); ?></h2>
@@ -427,12 +422,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/** Renders low-frequency destinations without making them peer primary tabs. */
-		private static function render_secondary_navigation( array $settings = array() ): void {
+		private static function render_secondary_navigation(): void {
 			?>
 			<details class="npcink-cloud-secondary-navigation">
-				<summary><?php esc_html_e( 'Less frequently used settings', 'npcink-cloud-addon' ); ?></summary>
-				<nav aria-label="<?php esc_attr_e( 'Less frequently used settings', 'npcink-cloud-addon' ); ?>">
-					<a href="<?php echo esc_url( self::tab_url( 'checks' ) ); ?>"><?php esc_html_e( 'Checks and troubleshooting', 'npcink-cloud-addon' ); ?></a>
+				<summary><?php esc_html_e( 'More settings', 'npcink-cloud-addon' ); ?></summary>
+				<nav aria-label="<?php esc_attr_e( 'More settings', 'npcink-cloud-addon' ); ?>">
+					<a href="<?php echo esc_url( self::tab_url( 'checks' ) ); ?>"><?php esc_html_e( 'Help and feedback', 'npcink-cloud-addon' ); ?></a>
 					<a href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Manage connection', 'npcink-cloud-addon' ); ?></a>
 				</nav>
 			</details>
@@ -496,7 +491,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				? (string) $settings['base_url']
 				: Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings );
 			$summary_label = $service_needs_attention ? (string) $service_health['label'] : (string) $state['label'];
-			$summary_message = $service_needs_attention ? __( 'The cached Cloud read is out of date. Showing the last available figures.', 'npcink-cloud-addon' ) : (string) $state['message'];
+			$summary_message = $service_needs_attention ? __( 'Usage may be out of date. Showing the last available figures.', 'npcink-cloud-addon' ) : (string) $state['message'];
 			?>
 			<section id="npcink-cloud-connection-summary" class="npcink-cloud-summary">
 				<div class="npcink-cloud-summary__header">
@@ -950,11 +945,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param array<string,mixed> $settings Stored settings.
 		 * @param array<string,mixed> $state Credential state.
 		 * @param array<string,mixed> $entitlement Entitlement summary.
-		 * @param array<string,mixed> $monitoring Monitoring status.
 		 * @param bool                $is_verified Whether the connector has verified credentials.
 		 * @return void
 		 */
-		private static function render_overview_page( array $settings, array $state, array $entitlement, array $monitoring, array $site_knowledge, bool $is_verified ): void {
+		private static function render_overview_page( array $settings, array $state, array $entitlement, array $site_knowledge, bool $is_verified ): void {
 			if ( ! $is_verified ) {
 				self::render_cloud_authorization_panel( $settings, $state );
 				return;
@@ -963,12 +957,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$entitlement_state = sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
 			$show_entitlement_retry = in_array( $entitlement_state, array( 'unavailable', 'refreshing' ), true );
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
-			$site_knowledge_needs_attention = ! self::is_site_knowledge_recovery_in_progress( $site_knowledge )
-				&& (
-					0 < absint( $site_knowledge['dropped_count'] ?? 0 )
-					|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
-					|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
-				);
 			$entitlement_metrics = self::get_overview_entitlement_metrics( $entitlement );
 			$credit_metric = is_array( $entitlement_metrics['credits'] ?? null ) ? $entitlement_metrics['credits'] : array();
 
@@ -984,9 +972,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				?>
 				<?php if ( $first_connection ) { delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ); } ?>
 				<div data-npcink-credit-attention aria-live="polite"><?php self::render_credit_attention( $entitlement ); ?></div>
-				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo $ready ? '' : ' hidden'; ?>><?php self::render_status_line( $first_connection && $can_open_editor ? __( 'Connected. Enable the features you want in Settings → AI, then try them on a post with content.', 'npcink-cloud-addon' ) : __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
-				<?php if ( $can_open_editor ) : ?>
-					<p class="npcink-cloud-editor-entry"><a class="<?php echo $first_connection ? 'button button-primary' : 'npcink-cloud-text-action'; ?>" href="<?php echo esc_url( admin_url( $first_connection ? 'edit.php' : 'post-new.php' ) ); ?>"><?php echo $first_connection ? esc_html__( 'Choose or create a post', 'npcink-cloud-addon' ) : esc_html__( 'Use AI in the post editor', 'npcink-cloud-addon' ); ?></a></p>
+				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo $ready ? '' : ' hidden'; ?>><?php self::render_status_line( $first_connection ? __( 'Connected. Enable the features you want in Settings → AI, then try them on a post with content.', 'npcink-cloud-addon' ) : __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
+				<?php if ( $first_connection ) : ?>
+					<p class="npcink-cloud-editor-entry"><a class="button button-primary" href="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>"><?php esc_html_e( 'Choose or create a post', 'npcink-cloud-addon' ); ?></a></p>
 				<?php endif; ?>
 				</div>
 				<div class="npcink-cloud-overview-entitlements" aria-labelledby="npcink-cloud-entitlements-title">
@@ -1007,12 +995,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					</div>
 					<div data-npcink-account-usage><?php self::render_status_account_usage( $entitlement ); ?></div>
 					<p class="description npcink-cloud-usage-freshness" data-npcink-usage-freshness role="status" hidden><?php esc_html_e( 'Showing the last available figures while usage refreshes.', 'npcink-cloud-addon' ); ?></p>
-
-					<?php if ( $site_knowledge_needs_attention ) : ?>
-					<div class="npcink-cloud-overview-panel__notices">
-						<p class="npcink-cloud-overview-notice npcink-cloud-overview-notice--warning"><strong><?php esc_html_e( 'Site Knowledge needs attention', 'npcink-cloud-addon' ); ?></strong> <?php echo esc_html( self::format_site_knowledge_overview( $site_knowledge ) ); ?></p>
-					</div>
-					<?php endif; ?>
 					</div>
 				</div>
 				<div class="npcink-cloud-knowledge-area" id="npcink-cloud-feature-settings">
@@ -1028,13 +1010,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php
 		}
 
-		/**
-		 * Renders the one-time monitoring consent prompt after first verification.
-		 *
-		 * @param array<string,mixed> $settings Stored settings.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @return void
-		 */
 		/**
 		 * Renders the Connection top-level tab (management + optional manual recovery).
 		 *
@@ -1087,6 +1062,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				&& ( $probe['support_facts']['base_url_host'] ?? '' ) === wp_parse_url( $portal_status_url, PHP_URL_HOST )
 				&& $tested && $tested <= time() && $tested > time() - 600
 				&& $tested >= strtotime( (string) ( $settings['verified_at'] ?? '' ) );
+			$media_blocked = $connection_ok && self::is_media_removal_blocked( $site_knowledge );
 			$entitlement_needs_attention = $activation_warning || ! empty( $entitlement['stale'] ) || in_array( $entitlement_state, array( 'unavailable', 'refreshing', 'stale' ), true );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
@@ -1099,18 +1075,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			} elseif ( $site_knowledge_needs_attention || $entitlement_needs_attention ) {
 				$tone = 'bad';
 				$message = __( 'Something needs attention.', 'npcink-cloud-addon' );
-				$hint = __( 'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.', 'npcink-cloud-addon' );
+				$hint = __( 'AI service or knowledge base information may be out of date.', 'npcink-cloud-addon' );
 			} else {
 				$tone = 'ok';
 				$message = __( 'Everything looks connected.', 'npcink-cloud-addon' );
-				$hint = __( 'No action is needed. If an AI feature still fails, send feedback with what you were trying to do.', 'npcink-cloud-addon' );
+				$hint = '';
 			}
 			?>
 			<div class="card npcink-cloud-card npcink-cloud-checks-simple npcink-cloud-checks-simple--<?php echo esc_attr( $tone ); ?>">
 				<?php self::render_status_line( $message, $tone ); ?>
-				<p class="description"><?php echo esc_html( $hint ); ?></p>
+				<?php if ( '' !== $hint && ! $media_blocked ) : ?>
+					<p class="description"><?php echo esc_html( $hint ); ?></p>
+				<?php endif; ?>
 				<div class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start" id="npcink-cloud-checks-actions">
-					<?php if ( $connection_ok && self::is_media_removal_blocked( $site_knowledge ) ) : ?>
+					<?php if ( $media_blocked ) : ?>
 						<?php self::render_media_removal_support( $settings ); ?>
 					<?php elseif ( ! $credentials_ok ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></a>
@@ -1153,11 +1131,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			</div>
 			<details class="npcink-cloud-connect-more npcink-cloud-fold" aria-label="<?php esc_attr_e( 'Connection context', 'npcink-cloud-addon' ); ?>">
 				<summary><?php esc_html_e( 'More information', 'npcink-cloud-addon' ); ?></summary>
-				<?php if ( $configured ) : ?>
+				<?php if ( $configured && ! empty( $settings['verified_at'] ) ) : ?>
 					<p class="description"><?php esc_html_e( 'Last checked', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) ( $settings['verified_at'] ?? '' ), __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
 				<?php endif; ?>
 				<p class="description"><?php esc_html_e( 'This site', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( home_url( '/' ) ); ?></p>
-				<p class="description"><?php esc_html_e( 'Once connected, AI features turn on automatically. You can change them in Overview at any time.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
 				<?php if ( $configured && empty( $state['last_verification_error'] ) ) : ?>
@@ -1224,11 +1201,13 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$maintenance_active = ! empty( $site_knowledge['maintenance_active'] );
 			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
 			$recovery_in_progress = self::is_site_knowledge_recovery_in_progress( $site_knowledge );
-			$local_delivery_needs_attention = ! $recovery_in_progress && ( ! empty( $site_knowledge['wp_cron_disabled'] )
+			// Article recovery never resolves a separate image withdrawal failure.
+			$delivery_failed = ! empty( $site_knowledge['wp_cron_disabled'] )
 				|| ! empty( $site_knowledge['reconcile_overdue'] )
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
-				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) );
+				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' );
+			$local_delivery_needs_attention = $media_removal_blocked || ( ! $recovery_in_progress && $delivery_failed );
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
 				&& empty( $site_knowledge['wp_cron_disabled'] ) && empty( $site_knowledge['reconcile_overdue'] )
@@ -1263,8 +1242,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				$badge_label = __( 'Ready to index', 'npcink-cloud-addon' );
 			}
 			?>
-			<?php
-			?>
 			<section id="npcink-cloud-site-knowledge" class="npcink-cloud-site-knowledge-summary" aria-labelledby="npcink-cloud-site-knowledge-status-title">
 						<div class="npcink-cloud-knowledge-status-line">
 						<?php if ( $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
@@ -1284,24 +1261,21 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<?php endif; ?>
 						</div>
 						</div>
-						<?php if ( $local_delivery_needs_attention ) : ?>
-							<?php if ( $media_removal_blocked ) : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Image removal could not be confirmed. WordPress has no self-service recovery for this issue; Cloud support needs to investigate.', 'npcink-cloud-addon' ); ?></p>
-								<?php self::render_media_removal_support( $settings ); ?>
-							<?php elseif ( 0 < $dropped_count ) : ?>
+						<?php if ( $media_removal_blocked ) : ?>
+							<?php self::render_media_removal_support( $settings ); ?>
+						<?php elseif ( $local_delivery_needs_attention ) : ?>
+							<?php if ( 0 < $dropped_count ) : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( sprintf(
 									/* translators: %d: number of dropped content updates. */
-									__( '%d public content updates could not be delivered. Send feedback to support so we can investigate the affected content.', 'npcink-cloud-addon' ),
+									__( '%d public content updates could not be delivered.', 'npcink-cloud-addon' ),
 									$dropped_count
 								) ); ?></p>
-								<p class="npcink-cloud-site-knowledge-summary__support"><a href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
 							<?php elseif ( ! empty( $site_knowledge['reconcile_overdue'] ) || ! empty( $site_knowledge['wp_cron_disabled'] ) ) : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Automatic updates are delayed, so new content may be missing from AI references. Send feedback to support so we can investigate.', 'npcink-cloud-addon' ); ?></p>
-								<p class="npcink-cloud-site-knowledge-summary__support"><a href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
+								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Automatic updates are delayed. AI may not find recent content.', 'npcink-cloud-addon' ); ?></p>
 							<?php else : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( $delivery_enabled ? __( 'Site Knowledge delivery needs attention. Send feedback to support so we can investigate; no manual recovery is required.', 'npcink-cloud-addon' ) : __( 'Site Knowledge is off.', 'npcink-cloud-addon' ) ); ?></p>
-								<p class="npcink-cloud-site-knowledge-summary__support"><a href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
+								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'New content may be missing from AI references.', 'npcink-cloud-addon' ); ?></p>
 							<?php endif; ?>
+							<p class="npcink-cloud-site-knowledge-summary__support"><a href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
 						<?php elseif ( $capacity_needs_attention ) : ?>
 							<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo $quota_skipped_count > 0 ? esc_html( sprintf(
 								/* translators: %d: content count skipped by Cloud quota. */
@@ -1331,7 +1305,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<p class="description"><?php esc_html_e( 'WordPress will send public content to Cloud in batches. You can close this page.', 'npcink-cloud-addon' ); ?></p>
 						</div>
 						<?php endif; ?>
-			<div class="npcink-cloud-summary__actions"></div>
 						<?php if ( $delivery_enabled ) : ?>
 							<p hidden data-npcink-site-knowledge-read-status role="status"></p>
 							<button hidden type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
@@ -1411,12 +1384,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php
 		}
 
-		/**
-		 * Renders monitoring support details on Checks.
-		 *
-		 * @param array<string,mixed> $monitoring Monitoring status.
-		 * @return void
-		 */
 		/**
 		 * Renders and clears the saved admin notice.
 		 *
@@ -1634,94 +1601,22 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return Npcink_Cloud_Site_Knowledge_Admin_Projection::build( $summary );
 		}
 
-		/**
-		 * Formats monitoring state for the compact default panel.
-		 *
-		 * @param array<string,mixed> $monitoring Monitoring status.
-		 * @return string
-		 */
-		/**
-		 * Formats Site Knowledge bridge state for compact status rows.
-		 *
-		 * @param array<string,mixed> $site_knowledge Site Knowledge bridge status.
-		 * @return string
-		 */
-		private static function format_site_knowledge_overview( array $site_knowledge ): string {
-			if ( self::is_media_removal_blocked( $site_knowledge ) ) {
-				return __( 'Image removal needs Cloud support. Open the prefilled ticket under Site Knowledge.', 'npcink-cloud-addon' );
-			}
-			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
-			if ( $dropped_count > 0 ) {
-				return sprintf(
-					/* translators: %d: dropped content update count. */
-					__( '%d content updates were dropped', 'npcink-cloud-addon' ),
-					$dropped_count
-				);
-			}
-
-			$error_code = sanitize_key( (string) ( $site_knowledge['last_error_code'] ?? '' ) );
-			$last_delivery_error = sanitize_text_field( (string) ( $site_knowledge['last_delivery_error'] ?? '' ) );
-			if ( '' !== $error_code || '' !== $last_delivery_error ) {
-				return __( 'New content may be missing from AI references.', 'npcink-cloud-addon' );
-			}
-
-			$status = sanitize_key( (string) ( $site_knowledge['status'] ?? '' ) );
-			if ( '' === $status ) {
-				$status = ! empty( $site_knowledge['verified'] ) ? 'idle' : 'unverified';
-			}
-			$buffer_count = absint( $site_knowledge['buffer_count'] ?? 0 );
-
-			if ( $buffer_count > 0 && in_array( $status, array( 'pending', 'queued' ), true ) ) {
-				return sprintf(
-					/* translators: %d: buffered public change count. */
-					__( '%d public changes awaiting delivery', 'npcink-cloud-addon' ),
-					$buffer_count
-				);
-			}
-
-			return sprintf(
-				/* translators: 1: bridge status, 2: buffered public change count. */
-				__( '%1$s, %2$d public changes buffered', 'npcink-cloud-addon' ),
-				self::format_site_knowledge_status_label( $status ),
-				$buffer_count
-			);
-		}
-
 		/** A browser-only support handoff, never a reset or a Cloud API request. */
 		private static function render_media_removal_support( array $settings ): void {
 			$portal = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
 			$url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal . '/support' );
 			?>
 			<div class="npcink-cloud-media-removal-support">
-				<p><?php esc_html_e( 'The knowledge base image update needs support review. Send feedback with the affected task or page; no manual recovery is required.', 'npcink-cloud-addon' ); ?></p>
+				<p><?php esc_html_e( 'We could not confirm that the image was removed from the knowledge base.', 'npcink-cloud-addon' ); ?></p>
 				<p class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start"><a class="button button-primary" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
 			</div>
 			<?php
-		}		/** Article delivery cannot restart an exhausted image-removal operation. */
+		}
+
+		/** Article delivery cannot restart an exhausted image-removal operation. */
 		private static function is_media_removal_blocked( array $site_knowledge ): bool {
 			return 'media_withdrawal_blocked' === (string) ( $site_knowledge['media_cleanup_error'] ?? '' )
 				|| 'media_withdrawal_blocked' === (string) ( $site_knowledge['last_error_code'] ?? '' );
-		}
-
-		/**
-		 * Formats a Site Knowledge bridge status for the local admin surface.
-		 *
-		 * @param string $status Raw bridge status.
-		 * @return string
-		 */
-		private static function format_site_knowledge_status_label( string $status ): string {
-			$labels = array(
-				'idle'           => __( 'idle', 'npcink-cloud-addon' ),
-				'not_configured' => __( 'not configured', 'npcink-cloud-addon' ),
-				'unverified'     => __( 'unverified', 'npcink-cloud-addon' ),
-				'disabled'       => __( 'disabled', 'npcink-cloud-addon' ),
-				'error'          => __( 'error', 'npcink-cloud-addon' ),
-				'pending'        => __( 'pending', 'npcink-cloud-addon' ),
-				'queued'         => __( 'queued', 'npcink-cloud-addon' ),
-				'ok'             => __( 'ok', 'npcink-cloud-addon' ),
-			);
-
-			return $labels[ $status ] ?? self::format_empty( $status );
 		}
 
 		/**
@@ -1733,16 +1628,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 */
 		private static function format_setting_value( string $value, string $fallback ): string {
 			return '' !== $value ? $value : $fallback;
-		}
-
-		/**
-		 * Formats an empty display value.
-		 *
-		 * @param string $value Value.
-		 * @return string
-		 */
-		private static function format_empty( string $value ): string {
-			return '' !== $value ? $value : __( 'unavailable', 'npcink-cloud-addon' );
 		}
 
 		/**
