@@ -518,7 +518,9 @@ $rendered = (string) ob_get_clean();
 
 maca_assert(
 	false !== strpos( $rendered, 'Npcink Cloud Addon' )
-	&& false !== strpos( $rendered, 'Add this site in Npcink Cloud' )
+	&& 1 === substr_count( $rendered, '>Connect this site</button>' )
+	&& str_contains( $rendered, 'Free credits belong to the selected account, not this site.' )
+	&& str_contains( $rendered, 'Review Cloud privacy and data retention information' )
 	&& false !== strpos( $rendered, 'npcink_cloud_addon_start_auth' )
 	&& $http_before_render === count( $GLOBALS['maca_http_requests'] ),
 	'Behavior: the representative unconfigured admin render explains account-owned Free service and performs zero outbound HTTP requests.'
@@ -1500,9 +1502,9 @@ maca_assert(
 	&& false !== strpos( $onboarding_actions_source, "self::\$authorization_flow = 'change_account';" )
 	&& false !== strpos( $onboarding_actions_source, "set_transient( self::FIRST_CONNECTION_TRANSIENT" )
 	&& false !== strpos( $onboarding_page_source, "delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT )" )
-	&& false !== strpos( $onboarding_page_source, "'Connected. Enable the features you want in Settings → AI, then try them on a post with content.'" )
+	&& false !== strpos( $onboarding_page_source, "'Choose AI features'" )
 	&& false === strpos( $onboarding_page_source, "admin-post.php' ) ); ?>\" target=\"_blank\">" )
-	&& false !== strpos( $onboarding_page_source, "'You will go to Npcink Cloud to confirm, then come back here automatically.'" ),
+	&& false !== strpos( $onboarding_page_source, "'After you confirm in Npcink Cloud, you will return here automatically.'" ),
 	'Behavior: first connection opens Cloud in the same tab and lands on Overview; change-account and reconnect still land on Connection.'
 );
 
@@ -1559,7 +1561,10 @@ ob_start();
 $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), $inactive_state, array( 'available' => true ), true );
 $inactive_checks = (string) ob_get_clean();
 maca_assert(
-	false !== strpos( $inactive_checks, 'Reconnect' )
+	false !== strpos( $inactive_checks, '>Reconnect</button>' )
+	&& str_contains( $inactive_checks, 'npcink_cloud_addon_start_auth' )
+	&& str_contains( $inactive_checks, '_wpnonce' )
+	&& ! str_contains( $inactive_checks, 'tab=connection' )
 	&& false === strpos( $inactive_checks, 'Everything looks connected.' ),
 	'Behavior: an inactive Cloud site cannot be reported as healthy even when cached credentials are present.'
 );
@@ -1567,7 +1572,7 @@ ob_start();
 $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'available' => true, 'stale' => true, 'state' => 'stale' ), true );
 $stale_checks = (string) ob_get_clean();
 maca_assert(
-	false !== strpos( $stale_checks, 'Something needs attention.' )
+	false !== strpos( $stale_checks, 'Account usage may be out of date.' )
 	&& false === strpos( $stale_checks, 'Everything looks connected.' ),
 	'Behavior: stale Cloud entitlement evidence cannot be reported as healthy.'
 );
@@ -1621,7 +1626,7 @@ $repeat_editor_step = $render_beginner_overview();
 $beginner_dom = new DOMDocument();
 @$beginner_dom->loadHTML( $first_editor_step );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"/edit.php") and contains(@class,"button-primary") and normalize-space(.)="Choose or create a post"]' )->length, 'Beginner onboarding: first connection lets the user pick a post instead of opening a blank draft.' );
+maca_assert( 1 === $beginner_xpath->query( '//a[contains(@href,"/options-general.php?page=ai-wp-admin") and contains(@class,"button-primary") and normalize-space(.)="Choose AI features"]' )->length && 1 === $beginner_xpath->query( '//a[contains(@href,"/edit.php") and normalize-space(.)="Choose or create a post"]' )->length, 'Beginner onboarding: first connection lets the user pick a post instead of opening a blank draft.' );
 @$beginner_dom->loadHTML( $repeat_editor_step );
 $beginner_xpath = new DOMXPath( $beginner_dom );
 maca_assert( 0 === $beginner_xpath->query( '//*[@data-npcink-overview-ready]//a' )->length && ! str_contains( $repeat_editor_step, 'post-new.php' ), 'Onboarding: repeat visits do not offer duplicate post creation.' );
@@ -1631,12 +1636,12 @@ maca_assert( 1 === $beginner_xpath->query( '//*[@data-npcink-overview-ready and 
 unset( $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] );
 set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
 $missing_ai = $render_beginner_overview();
-maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'Enable the features you want' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
+maca_assert( false === strpos( $missing_ai, 'npcink-cloud-editor-entry' ) && false === strpos( $missing_ai, 'Choose AI features' ), 'Beginner onboarding: no generation invitation when the official AI settings page is unavailable.' );
 $GLOBALS['_registered_pages']['settings_page_ai-wp-admin'] = true;
 $GLOBALS['maca_beginner_edit_posts'] = false;
 set_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT, get_current_user_id(), 60 );
 $cannot_edit = $render_beginner_overview();
-maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'Enable the features you want' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
+maca_assert( false === strpos( $cannot_edit, 'npcink-cloud-editor-entry' ) && false === strpos( $cannot_edit, 'Choose AI features' ), 'Beginner onboarding: no editor prompt without edit_posts.' );
 $GLOBALS['_registered_pages'] = $beginner_registered_pages;
 unset( $GLOBALS['maca_beginner_edit_posts'] );
 
@@ -1673,7 +1678,7 @@ $inactive_check = Npcink_Cloud_Runtime_Diagnostics::build_readiness_result(
 set_transient( 'npcink_cloud_readiness_1', $inactive_check, 600 );
 $inactive_checks_html = $render_diagnostic_fixture();
 maca_assert(
-	false !== strpos( $inactive_checks_html, 'Something needs attention.' )
+	false !== strpos( $inactive_checks_html, 'Cloud could not confirm this site is active.' )
 	&& ! str_contains( $inactive_checks_html, 'Everything looks connected.' )
 	&& false !== strpos( $inactive_checks_html, 'Send feedback to support' )
 	&& false === strpos( $inactive_checks_html, 'Technical details' )

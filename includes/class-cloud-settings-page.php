@@ -972,9 +972,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				?>
 				<?php if ( $first_connection ) { delete_transient( Npcink_Cloud_Settings_Actions::FIRST_CONNECTION_TRANSIENT ); } ?>
 				<div data-npcink-credit-attention aria-live="polite"><?php self::render_credit_attention( $entitlement ); ?></div>
-				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo $ready ? '' : ' hidden'; ?>><?php self::render_status_line( $first_connection ? __( 'Connected. Enable the features you want in Settings → AI, then try them on a post with content.', 'npcink-cloud-addon' ) : __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
+				<div class="npcink-cloud-overview-status" data-npcink-overview-ready<?php echo $ready ? '' : ' hidden'; ?>><?php self::render_status_line( __( 'Connected to Npcink Cloud.', 'npcink-cloud-addon' ), 'ok' ); ?>
 				<?php if ( $first_connection ) : ?>
-					<p class="npcink-cloud-editor-entry"><a class="button button-primary" href="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>"><?php esc_html_e( 'Choose or create a post', 'npcink-cloud-addon' ); ?></a></p>
+					<p class="npcink-cloud-editor-entry">
+						<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-general.php?page=ai-wp-admin' ) ); ?>"><?php esc_html_e( 'Choose AI features', 'npcink-cloud-addon' ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>"><?php esc_html_e( 'Choose or create a post', 'npcink-cloud-addon' ); ?></a>
+					</p>
 				<?php endif; ?>
 				</div>
 				<div class="npcink-cloud-overview-entitlements" aria-labelledby="npcink-cloud-entitlements-title">
@@ -1064,36 +1067,31 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				&& $tested >= strtotime( (string) ( $settings['verified_at'] ?? '' ) );
 			$media_blocked = $connection_ok && self::is_media_removal_blocked( $site_knowledge );
 			$entitlement_needs_attention = $activation_warning || ! empty( $entitlement['stale'] ) || in_array( $entitlement_state, array( 'unavailable', 'refreshing', 'stale' ), true );
-			if ( ! $credentials_ok ) {
+			if ( ! $connection_ok || ! $credentials_ok ) {
 				$tone = 'warn';
-				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
-				$hint = __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' );
-			} elseif ( ! $connection_ok ) {
+				$message = $credentials_ok ? __( 'The connection needs attention.', 'npcink-cloud-addon' ) : __( 'This site is not connected yet.', 'npcink-cloud-addon' );
+			} elseif ( $activation_warning ) {
 				$tone = 'warn';
-				$message = __( 'The connection needs attention.', 'npcink-cloud-addon' );
-				$hint = __( 'Reconnect this site. If the problem continues, send feedback to support.', 'npcink-cloud-addon' );
+				$message = __( 'Cloud could not confirm this site is active.', 'npcink-cloud-addon' );
 			} elseif ( $site_knowledge_needs_attention || $entitlement_needs_attention ) {
-				$tone = 'bad';
-				$message = __( 'Something needs attention.', 'npcink-cloud-addon' );
-				$hint = __( 'AI service or knowledge base information may be out of date.', 'npcink-cloud-addon' );
+				$tone = 'warn';
+				$message = $site_knowledge_needs_attention
+					? __( 'Public content may be out of sync.', 'npcink-cloud-addon' )
+					: __( 'Account usage may be out of date.', 'npcink-cloud-addon' );
 			} else {
 				$tone = 'ok';
 				$message = __( 'Everything looks connected.', 'npcink-cloud-addon' );
-				$hint = '';
 			}
 			?>
 			<div class="card npcink-cloud-card npcink-cloud-checks-simple npcink-cloud-checks-simple--<?php echo esc_attr( $tone ); ?>">
-				<?php self::render_status_line( $message, $tone ); ?>
-				<?php if ( '' !== $hint && ! $media_blocked ) : ?>
-					<p class="description"><?php echo esc_html( $hint ); ?></p>
+				<?php if ( ! $media_blocked ) : ?>
+					<?php self::render_status_line( $message, $tone ); ?>
 				<?php endif; ?>
 				<div class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start" id="npcink-cloud-checks-actions">
 					<?php if ( $media_blocked ) : ?>
 						<?php self::render_media_removal_support( $settings ); ?>
-					<?php elseif ( ! $credentials_ok ) : ?>
-						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></a>
-					<?php elseif ( ! $connection_ok ) : ?>
-						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Reconnect', 'npcink-cloud-addon' ); ?></a>
+					<?php elseif ( ! $credentials_ok || ! $connection_ok ) : ?>
+						<?php self::render_authorization_form( $credentials_ok ? __( 'Reconnect', 'npcink-cloud-addon' ) : __( 'Connect this site', 'npcink-cloud-addon' ), 'button button-primary' ); ?>
 					<?php else : ?>
 						<a class="button button-primary" href="<?php echo esc_url( $portal_support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a>
 					<?php endif; ?>
@@ -1122,11 +1120,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<p class="description"><?php echo esc_html( (string) ( $state['message'] ?? '' ) ); ?></p>
 					<?php endif; ?>
 				<?php else : ?>
-					<?php self::render_status_line( __( 'This site is not connected yet.', 'npcink-cloud-addon' ), 'muted' ); ?>
+					<?php self::render_status_line( __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ), 'muted' ); ?>
 					<div class="npcink-cloud-connect-actions">
-						<?php self::render_authorization_form( __( 'Add this site in Npcink Cloud', 'npcink-cloud-addon' ), 'button button-primary button-hero' ); ?>
+						<?php self::render_authorization_form( __( 'Connect this site', 'npcink-cloud-addon' ), 'button button-primary' ); ?>
 					</div>
-					<p class="description"><?php esc_html_e( 'You will go to Npcink Cloud to confirm, then come back here automatically.', 'npcink-cloud-addon' ); ?></p>
+					<p class="description"><?php esc_html_e( 'After you confirm in Npcink Cloud, you will return here automatically.', 'npcink-cloud-addon' ); ?></p>
 				<?php endif; ?>
 			</div>
 			<details class="npcink-cloud-connect-more npcink-cloud-fold" aria-label="<?php esc_attr_e( 'Connection context', 'npcink-cloud-addon' ); ?>">
@@ -1135,7 +1133,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<p class="description"><?php esc_html_e( 'Last checked', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) ( $settings['verified_at'] ?? '' ), __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
 				<?php endif; ?>
 				<p class="description"><?php esc_html_e( 'This site', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( home_url( '/' ) ); ?></p>
-				<p class="description"><?php esc_html_e( 'Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Free credits belong to the selected account, not this site.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
 				<?php if ( $configured && empty( $state['last_verification_error'] ) ) : ?>
 					<?php self::render_reverify_form( $settings, 'activation_required' === (string) ( $state['code'] ?? '' ) ? __( 'Check activation again', 'npcink-cloud-addon' ) : __( 'Check again', 'npcink-cloud-addon' ) ); ?>

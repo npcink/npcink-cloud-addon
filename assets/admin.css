@@ -1573,7 +1573,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-utility-panel .npcink-cloud-monitoring-detail h3 { font-size: 13px; margin: 20px 0 12px; }
 
 /* Keep novice guidance beside its control, with results on a separate line. */
-.npcink-cloud-editor-entry { margin: 8px 0 0; }
+.npcink-cloud-editor-entry { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; }
 .npcink-cloud-autosave-hint { color: #646970; font-size: 12px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission__progress[hidden],

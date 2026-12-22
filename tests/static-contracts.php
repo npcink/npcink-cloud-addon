@@ -1751,7 +1751,7 @@ maca_assert(
 	&& false !== strpos( $settings_actions, 'function build_authorization_url_for_base_url' )
 	&& false !== strpos( $settings_actions, "'connect'    => 'wordpress-addon'" )
 	&& false !== strpos( $settings_actions, '/portal/v1/addon-connections/exchange' )
-	&& false !== strpos( $settings_page, 'Add this site in Npcink Cloud' )
+	&& false !== strpos( $settings_page, 'render_authorization_form( __( \'Connect this site\'' )
 	&& false !== strpos( $settings_actions, 'persist_and_verify_settings' )
 	&& false !== strpos( $settings_actions, 'Connected to Npcink Cloud.' ),
 	'Settings page defaults to Cloud-side site authorization, exchanges the callback key, and verifies the saved connection immediately.'
