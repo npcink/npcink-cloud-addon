@@ -151,3 +151,51 @@ $cloud->sources['media:801'] = true;
 $replays = $cloud->replays;
 for ( $i = 0; $i < 3; ++$i ) { Maintenance::process_media_withdrawal(); }
 maca_assert( 1 === $cloud->delete_calls && $cloud->replays === $replays && isset( $cloud->sources['media:801'], typed_scope()['sources']['media:801'] ), 'Reappearance after lost D0 prevents deletion replay and false cleanup.' );
+
+foreach ( array( 'process_media_withdrawal', 'process_source_operations' ) as $step ) {
+	$cloud = media_reset();
+	maca_add_public_post_fixture( 42 );
+	$cloud->lose_next = true;
+	Maintenance::request_public_post_refresh( 42 );
+	$writer = reset( typed_scope()['dispatches'] );
+	$key = $writer['key'];
+	$run = $cloud->keys[ $key ];
+	$record = &$cloud->runs[ $run ];
+	$record['status'] = 'running';
+	Maintenance::handle_deleted_attachment( 803, $removed );
+	Maintenance::$step();
+	$cloud->sources['media:803'] = true; // Late write after D0.
+	Maintenance::$step();
+	$record['status'] = 'failed';
+	$record['error_code'] = 'runtime.operator_stale_running_failed';
+	$record['idempotency_key'] = 'wrong-key';
+	Maintenance::$step();
+	maca_assert( $writer === typed_scope()['dispatches'][ $key ] && 1 === $cloud->delete_calls, 'Running or mismatched receipts keep the producer fence: ' . $step );
+	$record['idempotency_key'] = $key;
+	unset( $record );
+	for ( $i = 0; $i < 6; ++$i ) { Maintenance::$step(); }
+	$op = reset( typed_scope()['operations'] );
+	maca_assert( 'completed' === $op['status'] && array( $key => $run ) === $op['unverified_writers'] && empty( $op['old_terminal'] ) && ! $cloud->replays && 2 === $cloud->delete_calls && ! isset( $cloud->sources['media:803'] ) && ! isset( typed_scope()['sources']['media:803'] ), 'A recovered failed producer needs compensation, not replay or verified exit: ' . $step );
+
+	$cloud = media_reset();
+	maca_add_public_post_fixture( 42 );
+	Maintenance::request_public_post_refresh( 42 );
+	Maintenance::handle_deleted_attachment( 804, $removed );
+	Maintenance::$step();
+	Maintenance::$step();
+	maca_assert( isset( reset( typed_scope()['operations'] )['c1'] ), 'Fixture has reached compensation.' );
+	$cloud->during_send = static function () use ( $cloud ) {
+		typed_image( 804 );
+		$cloud->sources['media:804'] = $cloud->sources['post:804'] = true;
+	};
+	Maintenance::$step();
+	maca_assert( 1 === $cloud->delete_calls && isset( $cloud->sources['media:804'], $cloud->sources['post:804'], typed_scope()['sources']['media:804'] ) && empty( typed_state()['_lifecycle']['owner'] ), 'Restoration during D0 lookup prevents C1: ' . $step );
+
+	$cloud = media_reset();
+	$cloud->sources['post:805'] = true;
+	Maintenance::handle_deleted_attachment( 805, $removed );
+	Maintenance::$step();
+	$cloud->status_result_filter = static function ( $result ) { typed_image( 805 ); return $result; };
+	Maintenance::$step();
+	maca_assert( isset( $cloud->sources['post:805'], typed_scope()['sources']['media:805'] ) && 'pending' === reset( typed_scope()['operations'] )['status'], 'Restoration during final presence keeps the source locked: ' . $step );
+}

@@ -2658,6 +2658,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				self::release_unsent_owner( $token, $namespace, $key );
 				return self::lifecycle_error( 'owner_changed' );
 			}
+			// Remote receipt checks and owner acquisition can outlive attachment absence.
+			if ( 'withdraw_media' === $purpose && ! self::media_still_missing( $payload['input']['source_items'] ?? array() ) ) {
+				$state = 'uncertain' === ( $entry['send_state'] ?? '' ) ? 'uncertain' : 'not_sent';
+				self::finish_dispatch_owner( $next['_lifecycle']['owner'], $fingerprint, $state );
+				return self::lifecycle_error( 'media_source_read_changed' );
+			}
 			$sending = $next;
 			$sending['_lifecycle']['owner']['phase'] = 'sending';
 			if ( ! self::compare_and_swap_delivery_state( $next, $sending ) ) {
@@ -2701,12 +2707,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return true;
 		}
 
-		private static function terminal_receipt_id( string $key, string $namespace ): string {
+		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false ): string {
 			$client = new Npcink_Cloud_Runtime_Client();
 			$response = $client->get_run_by_idempotency( $key, 'trace_site_knowledge_receipt_' . wp_generate_uuid4() );
 			$run = is_array( $response ) ? ( $response['data'] ?? array() ) : array();
 			$run_id = is_array( $run ) ? self::cloud_run_id( $run ) : '';
-			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ) ) ) || self::lifecycle_scope() !== $namespace ) {
+			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit ) ) || self::lifecycle_scope() !== $namespace ) {
 				return '';
 			}
 			return $run_id;
@@ -2720,7 +2726,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				|| hash( 'sha256', (string) wp_json_encode( $entry['payload'] ) ) !== ( $entry['fingerprint'] ?? '' ) ) {
 				return false;
 			}
-			$run_id = self::terminal_receipt_id( $key, $namespace );
+			// Recover identity only. The next step still separates unverified exits and requires C1.
+			$run_id = self::terminal_receipt_id( $key, $namespace, true );
 			$before = self::delivery_state();
 			if ( '' === $run_id || ! empty( $before['_lifecycle']['owner'] ) || self::lifecycle_scope() !== $namespace
 				|| ( $before['_lifecycle']['scopes'][ $namespace ]['dispatches'][ $key ] ?? null ) !== $entry ) {
@@ -2990,6 +2997,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( ( $before['_lifecycle']['scopes'][ $namespace ]['operations'][ $expected['id'] ] ?? null ) !== $expected ) {
 				return false;
 			}
+			if ( 'completed' === $next['status'] && 'withdraw_media' === $expected['action'] && ! self::media_still_missing( $expected['items'] ) ) {
+				$next = array_merge( $expected, array( 'polls' => $next['polls'], 'reason' => 'media_source_read_changed' ) );
+			}
 			$after = $before;
 			if ( 'completed' === $next['status'] ) {
 				unset( $next['restore_payloads'], $next['legacy_cursor'] );
@@ -3047,10 +3057,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( 'restore' === $op['action'] ) {
 				return self::advance_source_restore( $op, $scope );
 			}
-			if ( 'withdraw_media' === $op['action'] ) {
-				$ids = array_column( $op['items'], 'source_id' );
-				$missing = self::missing_media_ids( $ids );
-				if ( is_wp_error( $missing ) || $missing !== $ids ) { return self::lifecycle_error( 'media_source_read_changed' ); }
+			if ( 'withdraw_media' === $op['action'] && ! self::media_still_missing( $op['items'] ) ) {
+				return self::lifecycle_error( 'media_source_read_changed' );
 			}
 			$payload = self::operation_payload( array( 'sync_mode' => 'delete', 'source_items' => $op['items'] ) );
 			$d0 = self::operation_run( $op, $scope, 'd0', $payload, $cleanup_only );
@@ -3416,6 +3424,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		private static function record_media_reconciliation( string $error ): void {
 			update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'media_reconcile_error' => sanitize_key( $error ), 'last_media_reconciled_at' => gmdate( 'c' ) ) ), false );
+		}
+
+		private static function media_still_missing( array $items ): bool {
+			$ids = array_column( $items, 'source_id' );
+			return $ids && count( $items ) === count( $ids ) && self::missing_media_ids( $ids ) === $ids;
 		}
 
 		/** Direct SQL is required: get_post() cannot distinguish a cache miss from absence. */
