@@ -88,14 +88,14 @@ maca_assert(
 		'Site Knowledge',
 		'npcink-cloud-addon'
 	)
-	&& '高级与排查' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Advanced and troubleshooting',
-		'Advanced and troubleshooting',
+	&& '帮助与反馈' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Help and feedback',
+		'Help and feedback',
 		'npcink-cloud-addon'
 	)
-	&& '技术投递详情' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Technical delivery details',
-		'Technical delivery details',
+	&& '向支持团队反馈' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Send feedback to support',
+		'Send feedback to support',
 		'npcink-cloud-addon'
 	)
 	&& '正在获取套餐与权益…' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -336,28 +336,28 @@ maca_assert(
 		'Knowledge base details',
 		'npcink-cloud-addon'
 	)
-		&& '重新更新' === Npcink_Cloud_Addon_Localization::filter_gettext(
-			'Update again',
-			'Update again',
+		&& '自动更新延迟，AI 可能找不到最新内容。' === Npcink_Cloud_Addon_Localization::filter_gettext(
+			'Automatic updates are delayed. AI may not find recent content.',
+			'Automatic updates are delayed. AI may not find recent content.',
 			'npcink-cloud-addon'
 		)
-	&& '%d 条变更记录已不在本地投递缓冲区。请刷新公开内容以重新核对。' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
-		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
+	&& '有 %d 条公开内容未能同步。' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'%d public content updates could not be delivered.',
+		'%d public content updates could not be delivered.',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback covers compact Site Knowledge usage and delivery status copy.'
 );
 
 maca_assert(
-	'%d 条变更记录已不在本地投递缓冲区。请刷新公开内容以重新核对。' === Npcink_Cloud_Addon_Localization::filter_ngettext(
-		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
-		'%d change notification is no longer in the local delivery buffer. Request a public content refresh to reconcile it.',
-		'%d change notifications are no longer in the local delivery buffer. Request a public content refresh to reconcile them.',
+	'有 %d 条公开内容未能同步。' === Npcink_Cloud_Addon_Localization::filter_ngettext(
+		'%d public content updates could not be delivered.',
+		'%d public content update could not be delivered.',
+		'%d public content updates could not be delivered.',
 		2,
 		'npcink-cloud-addon'
 	),
-	'Addon localization fallback covers dynamic Site Knowledge delivery-buffer plural copy.'
+	'Addon localization fallback covers plural fallback for missed updates.'
 );
 
 maca_assert(
@@ -537,3 +537,7 @@ maca_assert(
 		&& '未找到 Npcink Cloud 模型元数据。' === Npcink_Cloud_Addon_Localization::filter_gettext( '', 'Npcink Cloud model metadata not found.', 'npcink-cloud-addon' ),
 	'Addon localization fallback covers the disconnect, model metadata, and complete AI task contract error vocabulary in zh_CN.'
 );
+
+foreach ( array( 'Choose knowledge sources', 'Exclude selected sources', 'Copy troubleshooting information', 'Technical delivery details', 'Manual update', 'Update again', 'Automatic updates are delayed. Check the site scheduler in Checks.' ) as $retired ) {
+	maca_assert( ! isset( $translation_map[ $retired ] ), 'Retired controls have no translation fallback: ' . $retired );
+}

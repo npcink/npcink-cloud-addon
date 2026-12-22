@@ -2379,11 +2379,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Pending intent may coexist with an HTTP owner; it never steals that owner. */
-		public static function request_source_operation( string $action, $selection ) {
-			if ( ! in_array( $action, array( 'exclude', 'restore' ), true ) ) { return self::lifecycle_error( 'action_invalid' ); }
-			return self::enqueue_source_operation( $action, $selection );
-		}
-
 		private static function enqueue_source_operation( string $action, $selection ) {
 			$items = self::normalize_source_selection( $selection );
 			if ( is_wp_error( $items ) || ! in_array( $action, array( 'exclude', 'restore', 'withdraw_media' ), true ) ) {

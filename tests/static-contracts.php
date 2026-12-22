@@ -1816,7 +1816,7 @@ maca_assert(
 	&& false !== strpos( $cloud_addon_localization, "'Syncing' => '同步中'" )
 	&& false !== strpos( $cloud_addon_localization, "'Open Npcink Cloud' => '打开 Npcink Cloud'" )
 	&& false !== strpos( $cloud_addon_localization, "'Connection' => '连接'" )
-	&& false !== strpos( $cloud_addon_localization, "'Technical delivery details' => '技术投递详情'" )
+	&& false !== strpos( $cloud_addon_localization, "'Send feedback to support' => '向支持团队反馈'" )
 	&& false !== strpos( $cloud_addon_localization, "'Site Knowledge' => '站点知识库'" )
 	&& false === strpos( $cloud_addon_localization, "'Waiting to retry' =>" )
 	&& false === strpos( $cloud_addon_localization, "'Cloud media recognition did not complete. Retry this batch later.' =>" )
