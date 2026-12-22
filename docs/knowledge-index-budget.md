@@ -5,3 +5,9 @@
 原 `class-cloud-site-knowledge-change-bridge.php` 的手动 start/rebuild、自动重建均通过维护游标分批投递，失败统一重试。额度暂停时重复提交没有意义。拟按 Cloud 的终态错误码保留游标并暂停；仅原管理员 nonce 操作可明确继续历史批次，不自动挪用月额，不恢复旧宿主或增加钱包。媒体原生授权、撤回、图片尺寸、签名、普通积分和现有索引不变。
 
 验证旧响应、标准站点、暂停无重试、明确继续和正常投递。异常先停投递，回退实现保留游标及 Cloud 账证，不清库；只有 Cloud 契约变化才重开旧账户口径。本记录不代表完成验证或上线。
+
+## 本地实施回填｜2026-12-22
+
+归档 `d9d0c83` 后，保留账户用量键，`limit_source=per_site` 才显示「按站点限制」。旧版本和合同响应保留原有显示。管理页经 `manage_options` 和 nonce 提交；已有维护轮询收到 `site_knowledge.index_budget_exhausted` 或 `site_knowledge.capacity_exhausted` 时保存当前批次，自动刷新不重发暂停批次，其他变更可独立处理。只有预算暂停才提供「继续补录」，比较并交换成功后生成新的请求标识，使用 `admin_continue`，仍由 Cloud 决定能否执行。容量暂停不能用月额度绕过。原生媒体 `deliver` 仅允许管理员宿主显式传第四参数 true，不替宿主取得图片权限，不新增自动调用方或全库上传。
+
+本地 `composer test:contracts`、`composer check:js`（34）、`composer i18n:check` 通过，含两种暂停、主动继续、媒体授权和既有语言包兼容；PHP 夹具输出结合插件 CSS 用 Chromium 在 1056/1440 检查按钮可见、无横向溢出，不是 WordPress 整页验收。`ai:i18n:check` 对本机 wordpress-ai 1.5.0 未通过：40 个 UI 缺口，独立导出 `95f2ad4` 审计正文完全一致，本次不改官方插件翻译。未同步 119，未联调真实模型，未推送或发布。若 Cloud 未先支持新标记，不开放试点。

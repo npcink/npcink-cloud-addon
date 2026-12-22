@@ -1293,6 +1293,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) );
+			$pause = $site_knowledge['index_pause'] ?? '';
+			$show_continue = $delivery_enabled && ! $media_removal_blocked && 'index_budget_exhausted' === $pause;
+			$local_delivery_needs_attention = $local_delivery_needs_attention || '' !== $pause;
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
 				&& empty( $site_knowledge['wp_cron_disabled'] ) && empty( $site_knowledge['reconcile_overdue'] )
@@ -1352,6 +1355,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<?php if ( $media_removal_blocked ) : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Image removal could not be confirmed. WordPress has no self-service recovery for this issue; Cloud support needs to investigate.', 'npcink-cloud-addon' ); ?></p>
 								<?php self::render_media_removal_support( $settings ); ?>
+							<?php elseif ( $show_continue ) : ?>
+								<p class="description"><?php esc_html_e( 'Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available.', 'npcink-cloud-addon' ); ?></p>
+							<?php elseif ( 'capacity_exhausted' === $pause ) : ?>
+								<p class="description"><?php esc_html_e( 'Knowledge base capacity is full. New content may not be included.', 'npcink-cloud-addon' ); ?></p>
 							<?php elseif ( 0 < $dropped_count ) : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo esc_html( sprintf(
 									/* translators: %d: number of dropped content updates. */
@@ -1369,7 +1376,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php elseif ( $capacity_needs_attention ) : ?>
 							<p class="description npcink-cloud-site-knowledge-summary__detail"><?php echo $quota_skipped_count > 0 ? esc_html( sprintf(
 								/* translators: %d: content count skipped by Cloud quota. */
-								__( '%d public items were not included. Review the plan details in Cloud.', 'npcink-cloud-addon' ),
+								__( '%d public items were not included. Review knowledge base capacity in Cloud.', 'npcink-cloud-addon' ),
 								$quota_skipped_count
 							) ) : esc_html( 'error' === $cloud_usage['severity'] ? __( 'Knowledge base capacity is full. New content may not be included.', 'npcink-cloud-addon' ) : __( 'Knowledge base capacity is almost full. Review capacity in Cloud.', 'npcink-cloud-addon' ) ); ?>
 								<a href="<?php echo esc_url( $cloud_site_knowledge_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open Npcink Cloud', 'npcink-cloud-addon' ); ?></a>
@@ -1384,13 +1391,13 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<p class="description"><?php echo esc_html( $progress['note'] ); ?></p>
 						</div>
 						<?php endif; ?>
-						<?php if ( $show_start_indexing ) : ?>
+						<?php if ( $show_start_indexing || $show_continue ) : ?>
 						<div class="npcink-cloud-site-knowledge-summary__action">
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 								<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>
 								<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>" />
-								<input type="hidden" name="site_knowledge_index_action" value="start" />
-								<button type="submit" class="button button-primary"><?php esc_html_e( 'Start indexing', 'npcink-cloud-addon' ); ?></button>
+								<input type="hidden" name="site_knowledge_index_action" value="<?php echo $show_continue ? 'continue' : 'start'; ?>" />
+								<button type="submit" class="button button-primary"><?php echo esc_html( $show_continue ? __( 'Continue indexing', 'npcink-cloud-addon' ) : __( 'Start indexing', 'npcink-cloud-addon' ) ); ?></button>
 							</form>
 							<p class="description"><?php esc_html_e( 'WordPress will send public content to Cloud in batches. You can close this page.', 'npcink-cloud-addon' ); ?></p>
 						</div>
@@ -1590,6 +1597,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function format_image_capacity( array $entitlement ): string {
 			$capacity = is_array( $entitlement['media_image_capacity'] ?? null ) ? $entitlement['media_image_capacity'] : array();
 			if ( empty( $capacity['available'] ) ) { return __( 'Not available yet', 'npcink-cloud-addon' ); }
+			if ( 'per_site' === ( $capacity['limit_source'] ?? '' ) ) { return __( 'Limited per site', 'npcink-cloud-addon' ); }
 			if ( (float) ( $capacity['limit'] ?? 0 ) <= 0 ) { return __( 'Unlimited', 'npcink-cloud-addon' ); }
 			return sprintf( /* translators: 1: remaining image capacity, 2: image capacity limit. */ __( '%1$s / %2$s', 'npcink-cloud-addon' ), self::format_entitlement_number( max( 0, (float) ( $capacity['remaining'] ?? 0 ) ) ), self::format_entitlement_number( (float) $capacity['limit'] ) );
 		}

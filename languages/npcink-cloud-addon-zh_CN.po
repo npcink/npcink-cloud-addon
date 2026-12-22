@@ -1117,8 +1117,8 @@ msgstr "连接器成功验证后才会开始站点知识库投递。"
 #. translators: %d: content count skipped by Cloud quota.
 #: includes/class-cloud-settings-page.php:1372
 #, php-format
-msgid "%d public items were not included. Review the plan details in Cloud."
-msgstr "%d 项公开内容未被收录，请在 Cloud 中查看套餐详情。"
+msgid "%d public items were not included. Review knowledge base capacity in Cloud."
+msgstr "%d 项公开内容未被收录，请在 Cloud 中查看知识库容量。"
 
 #. translators: %d: number of content updates waiting for automatic processing.
 #: includes/class-cloud-settings-actions.php:137
@@ -2642,3 +2642,15 @@ msgstr "停止发送匿名诊断信息"
 #: includes/class-cloud-settings-page.php:721
 msgid "You can turn this off at any time. Existing connection and delivery settings stay unchanged."
 msgstr "您可以随时关闭此项。现有连接和投递设置不会改变。"
+
+msgid "Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available."
+msgstr "建库额度暂时不足。继续补录可能使用本期剩余建库额度，不扣 AI 积分。已收录的内容仍可使用。"
+
+msgid "Continue indexing"
+msgstr "继续补录"
+
+msgid "Limited per site"
+msgstr "按站点限制"
+
+msgid "Refresh the page to check indexing status."
+msgstr "请刷新页面查看建库状态。"

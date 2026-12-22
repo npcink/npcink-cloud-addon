@@ -208,6 +208,14 @@ if ( 'placeholder' !== $jpeg ) {
 	maca_assert( true === Media::deliver( 7, false, 'operation123' ), 'Thumbnail uploaded, artifact indexed.' );
 	$index = json_decode( end( $maca_http_requests )['args']['body'], true );
 	maca_assert( $artifact['artifact_id'] === $index['input']['source_artifact_id'] && 'inline' === $index['execution_pattern'], 'Only the artifact reference enters execution.' );
+	maca_assert( ! isset( $index['input']['operation_source'] ), 'Ordinary uploads never request monthly history.' );
+	$before = count( $maca_http_requests );
+	$GLOBALS['denied'] = 'manage_options';
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'continue1', true ) ) && $before === count( $maca_http_requests ), 'Only administrators can continue history.' );
+	unset( $GLOBALS['denied'] );
+	$maca_http_response_queue[] = $upload;
+	$maca_http_response_queue[] = receipt( 'index', array( $row ) );
+	maca_assert( true === Media::deliver( 7, false, 'continue2', true ) && 'admin_continue' === json_decode( end( $maca_http_requests )['args']['body'], true )['input']['operation_source'], 'Explicit host continuation keeps thumbnail grant checks.' );
 }
 $before = count( $maca_http_requests );
 foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {

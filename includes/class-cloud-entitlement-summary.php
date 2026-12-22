@@ -459,6 +459,7 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 
 				return array(
 					'available' => true,
+					'limit_source' => sanitize_key( (string) ( $item['limit_source'] ?? '' ) ),
 					'used' => max( 0, (float) $item['used'] ),
 					'limit' => max( 0, (float) $item['limit'] ),
 					'remaining' => max( 0, (float) $item['remaining'] ),

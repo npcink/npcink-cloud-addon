@@ -1012,6 +1012,17 @@ Npcink_Cloud_Entitlement_Summary::cache_summary_from_response(
 	Npcink_Cloud_Addon_Settings::get_settings()
 );
 
+$normalize_capacity = new ReflectionMethod( Npcink_Cloud_Entitlement_Summary::class, 'normalize_media_image_capacity' );
+$format_capacity = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'format_image_capacity' );
+$normalize_capacity->setAccessible( true );
+$format_capacity->setAccessible( true );
+$capacity = $normalize_capacity->invoke( null, array( array( 'key' => 'media_images', 'unit' => 'image', 'used' => 2000, 'remaining' => 0, 'limit' => 0, 'limit_source' => 'per_site' ) ) );
+maca_assert( __( 'Limited per site', 'npcink-cloud-addon' ) === $format_capacity->invoke( null, array( 'media_image_capacity' => $capacity ) ), 'Per-site capacity is not unlimited.' );
+ob_start();
+$site_knowledge_renderer->invoke( null, array( 'delivery_enabled' => true, 'index_pause' => 'index_budget_exhausted' ), Npcink_Cloud_Addon_Settings::get_settings(), true );
+$paused_html = (string) ob_get_clean();
+maca_assert( str_contains( $paused_html, 'value="continue"' ) && ! str_contains( $paused_html, 'value="start"' ), 'Paused history offers explicit continuation instead of restarting.' );
+
 $http_before_site_knowledge = count( $GLOBALS['maca_http_requests'] );
 ob_start();
 $site_knowledge_renderer->invoke(

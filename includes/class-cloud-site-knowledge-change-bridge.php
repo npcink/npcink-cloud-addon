@@ -175,6 +175,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'last_index_action_selected_count' => absint( $status['last_index_action_selected_count'] ?? 0 ),
 				'last_index_action_sent_count' => absint( $status['last_index_action_sent_count'] ?? 0 ),
 				'last_index_action_batch_count' => absint( $status['last_index_action_batch_count'] ?? 0 ),
+				'index_pause' => sanitize_key( (string) ( $maintenance['pause_reason'] ?? '' ) ),
 				'maintenance_status' => sanitize_key( (string) ( $maintenance['status'] ?? 'idle' ) ),
 				'maintenance_operation' => sanitize_key( (string) ( $maintenance['operation'] ?? '' ) ),
 				'maintenance_active' => $full_index_active,
@@ -973,7 +974,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$operation = sanitize_key( $operation );
-			if ( ! in_array( $operation, array( 'start', 'rebuild', 'delete' ), true ) ) {
+			if ( ! in_array( $operation, array( 'start', 'rebuild', 'delete', 'continue' ), true ) ) {
 				return new WP_Error(
 					'cloud_site_knowledge_index_action_not_allowed',
 					__( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ),
@@ -996,6 +997,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					__( 'A Site Knowledge full-index delivery is already in progress.', 'npcink-cloud-addon' ),
 					array( 'status' => 409 )
 				);
+			}
+
+			if ( 'continue' === $operation ) {
+				$next = $cursor;
+				$next['operation_source'] = 'admin_continue';
+				$next['request_id'] = sanitize_key( wp_generate_uuid4() );
+				$next['status'] = 'queued';
+				$next['attempts'] = 0;
+				unset( $next['pause_reason'], $next['poll_generation'] );
+				if ( 'blocked' !== ( $cursor['status'] ?? '' ) || 'index_budget_exhausted' !== ( $cursor['pause_reason'] ?? '' )
+					|| ! self::compare_and_swap_full_index_delivery_cursor( $cursor, $next ) ) {
+					return new WP_Error( 'cloud_index_not_paused', __( 'Refresh the page to check indexing status.', 'npcink-cloud-addon' ) );
+				}
+				self::schedule_flush( 1 );
+				return self::record_manual_operation_progress( $next, 'queued', 0, array_merge( self::get_status(), array( 'last_error_code' => '', 'last_delivery_error' => '' ) ) );
 			}
 
 			if ( 'delete' === $operation ) {
@@ -1111,6 +1127,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$cursor = self::get_maintenance_cursor();
+			if ( ! empty( $cursor['pause_reason'] ) ) { return; }
 			if ( $request_id === (string) ( $cursor['request_id'] ?? '' ) ) {
 				if ( 'blocked' === (string) ( $cursor['status'] ?? '' ) ) {
 					return;
@@ -1174,6 +1191,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					'delete_cursor_cleanup_retry_scheduled'
 				);
 			}
+			if ( ! empty( $cursor['pause_reason'] ) ) { return null; }
 			if ( 'blocked' === sanitize_key( (string) ( $cursor['status'] ?? '' ) ) ) {
 				return self::record_delivery_result(
 					false,
@@ -1186,7 +1204,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$operation = sanitize_key( (string) ( $cursor['operation'] ?? 'rebuild' ) );
 			$operation = in_array( $operation, array( 'start', 'rebuild' ), true ) ? $operation : 'rebuild';
 			$operation_source = sanitize_key( (string) ( $cursor['operation_source'] ?? 'automatic_rebuild' ) );
-			$operation_source = in_array( $operation_source, array( 'admin_start', 'admin_rebuild', 'automatic_rebuild' ), true )
+			$operation_source = in_array( $operation_source, array( 'admin_start', 'admin_rebuild', 'admin_continue', 'automatic_rebuild' ), true )
 				? $operation_source
 				: 'automatic_rebuild';
 
@@ -1257,6 +1275,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					return self::record_manual_operation_progress( $cursor, 'delivering', 0, $status );
 				}
 				if ( ! in_array( $run_status, array( 'succeeded', 'success', 'completed' ), true ) ) {
+					$code = $run['data']['run']['error_code'] ?? $run['data']['error_code'] ?? '';
+					if ( in_array( $code, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) {
+						$paused = $cursor;
+						$paused['status'] = 'blocked';
+						$paused['pause_reason'] = substr( $code, strlen( 'site_knowledge.' ) );
+						unset( $paused['pending_run_id'] );
+						if ( ! self::compare_and_swap_full_index_delivery_cursor( $cursor, $paused ) ) { return self::get_status(); }
+						return self::record_manual_operation_progress( $paused, 'blocked', 0, self::record_delivery_result( false, 0, '', $paused['pause_reason'] ) );
+					}
 					return self::record_full_index_delivery_failure(
 						$cursor,
 						__( 'Cloud Site Knowledge maintenance run failed.', 'npcink-cloud-addon' )
@@ -2197,7 +2224,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		private static function record_manual_operation_progress( array $cursor, string $state, int $sent_delta, array $status ): array {
 			$operation_source = sanitize_key( (string) ( $cursor['operation_source'] ?? '' ) );
-			if ( ! in_array( $operation_source, array( 'admin_start', 'admin_rebuild' ), true ) ) {
+			if ( ! in_array( $operation_source, array( 'admin_start', 'admin_rebuild', 'admin_continue' ), true ) ) {
 				return $status;
 			}
 

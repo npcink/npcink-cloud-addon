@@ -1392,6 +1392,29 @@ maca_assert(
 	'Behavior: submitted and running Cloud states preserve a mixed-case run id until the bounded poll completes.'
 );
 
+foreach ( array( 'index_budget_exhausted', 'capacity_exhausted' ) as $pause ) {
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	maca_add_public_post_fixture( 111015 );
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'start' );
+	$GLOBALS['maca_http_response_queue'][] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'run_id' => 'Run.Pause.1' ) ) ) );
+	maca_run_site_knowledge_flush();
+	$GLOBALS['maca_http_response_queue'][] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'run' => array( 'status' => 'failed', 'error_code' => 'site_knowledge.' . $pause ) ) ) ) );
+	maca_run_site_knowledge_flush();
+	$paused = maca_legacy_full_cursor();
+	maca_run_site_knowledge_flush();
+	maca_assert( $pause === ( $paused['pause_reason'] ?? '' ) && 0 === $paused['next_batch'] && 2 === count( $GLOBALS['maca_http_requests'] ) && $paused === maca_legacy_full_cursor(), 'Paused history does not retry: ' . $pause );
+	$resumed = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'continue' );
+	if ( 'capacity_exhausted' === $pause ) {
+		maca_assert( is_wp_error( $resumed ), 'Monthly allowance cannot bypass storage capacity.' );
+		continue;
+	}
+	maca_queue_site_knowledge_inline_success();
+	maca_run_site_knowledge_flush();
+	$body = json_decode( $GLOBALS['maca_http_requests'][2]['args']['body'], true );
+	maca_assert( ! is_wp_error( $resumed ) && 'admin_continue' === $body['input']['operation_source'] && array() === maca_legacy_full_cursor(), 'Explicit continuation resumes the same batch.' );
+}
+
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 maca_add_public_post_fixture( 1110151 );
