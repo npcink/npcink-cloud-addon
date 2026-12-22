@@ -238,13 +238,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$active_tab = self::get_active_tab( $is_verified, $state );
 			?>
 			<div class="wrap npcink-cloud-addon">
-				<?php if ( 'developer' === $active_tab ) : ?>
-					<div class="npcink-cloud-utility-heading">
-						<h1><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></h1>
-						<a href="<?php echo esc_url( self::tab_url( $is_verified ? 'connection' : 'connect' ) ); ?>">&larr; <?php esc_html_e( 'Back', 'npcink-cloud-addon' ); ?></a>
-					</div>
-					<hr class="wp-header-end" />
-				<?php elseif ( in_array( $active_tab, array( 'connection', 'checks' ), true ) ) : ?>
+				<?php if ( in_array( $active_tab, array( 'connection', 'checks' ), true ) ) : ?>
 					<div class="npcink-cloud-utility-heading">
 						<h1><?php echo esc_html( 'connection' === $active_tab ? __( 'Manage connection', 'npcink-cloud-addon' ) : __( 'Help and feedback', 'npcink-cloud-addon' ) ); ?></h1>
 						<a href="<?php echo esc_url( self::tab_url( $is_verified ? 'permissions' : 'connect' ) ); ?>">&larr; <?php echo esc_html( $is_verified ? __( 'Back to Overview', 'npcink-cloud-addon' ) : __( 'Back', 'npcink-cloud-addon' ) ); ?></a>
@@ -255,9 +249,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php endif; ?>
 				<?php self::render_admin_notice(); ?>
 
-				<?php if ( 'developer' === $active_tab ) : ?>
-					<?php self::render_developer_settings( $settings ); ?>
-				<?php elseif ( 'connect' === $active_tab ) : ?>
+				<?php if ( 'connect' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel">
 						<h2 class="screen-reader-text"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></h2>
 						<?php self::render_cloud_authorization_panel( $settings, $state ); ?>
@@ -343,7 +335,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$requested = self::request_query_arg( 'tab' );
 			$requested = self::normalize_legacy_tab_request( $requested, $is_verified );
 
-			return 'developer' === $requested || isset( $tabs[ $requested ] ) ? $requested : $default;
+			if ( 'developer' === $requested ) {
+				return $is_verified ? 'connection' : 'connect';
+			}
+			return isset( $tabs[ $requested ] ) ? $requested : $default;
 		}
 
 		/**
@@ -704,8 +699,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php if ( Npcink_Cloud_Addon_Settings::is_verified() && $service_needs_attention ) : ?>
 				<?php self::render_reverify_form( $settings, __( 'Check connection', 'npcink-cloud-addon' ) ); ?>
 			<?php endif; ?>
-			<details class="npcink-cloud-connection-management npcink-cloud-fold npcink-cloud-fold--bottom">
-				<summary><?php esc_html_e( 'Change account or disconnect', 'npcink-cloud-addon' ); ?></summary>
+			<section class="npcink-cloud-connection-management">
+				<h2><?php esc_html_e( 'Change account or disconnect', 'npcink-cloud-addon' ); ?></h2>
 				<?php if ( ! empty( $settings['verified_at'] ) ) : ?>
 					<p class="npcink-cloud-card__meta"><?php esc_html_e( 'Last connection verification', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) $settings['verified_at'], __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
 				<?php endif; ?>
@@ -717,7 +712,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<?php self::render_disconnect_form(); ?>
 					<p class="description"><?php esc_html_e( 'AI features will stop on this site. Your data stays in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
 				</div>
-			</details>
+			</section>
 			<?php if ( ! empty( $settings['monitoring_enabled'] ) ) : ?>
 				<div class="npcink-cloud-connection-monitoring">
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -802,12 +797,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php
 		}
 
-		private static function render_developer_link(): void {
-			?>
-			<p class="npcink-cloud-developer-link"><a href="<?php echo esc_url( self::tab_url( 'developer' ) ); ?>"><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></a></p>
-			<?php
-		}
-
 		/**
 		 * Renders a compact re-verification action.
 		 *
@@ -869,72 +858,75 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function render_developer_settings( array $settings ): void {
 			$base_url = Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings );
 			?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form">
-				<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
-				<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
-				<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
-				<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
-				<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
-				<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
-				<table class="form-table" role="presentation">
-					<tbody>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
+			<details class="npcink-cloud-developer npcink-cloud-fold npcink-cloud-fold--bottom"<?php echo 'developer' === self::request_query_arg( 'tab' ) ? ' open' : ''; ?>>
+				<summary><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></summary>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form">
+					<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
+					<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
+					<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
+					<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
+					<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
+					<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
+					<table class="form-table" role="presentation">
+						<tbody>
+							<tr>
+								<th scope="row">
+									<label for="npcink-cloud-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
+								</th>
+								<td>
+									<input
+										type="url"
+										class="regular-text code"
+										id="npcink-cloud-base-url"
+										name="base_url"
+										value="<?php echo esc_attr( $base_url ); ?>"
+										placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
+										required
+									/>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
+								</th>
+								<td>
+									<input
+										type="password"
+										class="regular-text code"
+										id="npcink-cloud-api-key"
+										name="api_key"
+										value=""
+										autocomplete="new-password" required
+										placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
+									/>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+					<?php submit_button( __( 'Verify and connect', 'npcink-cloud-addon' ) ); ?>
+				</form>
+				<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">
+					<summary><?php esc_html_e( 'Connect through your browser instead', 'npcink-cloud-addon' ); ?></summary>
+					<div class="npcink-cloud-endpoint-advanced__body">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>
+							<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>" />
+							<label for="npcink-cloud-self-hosted-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
+							<div class="npcink-cloud-endpoint-advanced__controls">
 								<input
 									type="url"
 									class="regular-text code"
-									id="npcink-cloud-base-url"
-									name="base_url"
+									id="npcink-cloud-self-hosted-base-url"
+									name="self_hosted_base_url"
 									value="<?php echo esc_attr( $base_url ); ?>"
 									placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
 									required
 								/>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
-								<input
-									type="password"
-									class="regular-text code"
-									id="npcink-cloud-api-key"
-									name="api_key"
-									value=""
-									autocomplete="new-password" required
-									placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
-								/>
-							</td>
-						</tr>
-					</tbody>
-				</table>
-				<?php submit_button( __( 'Verify and connect', 'npcink-cloud-addon' ) ); ?>
-			</form>
-			<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">
-				<summary><?php esc_html_e( 'Connect through your browser instead', 'npcink-cloud-addon' ); ?></summary>
-				<div class="npcink-cloud-endpoint-advanced__body">
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>
-						<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_START_CUSTOM_AUTH ); ?>" />
-						<label for="npcink-cloud-self-hosted-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
-						<div class="npcink-cloud-endpoint-advanced__controls">
-							<input
-								type="url"
-								class="regular-text code"
-								id="npcink-cloud-self-hosted-base-url"
-								name="self_hosted_base_url"
-								value="<?php echo esc_attr( $base_url ); ?>"
-								placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
-								required
-							/>
-							<button type="submit" class="button button-secondary" formtarget="_blank"><?php esc_html_e( 'Authorize with this endpoint', 'npcink-cloud-addon' ); ?></button>
-						</div>
-					</form>
-				</div>
+								<button type="submit" class="button button-secondary" formtarget="_blank"><?php esc_html_e( 'Authorize with this endpoint', 'npcink-cloud-addon' ); ?></button>
+							</div>
+						</form>
+					</div>
+				</details>
 			</details>
 			<?php
 		}
@@ -1031,7 +1023,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				self::render_connection_actions( $settings, false );
 			}
 			self::render_connection_management( $settings, $service_needs_attention );
-			self::render_developer_link();
+			self::render_developer_settings( $settings );
 		}
 
 		/**
@@ -1142,7 +1134,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php if ( self::should_show_unverified_advanced_tab( $state ) ) : ?>
 				<p><a href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Manage connection', 'npcink-cloud-addon' ); ?></a></p>
 			<?php endif; ?>
-			<?php self::render_developer_link(); ?>
+			<?php self::render_developer_settings( $settings ); ?>
 			<?php
 		}
 

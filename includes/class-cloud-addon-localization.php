@@ -478,6 +478,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Usage limits and quotas' => '用量限额与配额',
 				'Monitoring needs attention' => '监控需要处理',
 				'Service details' => '服务详情',
+				'Npcink Cloud Addon' => 'Npcink 云端扩展',
 				'Change account or disconnect' => '更换账号或断开连接',
 				'Connection and service' => '连接与服务',
 				'Connected' => '已连接',

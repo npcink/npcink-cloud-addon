@@ -55,7 +55,7 @@ Cloud Base URL must use HTTPS except for exact local development hosts
 local environment (or the local-development constant opts in). The environment default is
 `http://localhost:8010/` for local WordPress environments and
 `https://cloud.npc.ink/` otherwise. Manual address and recovery code entry live only in
-`Developer settings`, linked from Connect and Connection for administrators.
+`Developer settings`, collapsed inline on Connect and Connection for administrators.
 A changed address cannot reuse an existing key. The separate folded browser
 authorization form changes only the authorization target for a
 compatible Npcink Cloud deployment; it must not save partial credentials before
@@ -117,7 +117,7 @@ The following remain stable secondary destinations, reachable from Overview's
 - `Checks`: stored connection verification, recheck action, troubleshooting
   summary and closed technical details;
 - `Connection`: verified connection summary, site-scoped Cloud account entry,
-  folded account change/disconnect, and the advanced connection fallback.
+  visible account change/disconnect, and the advanced connection fallback.
 
 Do not reintroduce separate `Status`, `Troubleshooting`, `Advanced and
 troubleshooting`, `Details`, `Site Knowledge`, or `Runtime Runs` primary tabs.
@@ -187,12 +187,12 @@ Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
 - Connection shows verification context without mixing in plan labels. Current
   transport has no account name/email projection; use a site-scoped Cloud entry
   for account verification rather than inventing an identity or adding API fields.
-- Account change and local disconnect share a closed-by-default Connection
-  management disclosure. Keep consequences beside each revealed action, preserve
+- Account change and local disconnect are directly visible on Connection.
+  Keep consequences beside each action, preserve
   JS/no-JS confirmation and nonce checks, and distinguish disconnect in red.
 - Rechecking returns to its originating Checks or Connection tab; only those
   two local return destinations are accepted.
-- Verified connections have one management disclosure. Manual recovery is available via Developer settings regardless of verification.
+- Only Developer settings folds the recovery form. The legacy developer URL expands it inline.
   No new options, transport calls, or control-plane ownership are introduced.
 
 ## Content Exclusions (2026-11-04)
@@ -462,7 +462,7 @@ second local or cloud control plane.
 - The knowledge exclusion entry distinguishes confirmed excluded items from
   pending exclusion/restore intents. Search explains the effect on Cloud knowledge
   and preservation of WordPress content. Filters remain closed unless active.
-- Connection shows status and account together. Verification time belongs inside management. Developer settings keeps the recovery form off the ordinary connection screen. Disconnect remains last in management with its confirmation safeguards.
+- Connection shows status and account together. Verification time belongs inside management. Developer settings keeps the inline recovery form closed by default. Disconnect remains last in management with its confirmation safeguards.
 
 ## Expanded-State Acceptance (2026-11-04)
 

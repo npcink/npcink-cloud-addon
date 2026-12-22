@@ -682,7 +682,9 @@ button.npcink-cloud-icon-button.button-link:focus {
 	margin-top: 0;
 }
 
-.npcink-cloud-developer-link { margin: 20px 0 0; }
+.npcink-cloud-addon details.npcink-cloud-developer > form { margin-left: 0; }
+.npcink-cloud-developer .form-table th { width: 144px; }
+.npcink-cloud-developer .form-table input { width: 100%; }
 .npcink-cloud-developer-form { max-width: 720px; }
 .npcink-cloud-developer-form .regular-text,
 .npcink-cloud-endpoint-advanced__controls .regular-text { box-sizing: border-box; margin-inline: 0; max-width: 100%; min-width: 0; }
@@ -1564,9 +1566,12 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 .npcink-cloud-account-entry { margin: 0; }
 .npcink-cloud-connection-monitoring { margin-top: 16px; }
-.npcink-cloud-addon .npcink-cloud-connection-management .npcink-cloud-card__meta { margin: 8px 0 12px 16px; }
+.npcink-cloud-connection-management { border-top: 1px solid #dcdcde; margin-top: 20px; padding-top: 18px; max-width: 720px; }
+.npcink-cloud-connection-management h2 { font-size: 14px; margin: 0 0 12px; }
+.npcink-cloud-addon .npcink-cloud-connection-management .npcink-cloud-card__meta { margin: 0 0 16px; }
+.npcink-cloud-connection-management .button-link { font-size: 13px; }
 .npcink-cloud-connection-management .npcink-cloud-connection-danger { border-top: 1px solid #dcdcde; margin-top: 16px; padding-top: 16px; }
-.npcink-cloud-connection-management .description { font-size: 12px; margin: 6px 0 0; }
+.npcink-cloud-connection-management .description { font-size: 13px; margin: 6px 0 0; }
 .npcink-cloud-connection-management .npcink-cloud-button-danger { color: #b32d2e; }
 .npcink-cloud-connection-management .npcink-cloud-button-danger:hover { color: #8a2424; }
 

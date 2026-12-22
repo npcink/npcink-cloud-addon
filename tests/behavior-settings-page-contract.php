@@ -602,11 +602,17 @@ maca_seed_settings( false );
 		maca_reset_test_state();
 		if ( $verified ) { maca_seed_settings( true ); }
 		$normal = $render( $verified ? 'connection' : 'connect' );
-		maca_assert( str_contains( $normal, 'tab=developer' ) && ! str_contains( $normal, 'type="password"' ) && ! str_contains( $normal, 'type="url"' ), 'Normal connection offers only a developer link, not credential fields.' );
 		$dom = new DOMDocument();
+		@$dom->loadHTML( $normal );
+		$xpath = new DOMXPath( $dom );
+		maca_assert( ! str_contains( $normal, 'tab=developer' )
+			&& 1 === $xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@type="password"]' )->length
+			&& 0 === $xpath->query( '//input[(@type="password" or @type="url") and not(ancestor::details[not(@open)])]' )->length,
+			'Developer controls stay folded on both connection screens.' );
 		@$dom->loadHTML( $render( 'developer' ) );
 		$xpath = new DOMXPath( $dom );
-		maca_assert( 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_save"]][.//input[@name="base_url" and @required]]//input[@name="api_key" and @type="password" and @value="" and @required]' )->length
+		maca_assert( 1 === $xpath->query( '//details[@open and summary="Developer settings"]' )->length
+			&& 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_save"]][.//input[@name="base_url" and @required]]//input[@name="api_key" and @type="password" and @value="" and @required]' )->length
 			&& 1 === $xpath->query( '//details[not(@open)]//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_start_custom_auth"]][not(.//input[@name="api_key"])]//input[@name="self_hosted_base_url"]' )->length
 			&& ! $GLOBALS['maca_http_requests'], 'Developer: independent manual and browser authorization forms, no secret prefill or HTTP.' );
 	}
@@ -636,9 +642,9 @@ $recovery_html = (string) ob_get_clean();
 unset( $_GET['tab'] );
 maca_assert(
 	str_contains( $recovery_html, 'Check again' ) && str_contains( $recovery_html, 'Developer settings' )
-	&& ! str_contains( $recovery_html, 'Service address' ) && ! str_contains( $recovery_html, 'npcink-cloud-timeout' )
+	&& str_contains( $recovery_html, 'npcink-cloud-developer npcink-cloud-fold' ) && ! str_contains( $recovery_html, 'npcink-cloud-timeout' )
 	&& ! str_contains( $recovery_html, 'configured_unavailable' ) && ! str_contains( $recovery_html, 'Cloud connection failed once.' ),
-	'Connection recovery links to developer settings without technical failure details or timeout tuning.'
+	'Connection recovery folds developer settings without technical failure details or timeout tuning.'
 );
 
 maca_reset_test_state();
@@ -878,7 +884,7 @@ maca_assert(
 	&& false !== strpos( $connection_rendered, 'Change account or disconnect' )
 	&& false === strpos( $connection_rendered, '<h3>Connection management</h3>' )
 	&& ! str_contains( $connection_rendered, 'npcink-cloud-manual-fallback' )
-	&& ! str_contains( $connection_rendered, 'Service address' )
+	&& str_contains( $connection_rendered, 'npcink-cloud-developer npcink-cloud-fold' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-secondary-tabs' ),
 	'Behavior: Connection tab renders identity plus connection management without secondary tabs or checks.'
 );
@@ -1595,9 +1601,9 @@ $management_dom = new DOMDocument();
 @$management_dom->loadHTML( $connection_management_rendered );
 $management_xpath = new DOMXPath( $management_dom );
 maca_assert(
-	2 === $management_xpath->query( '//details[not(@open)]//form' )->length
-	&& 1 === $management_xpath->query( '//details[not(@open)]//button[contains(@class,"npcink-cloud-button-danger")]' )->length,
-	'Behavior: account change and disconnect stay inside a closed disclosure, with disconnect explicitly distinguished.'
+	2 === $management_xpath->query( '//section[@class="npcink-cloud-connection-management"]//form[not(ancestor::details)]' )->length
+	&& 1 === $management_xpath->query( '//section//button[contains(@class,"npcink-cloud-button-danger")]' )->length,
+	'Behavior: account change and disconnect are directly available, with disconnect explicitly distinguished.'
 );
 
 
@@ -1650,10 +1656,9 @@ $connection_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(),
 $beginner_connection = (string) ob_get_clean();
 @$beginner_dom->loadHTML( $beginner_connection );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 1 === $beginner_xpath->query( '//details[not(@open)]' )->length
-	&& 0 === $beginner_xpath->query( '//details//details | //input[@name="base_url" and @type="url"]' )->length
-	&& 1 === $beginner_xpath->query( '//details//p[contains(.,"Last connection verification")]' )->length,
-	'Connected: one closed disclosure holds verification time and no manual connection editor.' );
+maca_assert( 1 === $beginner_xpath->query( '//details[not(@open) and summary="Developer settings"]//input[@name="base_url" and @type="url"]' )->length
+	&& 1 === $beginner_xpath->query( '//section[not(ancestor::details)]/p[contains(.,"Last connection verification")]' )->length,
+	'Connected: verification time is visible, developer inputs are folded.' );
 
 // Configuration evidence must not be presented as a completed generation test.
 maca_reset_test_state();

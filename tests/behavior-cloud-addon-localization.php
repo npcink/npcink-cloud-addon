@@ -35,7 +35,7 @@ foreach ( array( 'settings-page', 'settings-actions', 'site-knowledge-admin-acti
 	foreach ( $admin_matches[1] as $admin_source ) {
 		$admin_source = str_replace( array( "\\'", '\\\\' ), array( "'", '\\' ), $admin_source );
 		// Brand, accessibility glyph, number pair and currency identifier.
-		if ( in_array( $admin_source, array( 'Npcink Cloud Addon', 'Cloud', 'i', '%1$s / %2$s', '%s USD' ), true ) ) {
+		if ( in_array( $admin_source, array( 'Cloud', 'i', '%1$s / %2$s', '%s USD' ), true ) ) {
 			continue;
 		}
 		if ( $admin_source === Npcink_Cloud_Addon_Localization::filter_gettext( $admin_source, $admin_source, 'npcink-cloud-addon' ) ) {
