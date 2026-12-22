@@ -118,7 +118,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** No paths, URLs or user-supplied image bytes accepted. */
-	private static function source( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): string {
+	private static function source( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null, bool $allow_new_editor = false ): string {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
@@ -133,11 +133,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		return self::pinned_file( $id, $pin, $observed_file, $source, $normalized ) ?? '';
+		return self::pinned_file( $id, $pin, $observed_file, $source, $normalized, $allow_new_editor ) ?? '';
 	}
 
 	/** Null means unavailable, not a proven replacement permitting a withdrawal. */
-	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): ?string {
+	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null, bool $allow_new_editor = false ): ?string {
 		$file = get_attached_file( $id, true );
 		$base = wp_get_upload_dir()['basedir'] ?? '';
 		if ( ! $file || ! $base || wp_is_stream( $file ) || wp_is_stream( $base ) ) {
@@ -155,14 +155,18 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return null;
 		}
 		// Old pins are exact original-file digests. For a large primary, read only a
-		// bounded header and never feed the primary to GD.
+		// bounded header here. Only Core may open it after separate resource checks.
 		$direct = $stat['size'] <= 8388608;
 		$bytes = @file_get_contents( $path, false, null, 0, $direct ? 8388609 : 65536 );
 		if ( ! $bytes || strlen( $bytes ) !== ( $direct ? $stat['size'] : 65536 ) ) {
 			return null;
 		}
 		$primary = hash( 'sha256', $bytes );
+		$editor_primary = $primary;
 		if ( ! $direct ) {
+			// Core re-renders and checks the exact approved JPEG on every use. A
+			// timestamp change alone must not redirect that pin to another size.
+			$editor_primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $primary ) ) );
 			$primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $stat['mtime'], $primary ) ) );
 		}
 		if ( $pin && $direct && $pin['source'] === $primary ) {
@@ -171,9 +175,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 		// Reconstruct the approved input kind from the primary alone. A missing
 		// sibling cannot masquerade as a replacement of the master.
 		$sizes = array( 'medium_large', 'large' );
+		$editor = $pin && self::size_pin( $editor_primary, 'core-editor-v1', $pin['sha256'] ) === $pin['source'];
 		if ( $pin ) {
 			$sizes = array_filter( $sizes, static fn( $name ) => self::size_pin( $primary, $name, $pin['sha256'] ) === $pin['source'] );
-			if ( ! $sizes ) {
+			if ( ! $sizes && ! $editor ) {
 				// Stat drift is not a content comparison. Require a complete primary
 				// read and an unambiguous durable binding before declaring replacement.
 				if ( ! $direct ) {
@@ -189,13 +194,22 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		$input = self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
+		$name = null;
+		$input = $editor ? '' : self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
+		if ( '' === $input && ( $allow_new_editor || $editor ) ) {
+			$info = @getimagesizefromstring( $bytes );
+			if ( $info && ( ! $direct || $info[0] * $info[1] > 16000000 ) ) {
+				$name = 'core-editor-v1';
+				$primary = $editor_primary;
+				$input = self::editor_size( $id, $path, $root, $stat, $info );
+			}
+		}
 		if ( null === $input || ( $pin && '' === $input ) ) {
 			return null;
 		}
 		if ( '' !== $input ) {
 			$jpeg = self::thumbnail( $id, $input );
-			if ( ! $jpeg || ( $pin && hash( 'sha256', $jpeg ) !== $pin['sha256'] ) ) {
+			if ( ! $name || ! $jpeg || ( $pin && hash( 'sha256', $jpeg ) !== $pin['sha256'] ) ) {
 				return null;
 			}
 			$normalized = $jpeg;
@@ -206,11 +220,79 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return $direct ? $bytes : null;
 	}
 
+	/** Estimate decoder and input buffers before either Core or GD loads the image. */
+	private static function has_headroom( array $info, int $bytes ): bool {
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+		if ( $limit <= 0 ) {
+			$limit = 256 * 1048576; // Unlimited CLI is not unlimited physical memory.
+		}
+		$reserve = max( 32 * 1048576, ceil( $limit / 5 ) );
+		$needed = 8 * $info[0] * $info[1] + 2 * $bytes;
+		return $needed < $limit - memory_get_usage( true ) - $reserve;
+	}
+
+	private static function editor_size( int $id, string $path, string $root, array $stat, array $info ): ?string {
+		if ( ! function_exists( 'wp_get_image_editor' ) || $stat['nlink'] !== 1 || min( $info[0], $info[1] ) < 1
+			|| $info['mime'] !== get_post_mime_type( $id ) || ! self::has_headroom( $info, $stat['size'] ) ) {
+			return null;
+		}
+		$meta = wp_get_attachment_metadata( $id, true );
+		if ( ! self::matches_attachment( $id, $path, $root, $meta ) || ! self::unchanged( $path, $stat ) ) {
+			return null;
+		}
+		$dir = sys_get_temp_dir() . '/npcink-' . bin2hex( random_bytes( 12 ) );
+		if ( ! @mkdir( $dir, 0700 ) ) {
+			return null;
+		}
+		try {
+			$editor = wp_get_image_editor( $path );
+			if ( is_wp_error( $editor ) || $editor->get_size() !== array( 'width' => $info[0], 'height' => $info[1] )
+				|| ( max( $info[0], $info[1] ) > 768 && true !== $editor->resize( 768, 768, false ) ) ) {
+				return null;
+			}
+			$ext = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
+			$file = $dir . '/preview.' . $ext[ $info['mime'] ];
+			$result = $editor->save( $file, $info['mime'] );
+			if ( is_wp_error( $result ) || ( $result['path'] ?? null ) !== $file || is_link( $file ) || ! is_file( $file ) ) {
+				return null;
+			}
+			$bytes = @file_get_contents( $file, false, null, 0, 8388609 );
+			$size = $bytes ? @getimagesizefromstring( $bytes ) : false;
+			return $size && max( $size[0], $size[1] ) <= 768 && strlen( $bytes ) <= 8388608 && $size['mime'] === $info['mime']
+				&& array( $size[0], $size[1] ) === wp_constrain_dimensions( $info[0], $info[1], 768, 768 )
+				&& self::unchanged( $path, $stat )
+				&& self::matches_attachment( $id, $path, $root, $meta ) ? $bytes : null;
+		} catch ( Throwable $error ) {
+			return null;
+		} finally {
+			foreach ( @scandir( $dir ) ?: array() as $temp ) {
+				if ( '.' !== $temp && '..' !== $temp ) {
+					@unlink( $dir . '/' . $temp );
+				}
+			}
+			@rmdir( $dir );
+		}
+	}
+
+	/** @phpstan-impure */
+	private static function unchanged( string $path, array $before ): bool {
+		clearstatcache( true, $path );
+		$after = @lstat( $path );
+		foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime', 'nlink' ) as $field ) {
+			if ( ! $after || $before[ $field ] !== $after[ $field ] ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static function size_pin( string $primary, string $name, string $jpeg ): string {
 		return hash( 'sha256', 'wp-size-v1:' . $primary . ':' . $name . ':' . $jpeg );
 	}
 
-	/** Confirm the unfiltered attachment and sizes against unique durable rows. */
+	/** Confirm the unfiltered attachment and sizes against unique durable rows.
+	 * @phpstan-impure
+	 */
 	private static function matches_attachment( int $id, string $path, string $root, $meta ): bool {
 		global $wpdb;
 		if ( ! empty( $wpdb->last_error ) || ( false !== $meta && ! is_array( $meta ) ) ) {
@@ -285,15 +367,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 			if ( ! self::matches_attachment( $id, $path, $root, $meta ) ) {
 				return null;
 			}
-			clearstatcache( true, $path );
-			clearstatcache( true, $sub );
-			foreach ( array( $path => $stat, $sub => $child ) as $file => $before ) {
-				$after = @lstat( $file );
-				foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime', 'nlink' ) as $field ) {
-					if ( ! $after || $before[ $field ] !== $after[ $field ] ) {
-						return null;
-					}
-				}
+			if ( ! self::unchanged( $path, $stat ) || ! self::unchanged( $sub, $child ) ) {
+				return null;
 			}
 			$chosen = $name;
 			return $bytes;
@@ -340,7 +415,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return null;
 			}
 		}
-		$bytes = self::source( $id, null, $observed_file, $source, $normalized );
+		// A new resampling path can change the JPEG even when only mtime changed.
+		// A large primary with an uncertain prior still needs a verified WP size.
+		$allow_new_editor = ! $prior || 'replaced' === $state;
+		$bytes = self::source( $id, null, $observed_file, $source, $normalized, $allow_new_editor );
 		if ( '' === $bytes ) {
 			return null;
 		}
@@ -353,7 +431,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 
 	private static function thumbnail( int $id, string $bytes ): string {
 		$size = '' !== $bytes ? @getimagesizefromstring( $bytes ) : false;
-		if ( ! $size || $size[0] * $size[1] > 16000000 || $size['mime'] !== get_post_mime_type( $id ) || ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'imagejpeg' ) ) {
+		if ( ! $size || $size[0] * $size[1] > 16000000 || $size['mime'] !== get_post_mime_type( $id )
+			|| ! self::has_headroom( $size, strlen( $bytes ) ) || ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'imagejpeg' ) ) {
 			return '';
 		}
 		$image = @imagecreatefromstring( $bytes );

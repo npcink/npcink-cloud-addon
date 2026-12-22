@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+function wp_convert_hr_to_bytes( $value ) { return 268435456; }
 require_once __DIR__ . '/helpers.php';
 maca_load_addon_classes();
 require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridge.php';
