@@ -168,17 +168,10 @@
 			markRetainedUsage();
 		} finally {
 			setLoading( false );
-			window.npcinkCloudSyncUsageRetry?.();
 		}
 	};
 
-	retry.addEventListener( 'click', () => {
-		const status = document.querySelector( '[data-npcink-site-knowledge-read-status]' );
-		if ( status && status.hidden && status.textContent ) {
-			document.querySelector( '[data-npcink-site-knowledge-status-retry]' )?.click();
-		}
-		return refresh( 'retry' );
-	} );
+	retry.addEventListener( 'click', () => refresh( 'retry' ) );
 
 	if ( [ 'not_refreshed', 'stale', 'refreshing' ].includes( initialState ) ) {
 		refresh( 'auto' );

@@ -8,35 +8,12 @@
 	}
 
 	const initialState = refreshController.dataset.npcinkSiteKnowledgeState;
-	let retry = document.querySelector( '[data-npcink-site-knowledge-status-retry]' );
-	let requestInFlight = false;
-
-	const setLoading = ( loading ) => {
-		requestInFlight = loading;
-		refreshController.setAttribute( 'aria-busy', loading ? 'true' : 'false' );
-		if ( retry ) {
-			retry.disabled = loading;
-		}
-	};
-
-	const showReadFailure = ( message ) => {
-		const status = document.querySelector( '[data-npcink-site-knowledge-read-status]' );
-		if ( status ) {
-			status.textContent = message;
-			status.hidden = ! message;
-		}
-		if ( retry ) {
-			retry.hidden = ! message;
-		}
-	};
+	if ( 'not_refreshed' !== initialState && 'stale' !== initialState ) {
+		return;
+	}
 
 	const refresh = async () => {
-		if ( requestInFlight ) {
-			return;
-		}
-
-		setLoading( true );
-
+		refreshController.setAttribute( 'aria-busy', 'true' );
 		const body = new URLSearchParams( {
 			action: config.action,
 			nonce: config.nonce,
@@ -79,28 +56,16 @@
 			if ( timeFocused && nextTimeDetail ) {
 				nextTimeDetail.querySelector( 'summary' ).focus( { preventScroll: true } );
 			}
-			retry = replacement.querySelector( '[data-npcink-site-knowledge-status-retry]' );
-			if ( retry ) {
-				retry.addEventListener( 'click', refresh );
-			}
 			refreshController.dataset.npcinkSiteKnowledgeState = payload.data.state || 'fresh';
-			showReadFailure( '' );
 		} catch {
 			// Never replace the last server-rendered status with transport diagnostics.
-			showReadFailure( config.failedLabel || 'Site Knowledge usage is temporarily unavailable.' );
 			refreshController.dataset.npcinkSiteKnowledgeState = 'unavailable';
 		} finally {
-			setLoading( false );
-			window.npcinkCloudSyncUsageRetry?.();
+			refreshController.setAttribute( 'aria-busy', 'false' );
 		}
 	};
 
-	if ( retry ) {
-		retry.addEventListener( 'click', refresh );
-	}
-	if ( 'not_refreshed' === initialState || 'stale' === initialState ) {
-		refresh();
-	}
+	refresh();
 }() );
 
 // Reuse Core's existing authenticated heartbeat, without changing its frequency.
