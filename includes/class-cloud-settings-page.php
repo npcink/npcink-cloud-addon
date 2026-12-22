@@ -656,9 +656,44 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				: in_array( $maintenance, array( 'queued', 'delivering', 'retrying' ), true );
 			return 0 < absint( $site_knowledge['dropped_count'] ?? 0 )
 				&& $maintenance_active
-				&& empty( $site_knowledge['wp_cron_disabled'] )
-				&& empty( $site_knowledge['reconcile_overdue'] )
+				&& ! self::delivery_schedule_delayed( $site_knowledge )
 				&& in_array( $operation, array( 'start', 'rebuild' ), true );
+		}
+
+		/** Pending removals need the generic wakeup before they are reported as delayed. */
+		private static function media_cleanup_delayed( array $health ): bool {
+			if ( empty( $health['media_cleanup_pending'] ) ) {
+				return false;
+			}
+			$flush = strtotime( (string) ( $health['next_flush_at'] ?? '' ) );
+			return ! $flush || $flush < time() - 2 * HOUR_IN_SECONDS;
+		}
+
+		/** External runners can service hourly reconciliation even with visitor-triggered cron disabled. */
+		private static function delivery_schedule_delayed( array $health ): bool {
+			if ( self::media_cleanup_delayed( $health ) ) {
+				return true;
+			}
+			if ( isset( $health['delivery_enabled'] ) && ! $health['delivery_enabled'] ) {
+				return false;
+			}
+			if ( ! empty( $health['reconcile_overdue'] ) ) {
+				return true;
+			}
+			if ( empty( $health['wp_cron_disabled'] ) || empty( $health['delivery_enabled'] ) ) {
+				return false;
+			}
+			$now = time();
+			$last = strtotime( (string) ( $health['last_reconciled_at'] ?? '' ) );
+			$next = strtotime( (string) ( $health['next_reconcile_at'] ?? '' ) );
+			if ( ! $last || $last > $now || $last < $now - 2 * HOUR_IN_SECONDS || ! $next || $next < $last || $next > $now + HOUR_IN_SECONDS ) {
+				return true;
+			}
+			$flush = (string) ( $health['next_flush_at'] ?? '' );
+			if ( '' === $flush ) {
+				return 'queued' === ( $health['status'] ?? '' ) || ! empty( $health['buffer_count'] ) || ! empty( $health['maintenance_active'] );
+			}
+			return strtotime( $flush ) < $now - 2 * HOUR_IN_SECONDS;
 		}
 
 		/**
@@ -1145,7 +1180,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
 				<?php if ( $configured && '' !== (string) ( $state['last_verification_error'] ?? '' ) ) : ?>
 					<p class="description"><?php esc_html_e( 'Details for support', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><code><?php echo esc_html( Npcink_Cloud_Settings_Actions::bound_admin_error_detail( (string) $state['last_verification_error'] ) ); ?></code></p>
-				<?php elseif ( $configured ) : ?>
+				<?php endif; ?>
+				<?php if ( $configured ) : ?>
 					<?php self::render_reverify_form( $settings, 'activation_required' === (string) ( $state['code'] ?? '' ) ? __( 'Check activation again', 'npcink-cloud-addon' ) : __( 'Check again', 'npcink-cloud-addon' ) ); ?>
 				<?php endif; ?>
 			</details>
@@ -1235,7 +1271,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
 			$recovery_in_progress = self::is_site_knowledge_recovery_in_progress( $site_knowledge );
 			$media_cleanup_overdue = self::is_media_cleanup_overdue( $site_knowledge );
-			$local_delivery_needs_attention = $media_cleanup_overdue || $media_removal_blocked || ( ! $recovery_in_progress && ( ! empty( $site_knowledge['reconcile_overdue'] )
+			$local_delivery_needs_attention = $media_cleanup_overdue || $media_removal_blocked || ( ! $recovery_in_progress && ( self::delivery_schedule_delayed( $site_knowledge )
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );

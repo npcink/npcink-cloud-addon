@@ -596,8 +596,9 @@ Npcink_Cloud_Settings_Page::render();
 $failed_rendered = (string) ob_get_clean();
 
 maca_assert(
-	1 === substr_count( $failed_rendered, 'Cloud connection failed once.' ),
-	'Behavior: the unverified connection page renders its persisted Cloud failure exactly once.'
+	1 === substr_count( $failed_rendered, 'Cloud connection failed once.' )
+	&& false !== strpos( $failed_rendered, 'Check again' ),
+	'Behavior: the unverified connection page renders its persisted Cloud failure once and keeps the local retry action.'
 );
 
 maca_reset_test_state();
