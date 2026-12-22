@@ -397,6 +397,27 @@ automatic reconciliation request. A complete pass takes multiple hourly
 callbacks for more than 100 indexed media identities and depends on WP-Cron
 execution; this is not an immediate whole-site cleanup guarantee.
 
+### Trusted CLI step for pending media withdrawals
+
+`Npcink_Cloud_Site_Knowledge_Change_Bridge::process_media_withdrawal()`
+lets an existing trusted host advance at most one pending media withdrawal or
+recover its dispatch owner. It requires WP-CLI, an administrator and a verified
+connection. The host must separately bind the site, scope, role and lock. This
+is not a command for users, a new scanner or a fixed historical ID allowlist.
+It does not run a general flush, schedule a wake-up, reconcile all sources,
+resume paused backfills or upload images. Native thumbnail authorization and
+public media cleanup are separate: a missing local file or an ineligible parent
+alone is not SQL evidence of permanent attachment deletion.
+
+A true return reports a persisted step, including a failed attempt; it is not
+a Cloud deletion receipt. False can also mean busy, unauthorized or a lost
+compare-and-swap. Do not clear state based on either return value. Keep the
+existing poll cap, source locks and typed presence requirements. Both the
+original automatic callback and this CLI entry look up an uncertain producer
+by its existing idempotency key; neither resubmits the producer to unblock a
+media withdrawal. This does not prohibit a same-key retry of the deletion
+itself after rechecking SQL absence.
+
 Already-pending cleanup survives a later delivery-consent shutdown. Bootstrap
 retains or recreates its existing single flush wakeup without HTTP, while the
 hourly scan and ordinary uploads remain disabled. Only pending operations in
@@ -468,9 +489,10 @@ A transient cache holds only the artifact ID/expiry, scoped to connection and
 file checksum, and expires before Cloud's 30-minute source TTL. No source bytes
 or local paths enter persistent delivery state. The existing durable dispatch
 stores the exact artifact-bearing body and its semantic fingerprint before the
-sync request. Lost acceptance responses and withdrawal fences replay that exact
-body/key, even after cache loss or expiry; they never mint another writer to
-replace an uncertain one. Accepted run IDs remain deduplicated.
+sync request. Ordinary delivery retries and explicit exclusion fences may replay that exact
+body/key subject to current visibility and consent, even after cache loss or
+expiry. Automatic media withdrawal uses read-only recovery instead. Neither
+path mints another writer to replace an uncertain one. Accepted run IDs remain deduplicated.
 
 A successful transport receipt means Cloud accepted the request, not that its
 worker indexed the image. Validate final run status and exact media fingerprint

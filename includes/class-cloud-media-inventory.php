@@ -24,11 +24,20 @@ final class Npcink_Cloud_Media_Inventory {
 		return self::inspect( $id, $seen );
 	}
 
+	private static function observe( int $id, array &$seen ) {
+		// A second attachment cannot overwrite the first observation of its parent.
+		if ( ! array_key_exists( $id, $seen ) ) {
+			$post = get_post( $id );
+			$seen[ $id ] = $post ? clone $post : null;
+		}
+		return $seen[ $id ];
+	}
+
 	private static function inspect( int $id, array &$seen ): bool {
 		if ( $id < 1 || $id > 2147483647 ) {
 			return false;
 		}
-		$post = $seen[ $id ] = get_post( $id );
+		$post = self::observe( $id, $seen );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
 			return false;
@@ -36,8 +45,36 @@ final class Npcink_Cloud_Media_Inventory {
 		if ( ! $post->post_parent ) {
 			return true;
 		}
-		$parent = $seen[ $post->post_parent ] = get_post( $post->post_parent );
+		$parent = self::observe( (int) $post->post_parent, $seen );
 		return $parent && 'publish' === $parent->post_status && '' === $parent->post_password && is_post_publicly_viewable( $parent );
+	}
+
+	/** Compare the paths actually read, not a second lookup from the same metadata cache. */
+	private static function matches_files( array $files, string $base ): bool {
+		global $wpdb;
+		if ( ! $files ) {
+			return true;
+		}
+		$slots = implode( ',', array_fill( 0, count( $files ), '%d' ) );
+		$sql = $wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND post_id IN ($slots)", array_keys( $files ) );
+		$rows = $wpdb->get_results( $sql );
+		if ( self::database_failed() || ! is_array( $rows ) || count( $rows ) !== count( $files ) ) {
+			return false;
+		}
+		foreach ( $rows as $row ) {
+			$value = $row->meta_value;
+			if ( ! is_string( $value ) || '' === $value || ! isset( $files[ $row->post_id ] ) ) {
+				return false;
+			}
+			// Mirror get_attached_file(): upload_dir filters can leave a trailing slash.
+			$absolute = str_starts_with( $value, '/' ) || ( ':\\' === substr( $value, 1, 2 ) );
+			$path = $absolute ? $value : $base . '/' . $value;
+			if ( $files[ $row->post_id ] !== $path ) {
+				return false;
+			}
+			unset( $files[ $row->post_id ] );
+		}
+		return ! $files;
 	}
 
 	/** A stale object cache or a failed lookup must not turn into removal authority. */
@@ -129,6 +166,7 @@ final class Npcink_Cloud_Media_Inventory {
 		}
 		$seen = array();
 		$items = array();
+		$files = array();
 		$skip = 0;
 		$prior = array_keys( $grant['items'] );
 		foreach ( array_unique( array_merge( $prior, $ids ) ) as $candidate ) {
@@ -143,18 +181,19 @@ final class Npcink_Cloud_Media_Inventory {
 			if ( self::database_failed() ) {
 				return new WP_Error( 'cloud_media_inventory_unavailable' );
 			}
-			$pin = $eligible ? Npcink_Cloud_Native_Media_Transport::fingerprint( $id ) : null;
+			$pin = $eligible ? Npcink_Cloud_Native_Media_Transport::fingerprint( $id, $observed_file ) : null;
 			if ( self::database_failed() || ( $eligible && ! $pin && isset( $grant['items'][ $id ] ) ) ) {
 				// Transient read/decoder or current-user failure is not deletion authority.
 				return new WP_Error( 'cloud_media_inventory_incomplete' );
 			}
 			if ( $pin ) {
+				$files[ $id ] = $observed_file;
 				$items[ $id ] = $pin;
 			} else {
 				++$skip;
 			}
 		}
-		if ( ! self::matches_storage( $seen, $grant, $connection ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
+		if ( ! self::matches_files( $files, $base ) || ! self::matches_storage( $seen, $grant, $connection ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
 			return new WP_Error( 'cloud_media_inventory_changed' );
 		}
 		return array(

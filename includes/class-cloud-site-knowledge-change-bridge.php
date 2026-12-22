@@ -2567,15 +2567,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::dispatch_owned( $payload, $key, $purpose, $operation );
 		}
 
-		private static function dispatch_owned( array $payload, string $key, string $purpose, string $operation ) {
-			$recovered = self::recover_dispatch_receipt();
-			if ( is_wp_error( $recovered ) ) { return $recovered; }
-			self::retire_terminal_deliveries();
+		private static function dispatch_owned( array $payload, string $key, string $purpose, string $operation, ?array $host_cleanup = null ) {
+			if ( null === $host_cleanup ) {
+				$recovered = self::recover_dispatch_receipt();
+				if ( is_wp_error( $recovered ) ) { return $recovered; }
+				self::retire_terminal_deliveries();
+			}
 			$before = self::delivery_state();
 			$namespace = self::lifecycle_scope();
 			$scope = $before['_lifecycle']['scopes'][ $namespace ] ?? array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
 			if ( ! empty( $before['_lifecycle']['owner'] ) ) {
 				return self::lifecycle_error( 'dispatch_owned' );
+			}
+			if ( null !== $host_cleanup && ( 'withdraw_media' !== $purpose || ( $scope['operations'][ $operation ] ?? null ) !== $host_cleanup
+				|| $payload !== self::operation_payload( array( 'sync_mode' => 'delete', 'source_items' => $host_cleanup['items'] ) ) ) ) {
+				return self::lifecycle_error( 'operation_changed' );
 			}
 			$next = self::make_room_for_scope( $before, $namespace );
 			if ( null === $next ) { return self::lifecycle_error( 'durability_full' ); }
@@ -2647,7 +2653,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			// A preparing owner is cancellable: the sender MUST still win the
 			// exact transition below before it can perform HTTP.
-			self::schedule_flush( self::RETRY_SECONDS, $native ? array( self::ARTICLE_CHANGE ) : array() );
+			if ( null === $host_cleanup ) { self::schedule_flush( self::RETRY_SECONDS, $native ? array( self::ARTICLE_CHANGE ) : array() ); }
 			if ( self::delivery_state() !== $next ) {
 				self::release_unsent_owner( $token, $namespace, $key );
 				return self::lifecycle_error( 'owner_changed' );
@@ -2662,14 +2668,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$result = $client->execute_runtime( $payload, 'trace_site_knowledge_delivery_' . wp_generate_uuid4(), $key );
 			$run_id = is_array( $result ) ? self::cloud_run_id( $result ) : '';
 			if ( ! self::finish_dispatch_owner( $sending['_lifecycle']['owner'], $fingerprint, '' !== $run_id ? 'accepted' : 'uncertain', $run_id ) ) {
-				self::schedule_flush( 30, $native ? array( self::ARTICLE_CHANGE ) : array() );
+				if ( null === $host_cleanup ) { self::schedule_flush( 30, $native ? array( self::ARTICLE_CHANGE ) : array() ); }
 				return self::lifecycle_error( 'receipt_not_saved' );
 			}
 			return $result;
 		}
 
 		/** Cancel fenced preparing senders or recover a terminal receipt, never from time. */
-		private static function recover_dispatch_receipt() {
+		private static function recover_dispatch_receipt( string $only_purpose = '' ) {
 			$state = self::delivery_state();
 			$owner = $state['_lifecycle']['owner'] ?? array();
 			if ( empty( $owner ) ) { return true; }
@@ -2677,6 +2683,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( ( $owner['scope'] ?? '' ) !== $namespace ) { return self::lifecycle_error( 'dispatch_owned' ); }
 			$key = $owner['key'] ?? '';
 			$entry = $state['_lifecycle']['scopes'][ $namespace ]['dispatches'][ $key ] ?? array();
+			if ( '' !== $only_purpose && $only_purpose !== ( $entry['purpose'] ?? '' ) ) { return self::lifecycle_error( 'dispatch_owned' ); }
 			$encoded = wp_json_encode( $entry['payload'] ?? null );
 			if ( empty( $entry['payload'] ) || ! is_string( $entry['fingerprint'] ?? null ) || ! is_string( $encoded ) || $key !== ( $entry['key'] ?? '' ) || ! hash_equals( $entry['fingerprint'], hash( 'sha256', $encoded ) ) ) {
 				return self::lifecycle_error( 'dispatch_owned' );
@@ -2686,17 +2693,45 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( 'preparing' === ( $owner['phase'] ?? '' ) ) {
 				return self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'not_sent' ) ? true : self::lifecycle_error( 'receipt_not_saved' );
 			}
+			$run_id = self::terminal_receipt_id( $key, $namespace );
+			if ( '' === $run_id ) { return self::lifecycle_error( 'dispatch_owned' ); }
+			if ( ! self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'accepted', $run_id ) ) {
+				return self::lifecycle_error( 'receipt_not_saved' );
+			}
+			return true;
+		}
+
+		private static function terminal_receipt_id( string $key, string $namespace ): string {
 			$client = new Npcink_Cloud_Runtime_Client();
 			$response = $client->get_run_by_idempotency( $key, 'trace_site_knowledge_receipt_' . wp_generate_uuid4() );
 			$run = is_array( $response ) ? ( $response['data'] ?? array() ) : array();
 			$run_id = is_array( $run ) ? self::cloud_run_id( $run ) : '';
 			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ) ) ) || self::lifecycle_scope() !== $namespace ) {
-				return self::lifecycle_error( 'dispatch_owned' );
+				return '';
 			}
-			if ( ! self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'accepted', $run_id ) ) {
-				return self::lifecycle_error( 'receipt_not_saved' );
+			return $run_id;
+		}
+
+		/** A missing producer response is not permission to send its payload again. */
+		private static function recover_old_producer( string $key, array $entry ): bool {
+			$namespace = self::lifecycle_scope();
+			if ( 'producer' !== ( $entry['purpose'] ?? '' ) || 'uncertain' !== ( $entry['send_state'] ?? '' )
+				|| $key !== ( $entry['key'] ?? '' ) || empty( $entry['payload'] )
+				|| hash( 'sha256', (string) wp_json_encode( $entry['payload'] ) ) !== ( $entry['fingerprint'] ?? '' ) ) {
+				return false;
 			}
-			return true;
+			$run_id = self::terminal_receipt_id( $key, $namespace );
+			$before = self::delivery_state();
+			if ( '' === $run_id || ! empty( $before['_lifecycle']['owner'] ) || self::lifecycle_scope() !== $namespace
+				|| ( $before['_lifecycle']['scopes'][ $namespace ]['dispatches'][ $key ] ?? null ) !== $entry ) {
+				return false;
+			}
+			$entry['send_state'] = 'accepted';
+			$entry['run_id'] = $run_id;
+			unset( $entry['payload'] );
+			$after = $before;
+			$after['_lifecycle']['scopes'][ $namespace ]['dispatches'][ $key ] = $entry;
+			return self::compare_and_swap_delivery_state( $before, $after );
 		}
 
 		/** Merge only this dispatch into fresh state; preserve concurrent source intents. */
@@ -2890,20 +2925,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! self::can_advance_source_operation( $op ) ) {
 					continue;
 				}
-				$next = $op;
-				$next['polls']++;
-				if ( $next['polls'] > self::MAX_RUN_POLLS ) {
-					$next['status'] = 'blocked';
-					$next['reason'] = 'poll_limit_writer_retained';
-				} else {
-					$outcome = self::advance_source_operation( $op, $scope );
-					if ( is_wp_error( $outcome ) ) {
-						$next['reason'] = $outcome->get_error_code();
-					} else {
-						$next = array_merge( $next, $outcome );
-					}
-				}
-				self::store_source_operation( $op, $next );
+				self::step_source_operation( $op, $scope, false );
 
 				if ( self::has_pending_source_operations() ) {
 					self::schedule_flush( 30 );
@@ -2911,6 +2933,55 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return true;
 			}
 			return false;
+		}
+
+		/** One bounded CLI step under the existing host lock. Never start producers or schedule a general flush. */
+		public static function process_media_withdrawal(): bool {
+			if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! current_user_can( 'manage_options' ) || ! Npcink_Cloud_Addon_Settings::is_verified() ) {
+				return false;
+			}
+			$state = self::delivery_state();
+			$namespace = self::lifecycle_scope();
+			$scope = $state['_lifecycle']['scopes'][ $namespace ] ?? array();
+			$owner = $state['_lifecycle']['owner'] ?? array();
+			if ( $owner ) {
+				$entry = $scope['dispatches'][ $owner['key'] ?? '' ] ?? array();
+				return $namespace === ( $owner['scope'] ?? '' ) && 'withdraw_media' === ( $entry['purpose'] ?? '' )
+					&& ! is_wp_error( self::recover_dispatch_receipt( 'withdraw_media' ) );
+			}
+			$selected = null;
+			foreach ( $scope['operations'] ?? array() as $id => $op ) {
+				if ( 'withdraw_media' !== $op['action'] || 'pending' !== $op['status'] || $id !== $op['id'] || self::normalize_source_selection( $op['items'] ?? null ) !== ( $op['items'] ?? null )
+					|| ( $selected && $selected['polls'] <= $op['polls'] ) || $op['set_hash'] !== hash( 'sha256', (string) wp_json_encode( $op['items'] ) ) ) {
+					continue;
+				}
+				foreach ( $op['items'] as $item ) {
+					$source = $scope['sources'][ self::source_key( $item ) ] ?? array();
+					if ( 'media' !== $item['source_type'] || 'media' !== ( $source['source_type'] ?? '' ) || $item['source_id'] !== ( $source['source_id'] ?? null )
+						|| $id !== ( $source['operation'] ?? '' ) || 'pending_delete' !== ( $source['state'] ?? '' ) ) {
+						continue 2;
+					}
+				}
+				$selected = $op;
+			}
+			return $selected && self::step_source_operation( $selected, $scope, true );
+		}
+
+		private static function step_source_operation( array $op, array $scope, bool $cleanup_only ): bool {
+			$next = $op;
+			$next['polls']++;
+			if ( $next['polls'] > self::MAX_RUN_POLLS ) {
+				$next['status'] = 'blocked';
+				$next['reason'] = 'poll_limit_writer_retained';
+			} else {
+				$outcome = self::advance_source_operation( $op, $scope, $cleanup_only );
+				if ( is_wp_error( $outcome ) ) {
+					$next['reason'] = $outcome->get_error_code();
+				} else {
+					$next = array_merge( $next, $outcome );
+				}
+			}
+			return self::store_source_operation( $op, $next );
 		}
 
 		private static function store_source_operation( array $expected, array $next ): bool {
@@ -2960,17 +3031,19 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Returns a real Cloud writer witness, or durably replays a lost response. */
-		private static function operation_run( array $op, array $scope, string $phase, array $payload ) {
+		private static function operation_run( array $op, array $scope, string $phase, array $payload, bool $cleanup_only = false ) {
 			$key = self::lifecycle_key( $op, $phase );
 			$entry = $scope['dispatches'][ $key ] ?? array();
 			if ( empty( $entry['run_id'] ) ) {
-				$result = self::dispatch_mutation( $payload, $key, $op['action'], $op['id'] );
+				$result = $cleanup_only
+					? self::dispatch_owned( $payload, $key, $op['action'], $op['id'], $op )
+					: self::dispatch_mutation( $payload, $key, $op['action'], $op['id'] );
 				return is_wp_error( $result ) ? $result : self::lifecycle_error( 'awaiting_run' );
 			}
 			return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry );
 		}
 
-		private static function advance_source_operation( array $op, array $scope ) {
+		private static function advance_source_operation( array $op, array $scope, bool $cleanup_only ) {
 			if ( 'restore' === $op['action'] ) {
 				return self::advance_source_restore( $op, $scope );
 			}
@@ -2980,7 +3053,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( is_wp_error( $missing ) || $missing !== $ids ) { return self::lifecycle_error( 'media_source_read_changed' ); }
 			}
 			$payload = self::operation_payload( array( 'sync_mode' => 'delete', 'source_items' => $op['items'] ) );
-			$d0 = self::operation_run( $op, $scope, 'd0', $payload );
+			$d0 = self::operation_run( $op, $scope, 'd0', $payload, $cleanup_only );
 			if ( is_wp_error( $d0 ) || ! $d0['succeeded'] ) {
 				return is_wp_error( $d0 ) ? $d0 : self::lifecycle_error( 'delete_failed' );
 			}
@@ -3005,6 +3078,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					continue;
 				}
 				if ( empty( $entry['run_id'] ) ) {
+					if ( $automatic ) { return $progress( self::recover_old_producer( $key, $entry ) ? 'checking_old_writers' : 'old_writer_identity_unknown' ); }
 					if ( ! empty( $entry['payload'] ) ) { self::dispatch_mutation( $entry['payload'], $key, 'old_replay', $op['id'] ); }
 					return $progress( 'old_writer_identity_unknown' );
 				}
@@ -3028,7 +3102,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! isset( $op['c1'] ) ) {
 					return $progress( '' ) + array( 'c1' => $phase, 'terminal_writers' => $terminal );
 				}
-				$c1 = self::operation_run( $op, $scope, $phase, $payload );
+				$c1 = self::operation_run( $op, $scope, $phase, $payload, $cleanup_only );
 				if ( is_wp_error( $c1 ) || ! $c1['succeeded'] ) {
 					return is_wp_error( $c1 ) ? $c1 : self::lifecycle_error( 'compensation_failed' );
 				}

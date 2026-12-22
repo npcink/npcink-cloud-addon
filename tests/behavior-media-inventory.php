@@ -10,24 +10,42 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridg
 require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 require_once MACA_TEST_ROOT . '/includes/class-cloud-media-inventory.php';
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['deny'] ?? '' ); }
-function get_post( $id ) { return $GLOBALS['images'][ $id ] ?? null; }
+function get_post( $id ) {
+	if ( 8 === $id && isset( $GLOBALS['flip_parent'] ) ) {
+		$GLOBALS['images'][9]->post_status = $GLOBALS['flip_parent'];
+	}
+	return $GLOBALS['images'][ $id ] ?? null;
+}
 function get_attached_file( $id, $raw ) { return $GLOBALS['files'][ $id ] ?? ''; }
-function wp_get_upload_dir() { return array( 'basedir' => sys_get_temp_dir() ); }
+function wp_get_upload_dir() { return array( 'basedir' => realpath( sys_get_temp_dir() ) . ( $GLOBALS['upload_suffix'] ?? '' ) ); }
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
 function get_post_mime_type( $id ) { return 'image/png'; }
 function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 maca_reset_test_state();
 maca_seed_settings( true );
 $wpdb = new class {
+	public string $postmeta = 'postmeta';
+	public array $paths = array();
+	public bool $fail_meta = false;
 	public string $options = 'options';
 	public array $stored = array();
 	public array $uncached = array();
 	public function prepare( $sql, ...$args ) {
+		if ( str_contains( $sql, 'FROM postmeta' ) ) { return array( 'meta' => $args[0] ); }
 		if ( str_contains( $sql, 'ORDER BY ID DESC' ) ) { return vsprintf( $sql, $args ); }
 		return is_array( $args[0] ) ? $args[0] : $args;
 	}
 	public function get_results( $ids ) {
 		$rows = array();
+		if ( isset( $ids['meta'] ) ) {
+			if ( $this->fail_meta ) { $this->last_error = 'offline'; return array(); }
+			foreach ( $ids['meta'] as $id ) {
+				foreach ( $this->paths[ $id ] ?? array( $GLOBALS['files'][ $id ] ) as $path ) {
+					$rows[] = (object) array( 'post_id' => $id, 'meta_value' => $path );
+				}
+			}
+			return $rows;
+		}
 		foreach ( $ids as $id ) {
 			if ( ! is_int( $id ) ) {
 				$rows[] = (object) array( 'option_name' => $id, 'option_value' => $this->stored[ $id ] ?? serialize( get_option( $id ) ) );
@@ -85,6 +103,44 @@ update_option( $key, $grant );
 $wpdb->ids = array();
 maca_assert( $pins === (array) Inventory::snapshot()['items'], 'Existing grant outside discovery page is retained.' );
 imagefill( $image, 0, 0, 0xffffff );
+$replacement = tempnam( sys_get_temp_dir(), 'media-new-' );
+register_shutdown_function( static function () use ( $replacement ) { unlink( $replacement ); } );
+imagepng( $image, $replacement );
+$wpdb->paths[7] = array( basename( $replacement ) );
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Stale path A cannot pin the old image after SQL switches to B.' );
+$files[7] = $replacement;
+$fresh = Inventory::snapshot();
+maca_assert( $fresh['items']->{'7'}['source'] === hash_file( 'sha256', $replacement ) && ! str_contains( json_encode( $fresh ), $replacement ), 'Current relative binding returns B without leaking a path.' );
+// As in get_attached_file(), a filtered upload base is concatenated verbatim.
+$upload_suffix = '/';
+$files[7] = wp_get_upload_dir()['basedir'] . '/' . basename( $replacement );
+maca_assert( serialize( $fresh ) === serialize( Inventory::snapshot() ), 'A trailing slash on the filtered upload base does not change file identity.' );
+unset( $upload_suffix );
+$files[7] = $replacement;
+foreach ( array( array(), array( $replacement, $replacement ) ) as $bad ) {
+	$wpdb->paths[7] = $bad;
+	maca_assert( is_wp_error( Inventory::snapshot() ), 'A missing or ambiguous binding cannot authorize a replacement.' );
+}
+$wpdb->paths = array();
+$wpdb->fail_meta = true;
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Metadata SQL errors cannot shrink the grant.' );
+$wpdb->fail_meta = false;
+$wpdb->last_error = '';
+$files[7] = $file;
+$images[7]->post_parent = 9;
+$images[8] = clone $images[7];
+$files[8] = $file;
+$images[9]->post_password = '';
+$wpdb->ids = array( '8' );
+foreach ( array( 'publish' => 'private', 'private' => 'publish' ) as $from => $flip_parent ) {
+	$images[9]->post_status = $from;
+	maca_assert( is_wp_error( Inventory::snapshot() ), 'Reject mixed shared parent visibility from ' . $from );
+}
+unset( $flip_parent, $images[8], $files[8] );
+$images[7]->post_parent = 0;
+$images[9]->post_password = '0';
+$wpdb->ids = array();
+maca_assert( ! $GLOBALS['maca_http_requests'] && get_option( $key ) === $grant, 'Failed observations never transmit or change authorization.' );
 imagepng( $image, $file );
 maca_assert( $pins[7]['sha256'] !== Inventory::snapshot()['items']->{'7'}['sha256'], 'Different pixels require a new digest.' );
 $deny = 'read_post';
