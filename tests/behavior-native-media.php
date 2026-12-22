@@ -53,7 +53,10 @@ $wpdb = new class {
 	public function get_results( $names ) {
 		if ( isset( $names['attachment'] ) ) {
 			if ( ! empty( $GLOBALS['fail_thumbnail_once'] ) ) { $GLOBALS['fail_thumbnail_once'] = false; return array(); }
-			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ];
+			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ] ?? false;
+			if ( false === $meta ) {
+				return array( (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => basename( $GLOBALS['test_file'] ) ) );
+			}
 			return array( (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => $meta['file'] ?? '' ),
 				(object) array( 'meta_key' => '_wp_attachment_metadata', 'meta_value' => serialize( $meta ) ) );
 		}
@@ -277,6 +280,13 @@ if ( 'placeholder' !== $jpeg ) {
 	$fail_thumbnail_once = true;
 	maca_assert( null === Media::fingerprint( 71 ) && ! $fail_thumbnail_once, 'A single failed SQL check aborts this inventory without reselecting.' );
 	maca_assert( Media::fingerprint( 71 ) === $small_pin, 'Clean observation restores the same approved size.' );
+	$right_file = $test_file;
+	$test_file = $folder . '/other.png';
+	imagepng( $size_image, $test_file );
+	Media::file_meta_changed( 1, 71, '_wp_attached_file' );
+	Media::check_files();
+	maca_assert( null === Media::fingerprint( 71 ) && count( $maca_http_requests ) === $before_lost, 'A stale cached master path cannot withdraw or replace a durable pin.' );
+	$test_file = $right_file;
 	$black = file_get_contents( $test_file );
 	imagefill( $full, 0, 0, 0xff0000 );
 	imagepng( $full, $test_file );
@@ -343,6 +353,16 @@ if ( 'placeholder' !== $jpeg ) {
 	maca_assert( null === Media::fingerprint( 71 ), 'Derived pin still requires edit permission.' );
 	$denied = '';
 	$start = count( $maca_http_requests );
+	chmod( $test_file, 0640 );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( $start === count( $maca_http_requests ) && $large_pin === Media::fingerprint( 71 ), 'Permission changes alone do not replace a large master.' );
+	$old_time = filemtime( $test_file );
+	touch( $test_file, $old_time - 2 );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( $start === count( $maca_http_requests ) && null === Media::fingerprint( 71 ), 'Large-file stat drift holds delivery without automatic withdrawal or a new pin.' );
+	touch( $test_file, $old_time );
 	$stored_thumbnail = array();
 	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
 	Media::check_files();

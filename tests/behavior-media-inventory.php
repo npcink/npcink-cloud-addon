@@ -32,12 +32,20 @@ $wpdb = new class {
 	public array $stored = array();
 	public array $uncached = array();
 	public function prepare( $sql, ...$args ) {
+		if ( str_contains( $sql, 'SELECT meta_key, meta_value' ) ) { return array( 'attachment' => $args[0] ); }
 		if ( str_contains( $sql, 'FROM postmeta' ) ) { return array( 'meta' => $args[0] ); }
 		if ( str_contains( $sql, 'ORDER BY ID DESC' ) ) { return vsprintf( $sql, $args ); }
 		return is_array( $args[0] ) ? $args[0] : $args;
 	}
 	public function get_results( $ids ) {
 		$rows = array();
+		if ( isset( $ids['attachment'] ) ) {
+			$id = $ids['attachment'];
+			foreach ( $this->paths[ $id ] ?? array( $GLOBALS['files'][ $id ] ) as $path ) {
+				$rows[] = (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => $path );
+			}
+			return $rows;
+		}
 		if ( isset( $ids['meta'] ) ) {
 			if ( $this->fail_meta ) { $this->last_error = 'offline'; return array(); }
 			foreach ( $ids['meta'] as $id ) {

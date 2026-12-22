@@ -163,7 +163,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 		}
 		$primary = hash( 'sha256', $bytes );
 		if ( ! $direct ) {
-			$primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $stat['mtime'], $stat['ctime'], $primary ) ) );
+			$primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $stat['mtime'], $primary ) ) );
 		}
 		if ( $pin && $direct && $pin['source'] === $primary ) {
 			return $bytes;
@@ -174,6 +174,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 		if ( $pin ) {
 			$sizes = array_filter( $sizes, static fn( $name ) => self::size_pin( $primary, $name, $pin['sha256'] ) === $pin['source'] );
 			if ( ! $sizes ) {
+				// Stat drift is not a content comparison. Require a complete primary
+				// read and an unambiguous durable binding before declaring replacement.
+				if ( ! $direct || ! self::matches_attachment( $id, $path, $root, wp_get_attachment_metadata( $id, true ) ) ) {
+					return null;
+				}
 				$source = 'replaced';
 				return '';
 			}
@@ -197,6 +202,25 @@ final class Npcink_Cloud_Native_Media_Transport {
 
 	private static function size_pin( string $primary, string $name, string $jpeg ): string {
 		return hash( 'sha256', 'wp-size-v1:' . $primary . ':' . $name . ':' . $jpeg );
+	}
+
+	/** Confirm the unfiltered attachment and sizes against unique durable rows. */
+	private static function matches_attachment( int $id, string $path, string $root, $meta ): bool {
+		global $wpdb;
+		if ( ! empty( $wpdb->last_error ) || ( false !== $meta && ! is_array( $meta ) ) ) {
+			return false;
+		}
+		$relative = substr( $path, strlen( $root ) + 1 );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('_wp_attached_file','_wp_attachment_metadata')", $id
+		) );
+		$stored = array_column( $rows ?? array(), 'meta_value', 'meta_key' );
+		if ( $wpdb->last_error || count( $stored ) !== count( $rows ?? array() )
+			|| ! in_array( $stored['_wp_attached_file'] ?? null, array( $path, $relative ), true ) ) {
+			return false;
+		}
+		return false === $meta ? 1 === count( $stored ) : ( ( $meta['file'] ?? null ) === $relative
+			&& ( $stored['_wp_attachment_metadata'] ?? null ) === maybe_serialize( $meta ) );
 	}
 
 	/** Only standard, uncropped siblings of the current local attachment are candidates. */
@@ -252,13 +276,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 			if ( ! $size || $size[0] !== $w || $size[1] !== $h || $size['mime'] !== $info['mime'] || strlen( $bytes ) !== $child['size'] ) {
 				continue;
 			}
-			// A cached attachment pointing at another file or an old sizes map is not proof.
-			$rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('_wp_attached_file','_wp_attachment_metadata')", $id
-			) );
-			$stored = array_column( $rows ?? array(), 'meta_value', 'meta_key' );
-			if ( $wpdb->last_error || 2 !== count( $rows ?? array() ) || ( $stored['_wp_attached_file'] ?? null ) !== $relative
-				|| ( $stored['_wp_attachment_metadata'] ?? null ) !== maybe_serialize( $meta ) ) {
+			if ( ! self::matches_attachment( $id, $path, $root, $meta ) ) {
 				return null;
 			}
 			clearstatcache( true, $path );
