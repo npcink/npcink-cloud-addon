@@ -20,10 +20,15 @@ final class Npcink_Cloud_Media_Inventory {
 
 	/** Automatic delivery is narrower than a manually approved editor preview. */
 	public static function eligible( int $id ): bool {
-		if ( $id < 1 ) {
+		$seen = array();
+		return self::inspect( $id, $seen );
+	}
+
+	private static function inspect( int $id, array &$seen ): bool {
+		if ( $id < 1 || $id > 2147483647 ) {
 			return false;
 		}
-		$post = get_post( $id );
+		$post = $seen[ $id ] = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
 			return false;
@@ -31,8 +36,35 @@ final class Npcink_Cloud_Media_Inventory {
 		if ( ! $post->post_parent ) {
 			return true;
 		}
-		$parent = get_post( $post->post_parent );
+		$parent = $seen[ $post->post_parent ] = get_post( $post->post_parent );
 		return $parent && 'publish' === $parent->post_status && '' === $parent->post_password && is_post_publicly_viewable( $parent );
+	}
+
+	/** A stale object cache or a failed lookup must not turn into removal authority. */
+	private static function matches_storage( array $seen, array $grant ): bool {
+		global $wpdb;
+		if ( $seen ) {
+			$slots = implode( ',', array_fill( 0, count( $seen ), '%d' ) );
+			$sql = $wpdb->prepare( "SELECT ID,post_type,post_status,post_password,post_parent,post_mime_type FROM {$wpdb->posts} WHERE ID IN ($slots)", array_keys( $seen ) );
+			$rows = $wpdb->get_results( $sql );
+			if ( ! is_array( $rows ) || self::database_failed() ) {
+				return false;
+			}
+			foreach ( $rows as $row ) {
+				$post = $seen[ $row->ID ] ?? null;
+				if ( ! $post || $post->post_type !== $row->post_type || $post->post_status !== $row->post_status
+					|| $post->post_password !== $row->post_password || (int) $post->post_parent !== (int) $row->post_parent
+					|| $post->post_mime_type !== $row->post_mime_type ) {
+					return false;
+				}
+				unset( $seen[ $row->ID ] );
+			}
+			if ( array_filter( $seen ) ) {
+				return false;
+			}
+		}
+		$stored = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) );
+		return ! self::database_failed() && serialize( $grant ) === $stored;
 	}
 
 	/**
@@ -49,7 +81,8 @@ final class Npcink_Cloud_Media_Inventory {
 			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' )
 			|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
 			|| ( $grant['scope'] ?? null ) !== $scope || ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] )
-			|| ! is_array( $grant['items'] ?? null ) || ( $grant['items'] && ! Npcink_Cloud_Native_Media_Transport::available() ) ) {
+			|| ! is_array( $grant['items'] ?? null ) || count( $grant['items'] ) > self::LIMIT
+			|| ( $grant['items'] && ! Npcink_Cloud_Native_Media_Transport::available() ) ) {
 			return new WP_Error( 'cloud_media_inventory_denied' );
 		}
 		$base = wp_get_upload_dir()['basedir'] ?? '';
@@ -61,6 +94,7 @@ final class Npcink_Cloud_Media_Inventory {
 		if ( self::database_failed() || ! is_array( $ids ) ) {
 			return new WP_Error( 'cloud_media_inventory_unavailable' );
 		}
+		$seen = array();
 		$items = array();
 		$skip = 0;
 		$prior = array_keys( $grant['items'] );
@@ -72,7 +106,7 @@ final class Npcink_Cloud_Media_Inventory {
 			if ( $id <= 0 || (string) $id !== (string) $candidate ) {
 				return new WP_Error( 'cloud_media_inventory_invalid_id' );
 			}
-			$eligible = self::eligible( $id );
+			$eligible = self::inspect( $id, $seen );
 			if ( self::database_failed() ) {
 				return new WP_Error( 'cloud_media_inventory_unavailable' );
 			}
@@ -87,13 +121,14 @@ final class Npcink_Cloud_Media_Inventory {
 				++$skip;
 			}
 		}
-		if ( $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
+		if ( ! self::matches_storage( $seen, $grant ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
 			return new WP_Error( 'cloud_media_inventory_changed' );
 		}
 		return array(
 			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
 			'items' => (object) $items, 'skip' => $skip, 'limit' => count( $ids ) > 200 || count( $items ) >= self::LIMIT,
-			'previous' => count( $prior ), 'prior' => $prior,
+			// limit describes discovery only. A partial grant never returns a snapshot.
+			'previous' => count( $prior ), 'prior' => $prior, 'prior_complete' => true,
 		);
 	}
 }

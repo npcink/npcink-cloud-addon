@@ -19,6 +19,19 @@ function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_s
 maca_reset_test_state();
 maca_seed_settings( true );
 $wpdb = new class {
+	public string $options = 'options';
+	public ?string $stored = null;
+	public array $uncached = array();
+	public function prepare( $sql, $args ) { return $args; }
+	public function get_var( $key ) { return $this->stored ?? serialize( get_option( $key ) ); }
+	public function get_results( $ids ) {
+		$rows = array();
+		foreach ( $ids as $id ) {
+			$post = $this->uncached[ $id ] ?? get_post( $id );
+			if ( $post ) { $rows[] = (object) ( array( 'ID' => $id ) + (array) $post ); }
+		}
+		return $rows;
+	}
 	public string $posts = 'posts';
 	public string $last_error = '';
 	public array $ids = array();
@@ -27,7 +40,7 @@ $wpdb = new class {
 $key = 'npcink_cloud_native_media_scope';
 $grant = array( 'scope' => Bridge::lifecycle_scope(), 'generation' => str_repeat( 'a', 32 ), 'items' => array() );
 $images[7] = (object) array( 'post_type' => 'attachment', 'post_parent' => 9, 'post_status' => 'inherit', 'post_password' => '', 'post_mime_type' => 'image/png' );
-$images[9] = (object) array( 'post_status' => 'publish', 'post_password' => '' );
+$images[9] = (object) array( 'post_type' => 'post', 'post_parent' => 0, 'post_mime_type' => '', 'post_status' => 'publish', 'post_password' => '' );
 maca_assert( Inventory::eligible( 7 ) && is_wp_error( Inventory::snapshot() ), 'Local eligibility never grants delivery.' );
 foreach ( array( 'draft', 'pending', 'future', 'private', 'trash' ) as $status ) {
 	$images[9]->post_status = $status;
@@ -83,13 +96,32 @@ foreach ( range( 11, 111 ) as $id ) {
 }
 update_option( $key, $grant );
 $wpdb->ids = array( '111' );
+foreach ( array( 'manage_options', 'upload_files', 'edit_post' ) as $deny ) {
+	maca_assert( is_wp_error( Inventory::snapshot() ), 'A missing capability cannot shrink the grant: ' . $deny );
+}
+$deny = '';
+$wpdb->stored = serialize( array_merge( $grant, array( 'generation' => str_repeat( 'b', 32 ) ) ) );
+maca_assert( is_wp_error( Inventory::snapshot() ), 'A cached grant cannot supersede a concurrent generation change.' );
+$wpdb->stored = null;
+$wpdb->uncached[11] = clone $images[11];
+unset( $images[11] );
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Missing cached attachment must agree with durable storage.' );
+$images[11] = $wpdb->uncached[11];
+$wpdb->uncached = array();
 $full = Inventory::snapshot();
-maca_assert( $full['limit'] && array_keys( $grant['items'] ) === array_keys( (array) $full['items'] ), 'A full inventory keeps existing pins ahead of new uploads.' );
+maca_assert( $full['limit'] && true === $full['prior_complete'] && array_keys( $grant['items'] ) === array_keys( (array) $full['items'] ), 'A full inventory keeps existing pins ahead of new uploads.' );
 $images[11]->post_parent = 9;
 $images[12]->post_status = 'trash';
 unset( $images[13] );
 $changed = (array) Inventory::snapshot()['items'];
 maca_assert( array( 11, 12, 13 ) === array_keys( array_diff_key( $grant['items'], $changed ) ) && isset( $changed[111] ), 'Protected parent, trash and permanent removal are accounted for in one proposal.' );
+$wpdb->ids = array_map( 'strval', range( 311, 111 ) );
+$bounded = Inventory::snapshot();
+maca_assert( $bounded['limit'] && true === $bounded['prior_complete'] && $changed === (array) $bounded['items'], 'Discovery overflow cannot conceal a confirmed withdrawal or imply a partial grant.' );
+$grant['items'][111] = $pins[7];
+update_option( $key, $grant );
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Never truncate an oversized existing grant.' );
+unset( $grant['items'][111] );
 $grant['scope'] = 'other-site';
 update_option( $key, $grant );
 maca_assert( is_wp_error( Inventory::snapshot() ) && ! $GLOBALS['maca_http_requests'], 'No inventory across sites or implicit requests.' );
