@@ -1613,7 +1613,8 @@ maca_assert(
 maca_assert(
 	false === strpos( $settings_page, 'Buffered events' )
 	&& false === strpos( $settings_page, 'Monitoring needs attention' )
-	&& false === strpos( $settings_page, 'Privacy settings' )
+	&& false !== strpos( $settings_page, 'Privacy settings' )
+	&& false !== strpos( $settings_page, "render_local_permission_switch( 'monitoring_enabled'" )
 	&& false !== strpos( $boundary_doc, 'Cloud observability summaries are read-only dashboard projections' ),
 	'Monitoring transport remains an internal boundary and is not a normal customer-facing dashboard.'
 );

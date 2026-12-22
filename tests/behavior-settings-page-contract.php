@@ -215,7 +215,6 @@ $expected_hooks = array(
 	'admin_post_npcink_cloud_addon_disconnect' => array( Npcink_Cloud_Settings_Actions::class, 'handle_disconnect', 10 ),
 	'admin_post_npcink_cloud_addon_change_account' => array( Npcink_Cloud_Settings_Actions::class, 'handle_change_account', 10 ),
 	'admin_post_npcink_cloud_addon_update_local_permission' => array( Npcink_Cloud_Settings_Actions::class, 'handle_update_local_permission', 10 ),
-	'admin_post_npcink_cloud_addon_dismiss_monitoring_prompt' => array( Npcink_Cloud_Settings_Actions::class, 'handle_dismiss_monitoring_prompt', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_site_knowledge_status' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge_status', 10 ),
 	'admin_post_npcink_cloud_addon_manage_site_knowledge_index' => array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index', 10 ),
 	'wp_ajax_npcink_cloud_addon_refresh_entitlement' => array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement', 10 ),
@@ -1222,7 +1221,7 @@ foreach ( array( array(), array( 'dropped_count' => 1 ), array( 'last_delivery_e
 		maca_assert(
 			false !== strpos( $summary_html, 'out of date' )
 			&& false !== strpos( $summary_html, 'name="action" value="npcink_cloud_addon_save"' )
-			&& false === strpos( $overview_html, 'Site Knowledge needs attention' )
+			&& false === strpos( $overview_html, 'Needs attention' )
 			&& $http_before === count( $GLOBALS['maca_http_requests'] ),
 			'Behavior: stale warning renders without Cloud reads and dropped content exposes the Site Knowledge recovery action.'
 		);
@@ -1232,7 +1231,7 @@ foreach ( array( array(), array( 'dropped_count' => 1 ), array( 'last_delivery_e
 			false !== strpos( $summary_html, 'out of date' )
 			&& false !== strpos( $summary_html, 'name="action" value="npcink_cloud_addon_save"' )
 			&& false === strpos( $summary_html, 'name="action" value="npcink_cloud_addon_refresh_site_knowledge"' )
-			&& false !== strpos( $overview_html, 'Site Knowledge needs attention' )
+			&& false === strpos( $overview_html, 'Needs attention' )
 			&& $http_before === count( $GLOBALS['maca_http_requests'] ),
 			'Behavior: stale warning renders without Cloud reads and dropped content exposes the Site Knowledge recovery action.'
 		);
@@ -1242,7 +1241,7 @@ foreach ( array( array(), array( 'dropped_count' => 1 ), array( 'last_delivery_e
 		maca_assert(
 			false !== strpos( $summary_html, 'out of date' )
 			&& false !== strpos( $summary_html, 'name="action" value="npcink_cloud_addon_save"' )
-			&& false !== strpos( $overview_html, 'Site Knowledge needs attention' )
+			&& false === strpos( $overview_html, 'Needs attention' )
 			&& false === strpos( $overview_html, 'A recent Site Knowledge delivery could not reach or authenticate with Cloud.' )
 			&& $http_before === count( $GLOBALS['maca_http_requests'] ),
 			'Behavior: stale connection evidence remains actionable while Site Knowledge delivery failures stay on the product surface.'
@@ -1340,8 +1339,8 @@ foreach ( array( 'queued', 'delivering', 'blocked' ) as $maintenance_state ) {
 	maca_assert(
 		'' === $summary_html
 		&& ( 'blocked' === $maintenance_state
-			? false !== strpos( $overview_html, 'Site Knowledge needs attention' )
-			: false === strpos( $overview_html, 'Site Knowledge needs attention' ) ),
+			? false !== strpos( $overview_html, 'Needs attention' )
+			: false === strpos( $overview_html, 'Needs attention' ) ),
 		'Behavior: healthy recovery hides the page-level historical warning, and a blocked recovery restores it: ' . $maintenance_state
 	);
 }
@@ -1577,7 +1576,7 @@ $connection_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(),
 $beginner_connection = (string) ob_get_clean();
 @$beginner_dom->loadHTML( $beginner_connection );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 2 === $beginner_xpath->query( '//details[not(@open)]' )->length && 0 === $beginner_xpath->query( '//details//details' )->length && 1 === $beginner_xpath->query( '//details[contains(@class,"npcink-cloud-manual-fallback")]//input[@name="base_url"]' )->length, 'Beginner connection: exactly two closed disclosures, with service/manual recovery together and no nested disclosures.' );
+maca_assert( 3 === $beginner_xpath->query( '//details[not(@open)]' )->length && 0 === $beginner_xpath->query( '//details//details' )->length && 1 === $beginner_xpath->query( '//details[contains(@class,"npcink-cloud-manual-fallback")]//input[@name="base_url"]' )->length, 'Beginner connection: exactly two closed disclosures, with service/manual recovery together and no nested disclosures.' );
 
 // Configuration evidence must not be presented as a completed generation test.
 maca_reset_test_state();

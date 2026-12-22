@@ -37,7 +37,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_DISCONNECT, array( Npcink_Cloud_Settings_Actions::class, 'handle_disconnect' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_CHANGE_ACCOUNT, array( Npcink_Cloud_Settings_Actions::class, 'handle_change_account' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION, array( Npcink_Cloud_Settings_Actions::class, 'handle_update_local_permission' ) );
-			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_DISMISS_MONITORING_PROMPT, array( Npcink_Cloud_Settings_Actions::class, 'handle_dismiss_monitoring_prompt' ) );
 			add_action( 'wp_ajax_' . Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS, array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_site_knowledge_status' ) );
 			add_action( 'admin_post_' . Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX, array( Npcink_Cloud_Settings_Actions::class, 'handle_manage_site_knowledge_index' ) );
 			add_action( 'wp_ajax_' . Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT, array( Npcink_Cloud_Settings_Actions::class, 'handle_refresh_entitlement' ) );
@@ -409,9 +408,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @return bool
 		 */
 		private static function should_show_unverified_advanced_tab( array $state ): bool {
-			return ! empty( $state['configured'] )
-				|| '' !== (string) ( $state['last_verification_error'] ?? '' )
-				|| in_array( (string) ( $state['code'] ?? '' ), array( 'activation_required', 'configured_unverified', 'verification_failed' ), true );
+			return true;
 		}
 
 		/** Renders low-frequency destinations without making them peer primary tabs. */
@@ -497,14 +494,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Renders the folded privacy choice.
-		 *
-		 * @param array<string,mixed> $settings Stored settings.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @param array<string,string> $feedback Saved local permission feedback.
-		 * @return void
-		 */
-		/**
 		 * Renders one local permission switch.
 		 *
 		 * @param string                             $permission Permission key.
@@ -518,7 +507,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$is_feedback_target = $permission === (string) ( $feedback['permission'] ?? '' );
 			?>
 			<form id="<?php echo esc_attr( $input_id . '-form' ); ?>" class="npcink-cloud-local-permission" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-npcink-local-permission<?php echo $is_feedback_target ? ' data-npcink-local-permission-focus' : ''; ?>>
-				<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ) ); ?>" />
+				<input type="hidden" name="permission_base_url" value="<?php echo esc_attr( (string) Npcink_Cloud_Addon_Settings::get_settings()['base_url'] ); ?>" />
+				<input type="hidden" name="permission_site_id" value="<?php echo esc_attr( (string) Npcink_Cloud_Addon_Settings::get_settings()['site_id'] ); ?>" />
+				<input type="hidden" name="permission_key_id" value="<?php echo esc_attr( (string) Npcink_Cloud_Addon_Settings::get_settings()['key_id'] ); ?>" />
+				<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION . '|' . hash( 'sha256', implode( '|', array( (string) Npcink_Cloud_Addon_Settings::get_settings()['base_url'], (string) Npcink_Cloud_Addon_Settings::get_settings()['site_id'], (string) Npcink_Cloud_Addon_Settings::get_settings()['key_id'] ) ) ) ) ); ?>" />
 				<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>" />
 				<input type="hidden" name="permission" value="<?php echo esc_attr( $permission ); ?>" />
 				<input type="hidden" name="enabled" value="0" data-npcink-local-permission-value />
@@ -978,11 +970,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<div data-npcink-account-usage><?php self::render_status_account_usage( $entitlement ); ?></div>
 					<p class="description npcink-cloud-usage-freshness" data-npcink-usage-freshness role="status" hidden><?php esc_html_e( 'Showing the last available figures while usage refreshes.', 'npcink-cloud-addon' ); ?></p>
 
-					<?php if ( $site_knowledge_needs_attention ) : ?>
-					<div class="npcink-cloud-overview-panel__notices">
-						<p class="npcink-cloud-overview-notice npcink-cloud-overview-notice--warning"><strong><?php esc_html_e( 'Site Knowledge needs attention', 'npcink-cloud-addon' ); ?></strong> <?php echo esc_html( self::format_site_knowledge_overview( $site_knowledge ) ); ?></p>
-					</div>
-					<?php endif; ?>
 					</div>
 				</div>
 				<div class="npcink-cloud-knowledge-area" id="npcink-cloud-feature-settings">
@@ -998,13 +985,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php
 		}
 
-		/**
-		 * Renders the one-time monitoring consent prompt after first verification.
-		 *
-		 * @param array<string,mixed> $settings Stored settings.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @return void
-		 */
 		/**
 		 * Renders the Connection top-level tab (management + optional manual recovery).
 		 *
@@ -1023,6 +1003,17 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			self::render_connection_identity( $settings, $state, $entitlement );
 			self::render_connection_management( $settings, $service_needs_attention, $in_card );
 			self::render_manual_connection_disclosure( $settings );
+			if ( $is_verified ) {
+				$definitions = Npcink_Cloud_Settings_Actions::get_local_permission_definitions();
+				?>
+				<details class="npcink-cloud-advanced-detail npcink-cloud-fold npcink-cloud-fold--bottom">
+					<summary><?php esc_html_e( 'Privacy settings', 'npcink-cloud-addon' ); ?></summary>
+					<div class="npcink-cloud-advanced-detail__body">
+						<?php self::render_local_permission_switch( 'monitoring_enabled', $definitions['monitoring_enabled'], ! empty( $settings['monitoring_enabled'] ) ); ?>
+					</div>
+				</details>
+				<?php
+			}
 		}
 
 		/**
@@ -1038,14 +1029,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 			$credentials_ok = ! empty( $state['configured'] );
 			$connection_ok = ! empty( $state['verified'] );
-			$site_knowledge_needs_attention = ! empty( $site_knowledge['wp_cron_disabled'] )
-				|| ! empty( $site_knowledge['reconcile_overdue'] )
+			$site_knowledge_needs_attention = ! empty( $site_knowledge['reconcile_overdue'] )
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| 0 < absint( $site_knowledge['dropped_count'] ?? 0 );
 			$portal_status_url = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
 			$portal_support_url = add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), $portal_status_url . '/support' );
-			$entitlement_unavailable = 'unavailable' === sanitize_key( (string) ( $entitlement['state'] ?? '' ) );
+			$entitlement_unavailable = ! empty( $entitlement['stale'] )
+				|| in_array( sanitize_key( (string) ( $entitlement['state'] ?? '' ) ), array( 'unavailable', 'refreshing', 'stale' ), true );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
 				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
@@ -1243,17 +1234,16 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$maintenance_active = ! empty( $site_knowledge['maintenance_active'] );
 			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
 			$recovery_in_progress = self::is_site_knowledge_recovery_in_progress( $site_knowledge );
-			$local_delivery_needs_attention = ! $recovery_in_progress && ( ! empty( $site_knowledge['wp_cron_disabled'] )
-				|| ! empty( $site_knowledge['reconcile_overdue'] )
+			$local_delivery_needs_attention = $media_removal_blocked || ( ! $recovery_in_progress && ( ! empty( $site_knowledge['reconcile_overdue'] )
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
-				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) );
+				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );
 			$pause = $site_knowledge['index_pause'] ?? '';
 			$show_continue = $delivery_enabled && ! $media_removal_blocked && 'index_budget_exhausted' === $pause;
 			$local_delivery_needs_attention = $local_delivery_needs_attention || '' !== $pause;
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
-				&& empty( $site_knowledge['wp_cron_disabled'] ) && empty( $site_knowledge['reconcile_overdue'] )
+				&& empty( $site_knowledge['reconcile_overdue'] )
 				? Npcink_Cloud_Site_Knowledge_Admin_Projection::delivery_progress( $site_knowledge ) : array();
 			if ( '' === $pause && $progress && 'retrying' === $site_knowledge['maintenance_status'] && 'full_index_delivery_retry_scheduled' === ( $site_knowledge['last_error_code'] ?? '' ) && ! $media_removal_blocked ) {
 				$local_delivery_needs_attention = false;
@@ -1289,7 +1279,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			?>
 			<section id="npcink-cloud-site-knowledge" class="npcink-cloud-site-knowledge-summary" aria-labelledby="npcink-cloud-site-knowledge-status-title">
 						<div class="npcink-cloud-knowledge-status-line">
-						<?php if ( $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
+						<?php if ( ( $delivery_enabled || 'blocked' === (string) ( $site_knowledge['maintenance_status'] ?? '' ) || $media_removal_blocked ) && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
 						<?php $delivery_time = self::format_delivery_time( (string) ( $site_knowledge['last_delivery_at'] ?? '' ) ); ?>
 						<div class="npcink-cloud-site-knowledge-summary__meta"<?php echo $delivery_time ? '' : ' hidden'; ?>>
 							<span hidden data-npcink-site-knowledge-waiting></span>
@@ -1661,53 +1651,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param array<string,mixed> $monitoring Monitoring status.
 		 * @return string
 		 */
-		/**
-		 * Formats Site Knowledge bridge state for compact status rows.
-		 *
-		 * @param array<string,mixed> $site_knowledge Site Knowledge bridge status.
-		 * @return string
-		 */
-		private static function format_site_knowledge_overview( array $site_knowledge ): string {
-			if ( self::is_media_removal_blocked( $site_knowledge ) ) {
-				return __( 'Image removal needs Cloud support. Open the prefilled ticket under Site Knowledge.', 'npcink-cloud-addon' );
-			}
-			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
-			if ( $dropped_count > 0 ) {
-				return sprintf(
-					/* translators: %d: dropped content update count. */
-					__( '%d content updates were dropped', 'npcink-cloud-addon' ),
-					$dropped_count
-				);
-			}
-
-			$error_code = sanitize_key( (string) ( $site_knowledge['last_error_code'] ?? '' ) );
-			$last_delivery_error = sanitize_text_field( (string) ( $site_knowledge['last_delivery_error'] ?? '' ) );
-			if ( '' !== $error_code || '' !== $last_delivery_error ) {
-				return __( 'New content may be missing from AI references.', 'npcink-cloud-addon' );
-			}
-
-			$status = sanitize_key( (string) ( $site_knowledge['status'] ?? '' ) );
-			if ( '' === $status ) {
-				$status = ! empty( $site_knowledge['verified'] ) ? 'idle' : 'unverified';
-			}
-			$buffer_count = absint( $site_knowledge['buffer_count'] ?? 0 );
-
-			if ( $buffer_count > 0 && in_array( $status, array( 'pending', 'queued' ), true ) ) {
-				return sprintf(
-					/* translators: %d: buffered public change count. */
-					__( '%d public changes awaiting delivery', 'npcink-cloud-addon' ),
-					$buffer_count
-				);
-			}
-
-			return sprintf(
-				/* translators: 1: bridge status, 2: buffered public change count. */
-				__( '%1$s, %2$d public changes buffered', 'npcink-cloud-addon' ),
-				self::format_site_knowledge_status_label( $status ),
-				$buffer_count
-			);
-		}
-
 		/** A browser-only support handoff, never a reset or a Cloud API request. */
 		private static function render_media_removal_support( array $settings ): void {
 			$portal = untrailingslashit( Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings ) ) . '/portal';
@@ -1725,27 +1668,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Formats a Site Knowledge bridge status for the local admin surface.
-		 *
-		 * @param string $status Raw bridge status.
-		 * @return string
-		 */
-		private static function format_site_knowledge_status_label( string $status ): string {
-			$labels = array(
-				'idle'           => __( 'idle', 'npcink-cloud-addon' ),
-				'not_configured' => __( 'not configured', 'npcink-cloud-addon' ),
-				'unverified'     => __( 'unverified', 'npcink-cloud-addon' ),
-				'disabled'       => __( 'disabled', 'npcink-cloud-addon' ),
-				'error'          => __( 'error', 'npcink-cloud-addon' ),
-				'pending'        => __( 'pending', 'npcink-cloud-addon' ),
-				'queued'         => __( 'queued', 'npcink-cloud-addon' ),
-				'ok'             => __( 'ok', 'npcink-cloud-addon' ),
-			);
-
-			return $labels[ $status ] ?? self::format_empty( $status );
-		}
-
-		/**
 		 * Formats a setting value with a field-specific fallback.
 		 *
 		 * @param string $value Value.
@@ -1754,16 +1676,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 */
 		private static function format_setting_value( string $value, string $fallback ): string {
 			return '' !== $value ? $value : $fallback;
-		}
-
-		/**
-		 * Formats an empty display value.
-		 *
-		 * @param string $value Value.
-		 * @return string
-		 */
-		private static function format_empty( string $value ): string {
-			return '' !== $value ? $value : __( 'unavailable', 'npcink-cloud-addon' );
 		}
 
 		/**

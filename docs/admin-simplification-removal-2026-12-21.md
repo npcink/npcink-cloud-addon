@@ -134,3 +134,16 @@
 - 支持链接使用站点范围的 Cloud Support 入口，不再指向复制技术信息的锚点。
 
 这次复查的原因是：仅检查 Settings 页面不足以覆盖编辑器通知、动态错误动作和翻译 fallback。后续排查客户可见文案时，必须同时检查设置页、编辑器错误动作、异步片段和翻译 fallback；只要客户仍能看到“运行命令、复制排查信息、解释错误码或打开技术详情”的要求，就不算反馈优先完成。
+
+
+### 10. 移除无实际消费者的一次性监控同意提示
+
+**移除前基线：** 连接成功后，`Npcink_Cloud_Settings_Actions` 会写入按管理员区分的 `npcink_cloud_monitoring_consent_*` transient，并保留 dismiss action、answered option 与 `has_monitoring_consent_prompt()`。当前后台没有消费该 accessor，也没有可见的提示卡；实际可用的隐私控制是 Connection 页低频折叠中的 `Privacy settings` 开关。
+
+**移除原因与证据：** 该 transient/action 只有生产者和清理逻辑，没有真实渲染消费者，属于死状态。保留它会造成“代码以为有一次性同意流程、用户却看不到”的错觉，增加连接流程和测试维护成本；同时不应为了清理而恢复复杂弹窗。
+
+**已移除：** 连接成功时的 prompt 写入、dismiss admin-post、prompt accessor、对应 hook/常量和权限切换时的 prompt 清理调用。保留 `monitoring_enabled` 本地权限开关、观测传输的关闭边界和卸载时的历史选项清理兼容。
+
+**替代入口：** 管理员需要调整监控隐私时，在 Connection 页展开 `Privacy settings`，直接关闭或开启本地开关；正常连接不再弹出额外任务。
+
+**回退与重开条件：** 只有出现真实的隐私告知缺口、合规要求或可复现的用户误解，才重新设计一次性提示；重开前必须提供真实渲染入口、文案、权限边界和浏览器验收，不恢复当前无消费者的 transient 机制。
