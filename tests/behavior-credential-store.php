@@ -120,6 +120,11 @@ $GLOBALS['maca_options'][ $settings_option ] = $stored;
 Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
 
 $replacement_key = 'mak1_' . rtrim( strtr( base64_encode( wp_json_encode( array( 'site_id' => 'site_replacement', 'key_id' => 'key_replacement', 'secret' => 'fixture_replacement' ) ) ), '+/', '-_' ), '=' );
+$changed_url = array( 'base_url' => 'https://other.example.test/' );
+maca_assert( is_wp_error( Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $changed_url + array( 'api_key' => '' ) ) )
+	&& is_array( Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $changed_url ) )
+	&& is_array( Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $changed_url + array( 'api_key' => $replacement_key ) ) ),
+	'Developer: changed address needs a new recovery code or separate browser authorization.' );
 $blank_key_settings = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( array( 'api_key' => '', 'timeout' => 19 ) );
 $replacement_settings = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( array( 'api_key' => $replacement_key ) );
 maca_assert(

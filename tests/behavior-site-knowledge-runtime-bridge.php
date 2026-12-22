@@ -514,7 +514,8 @@ maca_assert(
     empty( $failed_status['available'] )
     && 'provider.upstream_unavailable' === $failed_status['error_code']
     && 'provider.upstream_unavailable' === $failed_projection['error_code']
-    && ! str_contains( $failed_projection['label'], 'provider.upstream_unavailable' )
+    && 'Site Knowledge usage is temporarily unavailable.' === $failed_projection['label']
+    && $failed_projection['label'] === Npcink_Cloud_Site_Knowledge_Admin_Projection::build( array( 'state' => 'not_returned' ) )['label']
     && ! str_contains( wp_json_encode( $failed_projection ), 'secret must never appear' ),
     'Behavior: failed quota reads retain only a bounded diagnostic code, never the remote message or a zero quota.'
 );

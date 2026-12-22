@@ -42,7 +42,7 @@ foreach ( array( false, true ) as $stale_cache ) {
 
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
 $db = new ReceiptRecoveryCAS(); $db->unsent_conflicts = 1; $GLOBALS['wpdb'] = $db;
-$db->after_update = static function () { Npcink_Cloud_Site_Knowledge_Change_Bridge::request_source_operation( 'exclude', typed_selection() ); };
+$db->after_update = static function () { typed_legacy_intent( 'exclude', typed_selection() ); };
 Npcink_Cloud_Site_Knowledge_Change_Bridge::request_public_post_refresh( 42 );
 maca_assert( ! $cloud->runs && empty( typed_state()['_lifecycle']['owner'] ) && ! empty( typed_state()['concurrent_intent']['retained'] ), 'Receipt: a proven unsent release retries CAS without HTTP or losing pending intent.' );
 typed_tick( 5 );
@@ -54,7 +54,7 @@ $db = new ReceiptRecoveryCAS(); $db->unsent_conflicts = 4; $GLOBALS['wpdb'] = $d
 $claimed = array();
 $db->after_update = static function () use ( &$claimed ) {
 	$claimed = typed_state();
-	Npcink_Cloud_Site_Knowledge_Change_Bridge::request_source_operation( 'exclude', typed_selection() );
+	typed_legacy_intent( 'exclude', typed_selection() );
 };
 Npcink_Cloud_Site_Knowledge_Change_Bridge::request_public_post_refresh( 42 );
 maca_assert( ! $cloud->runs && 'preparing' === typed_state()['_lifecycle']['owner']['phase'], 'Receipt: exhausted unsent release retries retain a provably preparing owner.' );
@@ -106,5 +106,5 @@ foreach ( array( 'running', 'failed', 'absent', 'unavailable' ) as $fault ) {
 $cloud->runs[ $id ] = $valid_run;
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
 maca_assert( empty( typed_state()['_lifecycle']['owner'] ) && 1 === count( $cloud->runs ) && 0 === $cloud->replays, 'Receipt: a later request recovers after process interruption using only the durable option and Cloud read.' );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::request_source_operation( 'exclude', typed_selection() ); typed_tick( 8 );
+typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 8 );
 maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'], 'Receipt: exclusion still requires its delete/fence/fresh-presence path after receipt recovery.' );

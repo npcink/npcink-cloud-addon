@@ -634,11 +634,11 @@ maca_assert(
 
 maca_assert(
 	false !== strpos( $zh_cn_po, 'msgstr "服务地址"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "本期用量"' )
+	&& false !== strpos( $zh_cn_po, 'msgstr "账号本期用量"' )
 	&& false === strpos( $zh_cn_po, 'msgstr "高级与排查"' )
 		&& false !== strpos( $zh_cn_po, 'msgstr "打开 Npcink Cloud"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "启用站点知识库"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "Cloud 错误分类"' )
+	&& false === strpos( $zh_cn_po, 'msgstr "Cloud 错误分类"' )
 	&& false !== strpos( $pot, 'Cloud credentials could not be stored or read securely.' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "无法安全存储或读取 Cloud 凭据。请检查 WordPress 安全盐后重新连接此站点。"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "无法在此站点保存连接。请让主机商检查站点安全密钥，然后重新连接。"' ),
@@ -1273,7 +1273,7 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $settings_page, 'Usage this period' )
+	false !== strpos( $settings_page, 'Account usage this period' )
 	&& false !== strpos( $settings_page, 'data-npcink-entitlement-state' )
 	&& false === strpos( $settings_page, 'Credit and capacity details' )
 	&& false === strpos( $settings_page, 'Remaining image capacity' )
@@ -1751,7 +1751,7 @@ maca_assert(
 	&& false !== strpos( $settings_actions, 'function build_authorization_url_for_base_url' )
 	&& false !== strpos( $settings_actions, "'connect'    => 'wordpress-addon'" )
 	&& false !== strpos( $settings_actions, '/portal/v1/addon-connections/exchange' )
-	&& false !== strpos( $settings_page, 'Add this site in Npcink Cloud' )
+	&& false !== strpos( $settings_page, 'render_authorization_form( __( \'Connect this site\'' )
 	&& false !== strpos( $settings_actions, 'persist_and_verify_settings' )
 	&& false !== strpos( $settings_actions, 'Connected to Npcink Cloud.' ),
 	'Settings page defaults to Cloud-side site authorization, exchanges the callback key, and verifies the saved connection immediately.'
@@ -1774,16 +1774,16 @@ maca_assert(
 	&& false !== strpos( $settings_page, 'target="_blank" rel="noopener noreferrer"' )
 	&& false !== strpos( $settings_page, '<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">' )
 	&& false !== strpos( $settings_page, 'Advanced settings' )
-	&& false !== strpos( $settings_page, 'Usually not needed' )
+	&& false !== strpos( $settings_page, 'Connect through your browser instead' )
 	&& false !== strpos( $settings_page, 'Authorize with this endpoint' )
 	&& false !== strpos( $settings_page, 'formtarget="_blank"' )
-	&& false !== strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
+	&& false === strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-connect-context' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced' )
 	&& false !== strpos( $admin_css, 'max-width: 720px' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced__body' )
 	&& false !== strpos( $admin_css, 'border-left: 0' )
-	&& false !== strpos( $admin_surface_standard, 'folded `Advanced connection /' )
+	&& false !== strpos( $admin_surface_standard, '`Developer settings`' )
 	&& false !== strpos( $admin_surface_standard, 'must not save partial credentials before' )
 	&& false !== strpos( $admin_surface_standard, 'open in a new browser tab' )
 	&& false !== strpos( $admin_surface_standard, 'must not manage Cloud sites, keys, billing, models' ),
@@ -1793,8 +1793,7 @@ maca_assert(
 maca_assert(
 	false !== strpos( $zh_cn_po, 'msgid "Authorize with this endpoint"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "使用此端点授权"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "仅用于兼容的 Npcink Cloud 部署。Cloud 仍负责站点激活和密钥签发。"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"' ),
+	&& false === strpos( $zh_cn_po, 'msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"' ),
 	'Self-hosted endpoint connection copy has zh_CN translations for the visible admin UI.'
 );
 
@@ -1817,7 +1816,7 @@ maca_assert(
 	&& false !== strpos( $cloud_addon_localization, "'Syncing' => '同步中'" )
 	&& false !== strpos( $cloud_addon_localization, "'Open Npcink Cloud' => '打开 Npcink Cloud'" )
 	&& false !== strpos( $cloud_addon_localization, "'Connection' => '连接'" )
-	&& false !== strpos( $cloud_addon_localization, "'Technical delivery details' => '技术投递详情'" )
+	&& false !== strpos( $cloud_addon_localization, "'Send feedback to support' => '向支持团队反馈'" )
 	&& false !== strpos( $cloud_addon_localization, "'Site Knowledge' => '站点知识库'" )
 	&& false === strpos( $cloud_addon_localization, "'Waiting to retry' =>" )
 	&& false === strpos( $cloud_addon_localization, "'Cloud media recognition did not complete. Retry this batch later.' =>" )
@@ -1875,7 +1874,7 @@ maca_assert(
 	&& false === strpos( $settings_page, 'Site ID' )
 	&& false === strpos( $settings_page, 'Key ID' )
 	&& false !== strpos( $settings_page, 'Recovery code' )
-	&& false !== strpos( $settings_page, 'Leave blank to keep it unchanged.' )
+	&& false === strpos( $settings_page, 'Leave blank to keep it unchanged.' )
 	&& false === strpos( $settings_page, 'JSON key' )
 	&& false === strpos( $settings_page, 'revoke' ),
 	'Settings page exposes account-owned Free and local-disconnect boundaries beside Cloud-side change actions without showing split credential identifiers or key-management controls, and disconnect remembers Cloud Base URL for reconnect.'

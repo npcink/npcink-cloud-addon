@@ -451,23 +451,28 @@ if ( ! function_exists( 'register_setting' ) ) {
 	function register_setting(): void {}
 }
 
+/** WordPress identifies events by hook AND serialized arguments. */
+function maca_event_key( string $hook, array $args ): string {
+	return $args ? $hook . ':' . serialize( $args ) : $hook;
+}
+
 if ( ! function_exists( 'wp_next_scheduled' ) ) {
 	function wp_next_scheduled( string $hook, array $args = array() ) {
-		unset( $args );
+		$hook = maca_event_key( $hook, $args );
 		return $GLOBALS['maca_scheduled_events'][ $hook ] ?? false;
 	}
 }
 
 if ( ! function_exists( 'wp_get_schedule' ) ) {
 	function wp_get_schedule( string $hook, array $args = array() ) {
-		unset( $args );
+		$hook = maca_event_key( $hook, $args );
 		return $GLOBALS['maca_scheduled_event_schedules'][ $hook ] ?? false;
 	}
 }
 
 if ( ! function_exists( 'wp_schedule_event' ) ) {
 	function wp_schedule_event( int $timestamp, string $recurrence, string $hook, array $args = array() ): bool {
-		unset( $args );
+		$hook = maca_event_key( $hook, $args );
 		$GLOBALS['maca_scheduled_events'][ $hook ] = $timestamp;
 		$GLOBALS['maca_scheduled_event_schedules'][ $hook ] = $recurrence;
 		$GLOBALS['maca_schedule_call_counts'][ $hook ] = absint( $GLOBALS['maca_schedule_call_counts'][ $hook ] ?? 0 ) + 1;
@@ -477,7 +482,7 @@ if ( ! function_exists( 'wp_schedule_event' ) ) {
 
 if ( ! function_exists( 'wp_schedule_single_event' ) ) {
 	function wp_schedule_single_event( int $timestamp, string $hook, array $args = array() ): bool {
-		unset( $args );
+		$hook = maca_event_key( $hook, $args );
 		$GLOBALS['maca_schedule_call_counts'][ $hook ] = absint( $GLOBALS['maca_schedule_call_counts'][ $hook ] ?? 0 ) + 1;
 		if ( absint( $GLOBALS['maca_schedule_single_failures_remaining'] ?? 0 ) > 0 ) {
 			--$GLOBALS['maca_schedule_single_failures_remaining'];
@@ -491,7 +496,7 @@ if ( ! function_exists( 'wp_schedule_single_event' ) ) {
 
 if ( ! function_exists( 'wp_clear_scheduled_hook' ) ) {
 	function wp_clear_scheduled_hook( string $hook, array $args = array() ): void {
-		unset( $args );
+		$hook = maca_event_key( $hook, $args );
 		unset( $GLOBALS['maca_scheduled_events'][ $hook ], $GLOBALS['maca_scheduled_event_schedules'][ $hook ] );
 	}
 }
