@@ -1480,6 +1480,8 @@ $failed_fragments = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true
 maca_assert(
 	'' === trim( $failed_fragments['connection'] )
 	&& false !== strpos( $failed_fragments['knowledge'], 'Send feedback to support' )
+	&& ! str_contains( $failed_fragments['knowledge'], 'data-npcink-site-knowledge-read-status' )
+	&& ! str_contains( $failed_fragments['knowledge'], 'data-npcink-site-knowledge-status-retry' )
 	&& false === strpos( $failed_fragments['knowledge'], 'Update again' )
 	&& 'ok' === $failed_fragments['service']['severity']
 	&& false !== strpos( $failed_fragments['knowledge'], 'public content updates could not be delivered' ),

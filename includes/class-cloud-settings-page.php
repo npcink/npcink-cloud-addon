@@ -154,7 +154,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce' => wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS ),
 					'failedLabel' => __( 'Site Knowledge usage is temporarily unavailable.', 'npcink-cloud-addon' ),
-					'usageFailedLabel' => __( 'Usage could not be refreshed. Showing the last available figures.', 'npcink-cloud-addon' ),
 				)
 			);
 
@@ -1262,8 +1261,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php if ( '' !== $badge_label && $delivery_enabled && ( ! $progress || $local_delivery_needs_attention || $capacity_needs_attention ) ) : ?><p class="npcink-cloud-knowledge-state"><span class="npcink-cloud-badge npcink-cloud-badge--<?php echo esc_attr( $badge_class ); ?>"><?php echo esc_html( $badge_label ); ?></span></p><?php endif; ?>
 						<?php $delivery_time = self::format_delivery_time( (string) ( $site_knowledge['last_delivery_at'] ?? '' ) ); ?>
 						<div class="npcink-cloud-site-knowledge-summary__meta"<?php echo $delivery_time ? '' : ' hidden'; ?>>
-							<span hidden data-npcink-site-knowledge-waiting></span>
-							<span hidden data-npcink-site-knowledge-meta-sep aria-hidden="true"> · </span>
 							<?php if ( $delivery_time ) : ?>
 								<details class="npcink-cloud-delivery-time" data-npcink-site-knowledge-last-updated>
 									<summary><span><?php echo esc_html( sprintf(
@@ -1320,7 +1317,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<p class="description"><?php esc_html_e( 'WordPress will send public content to Cloud in batches. You can close this page.', 'npcink-cloud-addon' ); ?></p>
 						</div>
 						<?php endif; ?>
-						<?php if ( $delivery_enabled ) : ?>
+						<?php if ( $delivery_enabled && ! $local_delivery_needs_attention && ! $capacity_needs_attention ) : ?>
 							<p hidden data-npcink-site-knowledge-read-status role="status"></p>
 							<button hidden type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
 						<?php endif; ?>

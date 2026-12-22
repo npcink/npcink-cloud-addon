@@ -124,20 +124,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				);
 			}
 
-			// The waiting count renders server-side, so return the refreshed
-			// label too and let the page update it in place instead of reloading.
-			$coverage = is_array( $summary['article_coverage'] ?? null ) ? $summary['article_coverage'] : array();
-			$health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
-			$waiting_count = max( absint( $health['buffer_count'] ?? 0 ), absint( $coverage['not_indexed_count'] ?? 0 ) );
-			$data['waiting_count'] = $waiting_count;
 			$data['status_fragments'] = Npcink_Cloud_Settings_Page::get_admin_status_fragments( true );
-			$data['waiting_label'] = $waiting_count > 0
-				? sprintf(
-					/* translators: %d: number of content updates waiting for automatic processing. */
-					__( 'Updates waiting: %d', 'npcink-cloud-addon' ),
-					$waiting_count
-				)
-				: '';
 			wp_send_json_success( $data );
 		}
 

@@ -531,10 +531,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	color: #135e96;
 }
 
-.npcink-cloud-site-knowledge-usage__retry.npcink-cloud-icon-button[hidden] {
-	display: none;
-}
-
 .npcink-cloud-overview-service {
 	font-weight: 400;
 }
@@ -766,73 +762,9 @@ button.npcink-cloud-icon-button.button-link:focus {
 	display: none;
 }
 
-.npcink-cloud-site-knowledge-usage {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	min-width: 0;
-}
-
-.npcink-cloud-site-knowledge-usage__main {
-	align-items: baseline;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 10px;
-	min-width: 0;
-}
-
-.npcink-cloud-metric-value,
-.npcink-cloud-metric-status {
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.npcink-cloud-metric-status {
-	color: #50575e;
-	font-size: 12px;
-}
-
-.npcink-cloud-metric-status[hidden] {
-	display: none;
-}
-
-.npcink-cloud-segmented-progress {
-	--npcink-cloud-progress: 0%;
-	--npcink-cloud-progress-color: #3858e9;
-	background: linear-gradient(
-		to right,
-		var(--npcink-cloud-progress-color) 0 var(--npcink-cloud-progress),
-		#dcdcde var(--npcink-cloud-progress) 100%
-	);
-	border-radius: 999px;
-	display: block;
-	height: 4px;
-	max-width: 100%;
-	width: 100%;
-}
-
 .npcink-cloud-site-knowledge-summary [data-npcink-site-knowledge-status-retry][hidden],
-.npcink-cloud-site-knowledge-summary [data-npcink-site-knowledge-read-diagnostics][hidden],
 .npcink-cloud-site-knowledge-summary__meta[hidden] {
 	display: none;
-}
-
-.npcink-cloud-site-knowledge-usage__spinner.spinner {
-	float: none;
-	margin: 0;
-}
-
-.npcink-cloud-site-knowledge-usage__retry[hidden],
-.npcink-cloud-site-knowledge-progress[hidden] {
-	display: none;
-}
-
-.npcink-cloud-site-knowledge-progress--warning {
-	--npcink-cloud-progress-color: #996800;
-}
-
-.npcink-cloud-site-knowledge-progress--error {
-	--npcink-cloud-progress-color: #d63638;
 }
 
 .npcink-cloud-section-heading {
@@ -1065,11 +997,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	gap: 0;
 	justify-content: flex-start;
 	margin: 6px 0 0;
-}
-
-.npcink-cloud-site-knowledge-summary__meta-sep[hidden],
-.npcink-cloud-site-knowledge-summary__meta [hidden] {
-	display: none;
 }
 
 .npcink-cloud-site-knowledge-summary__support {
