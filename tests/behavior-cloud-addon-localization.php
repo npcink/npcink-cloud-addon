@@ -188,9 +188,9 @@ maca_assert(
 				'Open Cloud',
 				'npcink-cloud-addon'
 			)
-			&& '连接管理' === Npcink_Cloud_Addon_Localization::filter_gettext(
-			'Connection management',
-			'Connection management',
+			&& '更换账号或断开连接' === Npcink_Cloud_Addon_Localization::filter_gettext(
+			'Change account or disconnect',
+			'Change account or disconnect',
 			'npcink-cloud-addon'
 		)
 		&& '更换 Cloud 账号' === Npcink_Cloud_Addon_Localization::filter_gettext(

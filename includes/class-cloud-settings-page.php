@@ -239,16 +239,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$active_tab = self::get_active_tab( $is_verified, $state );
 			?>
 			<div class="wrap npcink-cloud-addon">
-				<h1><?php esc_html_e( 'Npcink Cloud Addon', 'npcink-cloud-addon' ); ?></h1>
-				<p class="description npcink-cloud-subtitle"><?php echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) ); ?></p>
+				<?php if ( in_array( $active_tab, array( 'connection', 'checks' ), true ) ) : ?>
+					<div class="npcink-cloud-utility-heading">
+						<h1><?php echo esc_html( 'connection' === $active_tab ? __( 'Manage connection', 'npcink-cloud-addon' ) : __( 'Checks', 'npcink-cloud-addon' ) ); ?></h1>
+						<a href="<?php echo esc_url( self::tab_url( $is_verified ? 'permissions' : 'connect' ) ); ?>">&larr; <?php echo esc_html( $is_verified ? __( 'Back to Overview', 'npcink-cloud-addon' ) : __( 'Back', 'npcink-cloud-addon' ) ); ?></a>
+					</div>
+					<hr class="wp-header-end" />
+				<?php else : ?>
+					<h1><?php esc_html_e( 'Npcink Cloud Addon', 'npcink-cloud-addon' ); ?></h1>
+					<p class="description npcink-cloud-subtitle"><?php echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) ); ?></p>
+				<?php endif; ?>
 				<?php self::render_admin_notice(); ?>
 
 				<?php if ( $is_verified && 'permissions' === $active_tab ) : ?>
 					<?php self::render_secondary_navigation( $settings ); ?>
-				<?php elseif ( $is_verified && in_array( $active_tab, array( 'checks', 'connection' ), true ) ) : ?>
-					<p class="npcink-cloud-back-link"><a href="<?php echo esc_url( self::tab_url( 'permissions' ) ); ?>">&larr; <?php esc_html_e( 'Back to Overview', 'npcink-cloud-addon' ); ?></a></p>
-				<?php elseif ( 'connection' === $active_tab ) : ?>
-					<p class="npcink-cloud-back-link"><a href="<?php echo esc_url( self::tab_url( 'connect' ) ); ?>">&larr; <?php esc_html_e( 'Back', 'npcink-cloud-addon' ); ?></a></p>
 				<?php endif; ?>
 
 				<?php if ( 'connect' === $active_tab ) : ?>
@@ -689,7 +693,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param array<string,mixed> $settings Stored settings.
 		 * @return void
 		 */
-		private static function render_connection_management( array $settings, bool $service_needs_attention = false, bool $close_card = false ): void {
+		private static function render_connection_management( array $settings, bool $service_needs_attention = false ): void {
 			if ( empty( $settings['base_url'] ) ) {
 				return;
 			}
@@ -697,9 +701,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php if ( Npcink_Cloud_Addon_Settings::is_verified() && $service_needs_attention ) : ?>
 				<?php self::render_reverify_form( $settings, __( 'Check connection', 'npcink-cloud-addon' ) ); ?>
 			<?php endif; ?>
-			<?php if ( $close_card ) : ?></div><?php endif; ?>
 			<details class="npcink-cloud-connection-management npcink-cloud-fold npcink-cloud-fold--bottom">
-				<summary><?php esc_html_e( 'Connection management', 'npcink-cloud-addon' ); ?></summary>
+				<summary><?php esc_html_e( 'Change account or disconnect', 'npcink-cloud-addon' ); ?></summary>
+				<?php if ( ! empty( $settings['verified_at'] ) ) : ?>
+					<p class="npcink-cloud-card__meta"><?php esc_html_e( 'Last connection verification', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) $settings['verified_at'], __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
+				<?php endif; ?>
 				<div class="npcink-cloud-connection-change">
 					<?php self::render_change_account_form( 'button-link' ); ?>
 					<p class="description"><?php esc_html_e( 'Switching accounts disconnects this site first.', 'npcink-cloud-addon' ); ?></p>
@@ -727,7 +733,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		/**
 		 * Renders a non-secret projection of the current Cloud connection identity.
 		 *
-		 * Shows status, last verified time, and a contextual Cloud account entry.
+		 * Shows status and a contextual Cloud account entry.
 		 * Does not expose site_id, key_id, or secret identifiers.
 		 *
 		 * @param array<string,mixed> $settings Stored settings.
@@ -741,13 +747,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				return; // Top summary already shows the single status line.
 			}
 
-			$verified_at = self::format_datetime_value( (string) ( $settings['verified_at'] ?? '' ), __( 'Never', 'npcink-cloud-addon' ) );
 			$account_url = self::portal_url( $settings ) . ( ! empty( $settings['site_id'] ) ? '/sites/' . rawurlencode( (string) $settings['site_id'] ) : '' );
 			?>
 			<section class="npcink-cloud-connection-identity" aria-label="<?php esc_attr_e( 'Connected Cloud identity', 'npcink-cloud-addon' ); ?>">
 				<?php self::render_status_line( (string) ( $state['label'] ?? '' ), 'ok' ); ?>
-				<p class="npcink-cloud-card__meta"><?php esc_html_e( 'Last connection verification', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( $verified_at ); ?></p>
-				<p class="npcink-cloud-account-entry"><a href="<?php echo esc_url( $account_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View connected account', 'npcink-cloud-addon' ); ?></a></p>
+				<p class="npcink-cloud-account-entry"><a class="button" href="<?php echo esc_url( $account_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View connected account', 'npcink-cloud-addon' ); ?></a></p>
 			</section>
 			<?php
 		}
@@ -807,7 +811,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<summary><?php esc_html_e( 'Advanced connection', 'npcink-cloud-addon' ); ?></summary>
 				<div class="npcink-cloud-advanced-detail__body">
 					<p class="description"><?php esc_html_e( 'Only use this if support asks you to, or if connecting through Npcink Cloud does not work.', 'npcink-cloud-addon' ); ?></p>
-					<p class="description"><?php esc_html_e( 'Free credits belong to the account you chose when connecting, not to this site.', 'npcink-cloud-addon' ); ?></p>
 					<?php self::render_settings_form( $settings ); ?>
 				</div>
 			</details>
@@ -881,6 +884,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
 				<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
 				<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
+				<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
 				<table class="form-table" role="presentation">
 					<tbody>
 						<tr>
@@ -914,23 +918,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 									placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
 								/>
 								<p class="description"><?php esc_html_e( 'Leave blank to keep it unchanged.', 'npcink-cloud-addon' ); ?></p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-timeout"><?php esc_html_e( 'Wait time', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
-								<input
-									type="number"
-									id="npcink-cloud-timeout"
-									name="timeout"
-									min="5"
-									max="60"
-									step="1"
-									value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>"
-								/>
-								<span><?php esc_html_e( 'seconds', 'npcink-cloud-addon' ); ?></span>
 							</td>
 						</tr>
 					</tbody>
@@ -1040,16 +1027,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @return void
 		 */
 		private static function render_connection_page( array $settings, array $state, bool $is_verified, array $entitlement = array(), array $site_knowledge = array() ): void {
-			self::render_advanced_information( $state );
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
 			$service_needs_attention = $is_verified && 'warning' === (string) ( $service_health['severity'] ?? '' );
-			$in_card = $is_verified && ! empty( $settings['base_url'] );
-			if ( $in_card ) {
-				echo '<div class="npcink-cloud-connection-surface">';
+			if ( $is_verified ) {
+				self::render_connection_identity( $settings, $state, $entitlement );
+			} else {
+				self::render_status_line( (string) $state['label'], 'warn' );
+				self::render_connection_actions( $settings, false );
 			}
-			self::render_connection_identity( $settings, $state, $entitlement );
-			self::render_connection_management( $settings, $service_needs_attention, $in_card );
-			self::render_manual_connection_disclosure( $settings );
+			self::render_connection_management( $settings, $service_needs_attention );
+			if ( ! $is_verified ) {
+				self::render_manual_connection_disclosure( $settings );
+			}
 		}
 
 		/**
@@ -1121,48 +1110,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Shows cached configuration evidence separately from connectivity.
-		 *
-		 * @param bool $attention_only Omit healthy rows and technical reason codes.
-		 * @return void
-		 */
-
-		/**
-		 * Renders the explicit manual readiness test action.
-		 *
-		 * @return void
-		 */
-		/**
-		 * Formats the bounded readiness status.
-		 *
-		 * @param array<string,mixed> $readiness Readiness result.
-		 * @return string
-		 */
-		/**
-		 * Formats a bounded readiness token without exposing arbitrary upstream text.
-		 *
-		 * @param string $token Bounded status, owner, or next-action token.
-		 * @return string
-		 */
-		/**
-		 * Formats the bounded readiness owner and next action.
-		 *
-		 * @param array<string,mixed> $readiness Readiness result.
-		 * @return string
-		 */
-		/**
-		 * Allowed tags for inline repair links in checks / readiness copy.
-		 *
-		 * @return array<string,array<string,bool>>
-		 */
-		/**
-		 * Formats readiness detail with clickable next-step links.
-		 *
-		 * @param array<string,mixed> $readiness Readiness result.
-		 * @param array<string,mixed> $settings Stored settings for Portal URL.
-		 * @return string Escaped HTML (safe for wp_kses with allowed_inline_action_html).
-		 */
-		/**
 		 * Renders the default Cloud authorization entry.
 		 *
 		 * @param array<string,mixed> $settings Stored settings.
@@ -1177,7 +1124,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<?php if ( $configured ) : ?>
 					<?php self::render_status_line( (string) ( $state['label'] ?? '' ), 'error' === (string) ( $state['severity'] ?? '' ) ? 'bad' : 'warn' ); ?>
 					<?php self::render_connection_actions( $settings, false ); ?>
-					<p class="description"><?php echo esc_html( (string) ( $state['message'] ?? '' ) ); ?></p>
+					<?php if ( ! empty( $state['last_verification_error'] ) ) : ?>
+						<p><a href="<?php echo esc_url( add_query_arg( array( 'new' => '1', 'topic' => 'site', 'site' => (string) ( $settings['site_id'] ?? '' ) ), self::portal_url( $settings ) . '/support' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
+					<?php else : ?>
+						<p class="description"><?php echo esc_html( (string) ( $state['message'] ?? '' ) ); ?></p>
+					<?php endif; ?>
 				<?php else : ?>
 					<?php self::render_status_line( __( 'This site is not connected yet.', 'npcink-cloud-addon' ), 'muted' ); ?>
 					<div class="npcink-cloud-connect-actions">
@@ -1196,9 +1147,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<p class="description"><?php esc_html_e( 'Once connected, AI features turn on automatically. You can change them in Overview at any time.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Free credits belong to the account you choose when connecting, not to this site. To switch to another account later, follow the steps shown in Npcink Cloud.', 'npcink-cloud-addon' ); ?></p>
 				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
-				<?php if ( $configured && '' !== (string) ( $state['last_verification_error'] ?? '' ) ) : ?>
-					<p class="description"><?php esc_html_e( 'Details for support', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><code><?php echo esc_html( Npcink_Cloud_Settings_Actions::bound_admin_error_detail( (string) $state['last_verification_error'] ) ); ?></code></p>
-				<?php elseif ( $configured ) : ?>
+				<?php if ( $configured && empty( $state['last_verification_error'] ) ) : ?>
 					<?php self::render_reverify_form( $settings, 'activation_required' === (string) ( $state['code'] ?? '' ) ? __( 'Check activation again', 'npcink-cloud-addon' ) : __( 'Check again', 'npcink-cloud-addon' ) ); ?>
 				<?php endif; ?>
 			</details>
@@ -1228,8 +1177,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							<button type="submit" class="button button-secondary" formtarget="_blank"><?php esc_html_e( 'Authorize with this endpoint', 'npcink-cloud-addon' ); ?></button>
 						</div>
 					</form>
-					<p class="description"><?php esc_html_e( 'For compatible Npcink Cloud deployments only. Cloud still owns site activation and key issuance.', 'npcink-cloud-addon' ); ?></p>
-					<p class="description"><?php esc_html_e( 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.', 'npcink-cloud-addon' ); ?></p>
 				</div>
 			</details>
 			<?php
@@ -1253,7 +1200,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Renders Site Knowledge connector status and manual refresh transport.
+		 * Renders Site Knowledge status and initial setup.
 		 *
 		 * @param array<string,mixed> $site_knowledge Site Knowledge bridge status.
 		 * @param array<string,mixed> $settings Stored settings.
@@ -1481,64 +1428,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @param array<string,mixed> $monitoring Monitoring status.
 		 * @return void
 		 */
-		/**
-		 * Renders monitoring status.
-		 *
-		 * @param array<string,mixed> $monitoring Monitoring status.
-		 * @return void
-		 */
-		/**
-		 * Renders low-frequency connector details.
-		 *
-		 * @param array<string,mixed> $state Credential state.
-		 * @return void
-		 */
-		private static function render_advanced_information( array $state ): void {
-			$last_failure = (string) ( $state['last_verification_error'] ?? '' );
-			if ( '' === $last_failure ) {
-				return;
-			}
-			?>
-			<h3 class="screen-reader-text"><?php esc_html_e( 'Connection status', 'npcink-cloud-addon' ); ?></h3>
-			<table class="widefat striped">
-				<tbody>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Cloud error classification', 'npcink-cloud-addon' ); ?></th>
-						<td><?php echo esc_html( self::format_connection_classification( (string) $state['code'] ) ); ?> <code><?php echo esc_html( (string) $state['code'] ); ?></code></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Last failure', 'npcink-cloud-addon' ); ?></th>
-						<td><?php echo esc_html( Npcink_Cloud_Settings_Actions::bound_admin_error_detail( $last_failure ) ); ?></td>
-					</tr>
-				</tbody>
-			</table>
-			<?php
-		}
-
-		/**
-		 * Translates a stable connection classification code into an
-		 * administrator-facing sentence.
-		 *
-		 * @param string $code Stable classification code.
-		 * @return string
-		 */
-		private static function format_connection_classification( string $code ): string {
-			switch ( sanitize_key( $code ) ) {
-				case 'not_configured':
-					return __( 'The Cloud connection is not configured yet.', 'npcink-cloud-addon' );
-				case 'configured_valid':
-					return __( 'The Cloud connection is healthy.', 'npcink-cloud-addon' );
-				case 'activation_required':
-					return __( 'This site still needs to be activated in Cloud.', 'npcink-cloud-addon' );
-				case 'configured_unavailable':
-					return __( 'Cloud could not be reached or refused the connection.', 'npcink-cloud-addon' );
-				case 'configured_unverified':
-					return __( 'The Cloud credentials have not been verified yet.', 'npcink-cloud-addon' );
-			}
-
-			return __( 'The last Cloud verification did not complete.', 'npcink-cloud-addon' );
-		}
-
 		/**
 		 * Renders and clears the saved admin notice.
 		 *

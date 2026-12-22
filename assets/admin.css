@@ -483,7 +483,7 @@
 }
 
 .npcink-cloud-disconnect-form {
-	margin: 12px 0 0;
+	margin: 0;
 }
 
 .npcink-cloud-connection-danger {
@@ -1447,7 +1447,8 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-secondary-navigation summary { color: #1d2327; cursor: pointer; font-size: 13px; font-weight: 600; }
 .npcink-cloud-secondary-navigation nav { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0 0 18px; }
 .npcink-cloud-secondary-navigation a { color: #2271b1; }
-.npcink-cloud-back-link { margin: 0 0 16px; }
+.npcink-cloud-utility-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.npcink-cloud-utility-heading h1 { padding-right: 0; }
 .npcink-cloud-addon .card.npcink-cloud-card { box-sizing: border-box; margin: 16px 0 0; max-width: 720px; min-width: 0; padding: 16px 24px; }
 .npcink-cloud-card > :first-child { margin-top: 0; }
 .npcink-cloud-card > :last-child { margin-bottom: 0; }
@@ -1661,8 +1662,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 /* Checks and Connection use the same compact column as Overview. */
 .npcink-cloud-addon .npcink-cloud-utility-panel { max-width: 720px; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface {
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple {
 	background: transparent;
 	border: 0;
 	box-shadow: none;
@@ -1674,13 +1674,20 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple > .description { color: #646970; font-size: 12px; margin: 8px 0 0; }
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-status-dot--ok { height: 6px; width: 6px; }
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple--ok strong { font-weight: 400; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-summary__actions,
-.npcink-cloud-account-entry { margin: 16px 0 0; }
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-summary__actions { margin: 16px 0 0; }
 .npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary { color: #50575e; }
 .npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary:hover { color: #2271b1; }
 .npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold--bottom { margin-top: 24px; padding-top: 16px; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-identity { margin: 0; }
-.npcink-cloud-connection-management .npcink-cloud-connection-change { margin-top: 16px; }
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-identity {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	margin: 0;
+}
+.npcink-cloud-account-entry { margin: 0; }
+.npcink-cloud-connection-monitoring { margin-top: 16px; }
+.npcink-cloud-addon .npcink-cloud-connection-management .npcink-cloud-card__meta { margin: 8px 0 12px 16px; }
 .npcink-cloud-connection-management .npcink-cloud-connection-danger { border-top: 1px solid #dcdcde; margin-top: 16px; padding-top: 16px; }
 .npcink-cloud-connection-management .description { font-size: 12px; margin: 6px 0 0; }
 .npcink-cloud-connection-management .npcink-cloud-button-danger { color: #b32d2e; }
@@ -1700,23 +1707,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-knowledge-control noscript { grid-column: 1 / -1; }
 .npcink-cloud-local-permissions .npcink-cloud-autosave-hint { display: block; margin-top: 8px; }
 .npcink-cloud-addon .npcink-cloud-autosave-hint[hidden] { display: none; }
-
-/* Troubleshooting: one action before low-frequency technical evidence. */
-.npcink-cloud-checks-more > .npcink-cloud-advanced-detail__body { padding: 12px 0 0; }
-.npcink-cloud-checks-more .npcink-cloud-checks-cloud-link { margin: 12px 0 16px; }
-.npcink-cloud-checks-more .npcink-cloud-technical-details { margin: 0; }
-.npcink-cloud-technical-details h3 { font-size: 13px; margin: 20px 0 4px; }
-.npcink-cloud-checks-more .npcink-cloud-kv { max-width: none; margin: 12px 0; }
-.npcink-cloud-checks-more .npcink-cloud-kv__row { padding: 6px 0; gap: 16px; border: 0; }
-.npcink-cloud-checks-more .npcink-cloud-kv dt { flex: 0 0 136px; }
-.npcink-cloud-checks-more .npcink-cloud-kv dd { min-width: 0; flex: 1; }
-.npcink-cloud-checks-more .npcink-cloud-monitoring-detail p { overflow-wrap: anywhere; }
-.npcink-cloud-checks-more .npcink-cloud-checks-copy { margin: 16px 0 0; }
-.npcink-cloud-checks-copy .button-link { min-height: 32px; text-decoration: underline; }
-@media (max-width: 600px) {
-	.npcink-cloud-checks-more .npcink-cloud-kv dt { flex-basis: 104px; }
-	.npcink-cloud-checks-more .npcink-cloud-kv__row { gap: 12px; }
-}
 
 /* Plan identity stays beside usage; refresh must not hide it. */
 .npcink-cloud-overview-entitlements .npcink-cloud-section-title { justify-content: flex-start; flex-wrap: wrap; gap: 8px 16px; }

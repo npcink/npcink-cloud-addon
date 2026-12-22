@@ -436,7 +436,7 @@ $capacity_error = $authorization_exchange->invoke(
 maca_assert(
 	is_wp_error( $capacity_error )
 	&& false !== strpos( $capacity_error->get_error_message(), 'Turn off another site' )
-	&& false !== strpos( $capacity_error->get_error_message(), 'service.site_limit_exceeded' ),
+	&& false === strpos( $capacity_error->get_error_message(), 'service.site_limit_exceeded' ),
 	'Behavior: addon authorization surfaces the actionable Cloud active-site limit instead of hiding it as a missing key.'
 );
 
@@ -506,7 +506,7 @@ $expired_error = $authorization_exchange->invoke(
 maca_assert(
 	is_wp_error( $expired_error )
 	&& false !== strpos( $expired_error->get_error_message(), 'Click Connect again' )
-	&& false !== strpos( $expired_error->get_error_message(), 'service.wordpress_addon_connection_code_expired' ),
+	&& false === strpos( $expired_error->get_error_message(), 'service.wordpress_addon_connection_code_expired' ),
 	'Behavior: addon authorization preserves a non-secret Cloud error code and gives an expired-flow recovery action.'
 );
 
@@ -597,8 +597,21 @@ Npcink_Cloud_Settings_Page::render();
 $failed_rendered = (string) ob_get_clean();
 
 maca_assert(
-	1 === substr_count( $failed_rendered, 'Cloud connection failed once.' ),
-	'Behavior: the unverified connection page renders its persisted Cloud failure exactly once.'
+	1 === substr_count( $failed_rendered, 'The connection has a problem' )
+	&& ! str_contains( $failed_rendered, 'Cloud connection failed once.' )
+	&& str_contains( $failed_rendered, 'Send feedback to support' ) && str_contains( $failed_rendered, 'Check again' ),
+	'Connection failure: show the problem once with retry and feedback instead of stored diagnostics.'
+);
+$_GET['tab'] = 'connection';
+ob_start();
+Npcink_Cloud_Settings_Page::render();
+$recovery_html = (string) ob_get_clean();
+unset( $_GET['tab'] );
+maca_assert(
+	str_contains( $recovery_html, 'Check again' ) && str_contains( $recovery_html, 'Recovery code' )
+	&& str_contains( $recovery_html, 'Service address' ) && ! str_contains( $recovery_html, 'npcink-cloud-timeout' )
+	&& ! str_contains( $recovery_html, 'configured_unavailable' ) && ! str_contains( $recovery_html, 'Cloud connection failed once.' ),
+	'Connection recovery retains manual authorization without technical failure details or timeout tuning.'
 );
 
 maca_reset_test_state();
@@ -831,13 +844,10 @@ maca_assert(
 	&& false !== strpos( $connection_rendered, 'Connected Cloud identity' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-checks-table' )
 	&& false !== strpos( $connection_rendered, 'npcink-cloud-connection-management' )
-	&& false !== strpos( $connection_rendered, 'Connection management' )
+	&& false !== strpos( $connection_rendered, 'Change account or disconnect' )
 	&& false === strpos( $connection_rendered, '<h3>Connection management</h3>' )
-	&& false !== strpos( $connection_rendered, 'npcink-cloud-manual-fallback' )
-	&& false === strpos( $connection_rendered, 'npcink-cloud-manual-fallback" open' )
-	&& false === strpos( $connection_rendered, 'npcink-cloud-manual-fallback open' )
-	&& false !== strpos( $connection_rendered, 'Only use this if support asks you to, or if connecting through Npcink Cloud does not work.' )
-	&& strpos( $connection_rendered, '<summary>' ) < strpos( $connection_rendered, 'Service address' )
+	&& ! str_contains( $connection_rendered, 'npcink-cloud-manual-fallback' )
+	&& ! str_contains( $connection_rendered, 'Service address' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-secondary-tabs' ),
 	'Behavior: Connection tab renders identity plus connection management without secondary tabs or checks.'
 );
@@ -883,13 +893,13 @@ $connection_identity_renderer->invoke(
 $connection_identity_rendered = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $connection_identity_rendered, 'Connected Cloud identity' )
-	&& false !== strpos( $connection_identity_rendered, 'Last connection verification' )
+	&& false === strpos( $connection_identity_rendered, 'Last connection verification' )
 	&& false === strpos( $connection_identity_rendered, 'Plan' )
 	&& false !== strpos( $connection_identity_rendered, 'View connected account' )
 	&& false !== strpos( $connection_identity_rendered, '/portal/sites/site_test' )
 	&& false === strpos( $connection_identity_rendered, 'Site ID' )
 	&& false === strpos( $connection_identity_rendered, 'Key ID' ),
-	'Behavior: Connection identity shows verification time and a site-scoped Cloud account entry without a plan or split credential identifiers.'
+	'Behavior: Connection identity shows a site-scoped Cloud account entry without a plan or split credential identifiers.'
 );
 
 $connection_management_renderer = new ReflectionMethod( Npcink_Cloud_Settings_Page::class, 'render_connection_management' );
@@ -906,7 +916,7 @@ $connection_management_renderer->invoke(
 $connection_management_rendered = (string) ob_get_clean();
 
 maca_assert(
-	false !== strpos( $connection_management_rendered, 'Connection management' )
+	false !== strpos( $connection_management_rendered, 'Change account or disconnect' )
 	&& false !== strpos( $connection_management_rendered, 'Change account' )
 	&& false !== strpos( $connection_management_rendered, 'npcink_cloud_addon_change_account' )
 	&& false !== strpos( $connection_management_rendered, 'button-link' )
@@ -1607,7 +1617,10 @@ $connection_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(),
 $beginner_connection = (string) ob_get_clean();
 @$beginner_dom->loadHTML( $beginner_connection );
 $beginner_xpath = new DOMXPath( $beginner_dom );
-maca_assert( 2 === $beginner_xpath->query( '//details[not(@open)]' )->length && 0 === $beginner_xpath->query( '//details//details' )->length && 1 === $beginner_xpath->query( '//details[contains(@class,"npcink-cloud-manual-fallback")]//input[@name="base_url"]' )->length, 'Beginner connection: exactly two closed disclosures, with service/manual recovery together and no nested disclosures.' );
+maca_assert( 1 === $beginner_xpath->query( '//details[not(@open)]' )->length
+	&& 0 === $beginner_xpath->query( '//details//details | //input[@name="base_url" and @type="url"]' )->length
+	&& 1 === $beginner_xpath->query( '//details//p[contains(.,"Last connection verification")]' )->length,
+	'Connected: one closed disclosure holds verification time and no manual connection editor.' );
 
 // Configuration evidence must not be presented as a completed generation test.
 maca_reset_test_state();

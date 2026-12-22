@@ -638,7 +638,7 @@ maca_assert(
 	&& false === strpos( $zh_cn_po, 'msgstr "高级与排查"' )
 		&& false !== strpos( $zh_cn_po, 'msgstr "打开 Npcink Cloud"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "启用站点知识库"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "Cloud 错误分类"' )
+	&& false === strpos( $zh_cn_po, 'msgstr "Cloud 错误分类"' )
 	&& false !== strpos( $pot, 'Cloud credentials could not be stored or read securely.' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "无法安全存储或读取 Cloud 凭据。请检查 WordPress 安全盐后重新连接此站点。"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "无法在此站点保存连接。请让主机商检查站点安全密钥，然后重新连接。"' ),
@@ -1777,7 +1777,7 @@ maca_assert(
 	&& false !== strpos( $settings_page, 'Usually not needed' )
 	&& false !== strpos( $settings_page, 'Authorize with this endpoint' )
 	&& false !== strpos( $settings_page, 'formtarget="_blank"' )
-	&& false !== strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
+	&& false === strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-connect-context' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced' )
 	&& false !== strpos( $admin_css, 'max-width: 720px' )
@@ -1793,8 +1793,7 @@ maca_assert(
 maca_assert(
 	false !== strpos( $zh_cn_po, 'msgid "Authorize with this endpoint"' )
 	&& false !== strpos( $zh_cn_po, 'msgstr "使用此端点授权"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "仅用于兼容的 Npcink Cloud 部署。Cloud 仍负责站点激活和密钥签发。"' )
-	&& false !== strpos( $zh_cn_po, 'msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"' ),
+	&& false === strpos( $zh_cn_po, 'msgstr "这里不管理 Cloud 站点、密钥、账单、模型、路由器、工作流或运行时策略。"' ),
 	'Self-hosted endpoint connection copy has zh_CN translations for the visible admin UI.'
 );
 

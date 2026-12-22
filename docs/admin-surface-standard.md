@@ -187,7 +187,7 @@ Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
   JS/no-JS confirmation and nonce checks, and distinguish disconnect in red.
 - Rechecking returns to its originating Checks or Connection tab; only those
   two local return destinations are accepted.
-- Connection management and Advanced connection are the two low-frequency disclosures.
+- Verified connections have one management disclosure. Manual recovery is for unverified connections only.
   No new options, transport calls, or control-plane ownership are introduced.
 
 ## Content Exclusions (2026-11-04)
@@ -219,7 +219,7 @@ Low-frequency details may include:
 - a local disconnect action that explicitly says it clears only WordPress-side
   credentials and buffers, does not release the Cloud site, and does not start
   the cross-account cooldown;
-- a last connection failure and sanitized Cloud error classification, when present;
+- a plain failure summary and feedback path, never stored errors or classifications;
 - compact package and availability fields plus one combined credit usage row;
 - links to Cloud-owned technical detail when a local abnormal status needs investigation;
 - sanitized diagnostics rows and Cloud detail links;
@@ -457,9 +457,7 @@ second local or cloud control plane.
 - The knowledge exclusion entry distinguishes confirmed excluded items from
   pending exclusion/restore intents. Search explains the effect on Cloud knowledge
   and preservation of WordPress content. Filters remain closed unless active.
-- Connection has only Connection management and Advanced connection disclosures;
-  the latter contains support guidance, ownership context and the existing manual
-  form. Disconnect remains last in management with its confirmation safeguards.
+- Connection shows status and account together. Verification time belongs inside management. Only unverified connections offer the manual recovery form. Disconnect remains last in management with its confirmation safeguards.
 
 ## Expanded-State Acceptance (2026-11-04)
 

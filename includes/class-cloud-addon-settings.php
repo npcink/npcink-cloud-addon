@@ -283,7 +283,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 			return array(
 				'code' => '' !== $last_error ? 'configured_unavailable' : 'configured_unverified',
 				'label' => '' !== $last_error ? __( 'The connection has a problem', 'npcink-cloud-addon' ) : __( 'Connection not finished', 'npcink-cloud-addon' ),
-				'message' => '' !== $last_error ? __( 'Click Check again. If it keeps happening, contact support with the details under More information.', 'npcink-cloud-addon' ) : __( 'Click Reconnect to finish connecting in Npcink Cloud.', 'npcink-cloud-addon' ),
+				'message' => '' !== $last_error ? __( 'The connection needs attention.', 'npcink-cloud-addon' ) : __( 'Click Reconnect to finish connecting in Npcink Cloud.', 'npcink-cloud-addon' ),
 				'configured' => true,
 				'verified' => false,
 				'verified_at' => '',

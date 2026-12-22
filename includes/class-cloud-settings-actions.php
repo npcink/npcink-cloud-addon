@@ -550,11 +550,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 				if ( empty( $summary['available'] ) ) {
 					self::set_admin_notice(
 						'warning',
-						sprintf(
-							/* translators: %s: entitlement refresh message. */
-							__( 'Connected, but credits could not be loaded. Check again later. (%s)', 'npcink-cloud-addon' ),
-							self::bound_admin_error_detail( (string) ( $summary['message'] ?? __( 'Unknown entitlement refresh result.', 'npcink-cloud-addon' ) ) )
-						)
+						__( 'Connected, but credits could not be loaded. Check again later.', 'npcink-cloud-addon' )
 					);
 					return;
 				}
@@ -584,21 +580,13 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 					}
 					self::set_admin_notice(
 						'error',
-						sprintf(
-							/* translators: %s: Cloud connectivity error. */
-							__( 'The connection could not be checked (%s). Click Check again on this page.', 'npcink-cloud-addon' ),
-							$message
-						)
+						__( 'The connection could not be checked. Click Check again on this page.', 'npcink-cloud-addon' )
 					);
 					return;
 				}
 				self::set_admin_notice(
 					'error',
-					sprintf(
-						/* translators: %s: Cloud connectivity error. */
-						__( 'The new account could not be connected, so the current one was kept. (%s)', 'npcink-cloud-addon' ),
-						$message
-					)
+					__( 'The new account could not be connected, so the current one was kept.', 'npcink-cloud-addon' )
 				);
 				return;
 			}
@@ -722,11 +710,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			if ( is_wp_error( $response ) ) {
 				return new WP_Error(
 					'cloud_authorization_exchange_failed',
-					sprintf(
-						/* translators: %s: request error message. */
-						__( 'Connection failed (%s). Click Connect again.', 'npcink-cloud-addon' ),
-						self::bound_admin_error_detail( self::redact_sensitive_message( $response->get_error_message() ) )
-					)
+					__( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' )
 				);
 			}
 
@@ -779,34 +763,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 
 			switch ( $error_code ) {
 				case 'service.site_limit_exceeded':
-					return sprintf(
-						/* translators: %s: stable Cloud error code. */
-						__( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
-						$error_code
-					);
+					return __( 'Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
 				case 'service.site_bind_limit_exceeded':
-					return sprintf(
-						/* translators: %s: stable Cloud error code. */
-						__( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again. (%s)', 'npcink-cloud-addon' ),
-						$error_code
-					);
+					return __( 'Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again.', 'npcink-cloud-addon' );
 				case 'service.wordpress_addon_connection_code_invalid':
 				case 'service.wordpress_addon_connection_code_expired':
 				case 'service.wordpress_addon_connection_state_invalid':
 				case 'service.wordpress_addon_connection_payload_invalid':
-					return sprintf(
-						/* translators: %s: stable Cloud error code. */
-						__( 'The connection link expired. Click Connect again. (%s)', 'npcink-cloud-addon' ),
-						$error_code
-					);
-				default:
-					if ( '' !== $error_code ) {
-						return sprintf(
-							/* translators: %s: stable Cloud error code. */
-							__( 'Connection failed. Connect again, or send this code to support: %s', 'npcink-cloud-addon' ),
-							$error_code
-						);
-					}
+					return __( 'The connection link expired. Click Connect again.', 'npcink-cloud-addon' );
+
 			}
 
 			return __( 'Connection failed. Click Connect again.', 'npcink-cloud-addon' );
