@@ -176,7 +176,13 @@ final class Npcink_Cloud_Native_Media_Transport {
 			if ( ! $sizes ) {
 				// Stat drift is not a content comparison. Require a complete primary
 				// read and an unambiguous durable binding before declaring replacement.
-				if ( ! $direct || ! self::matches_attachment( $id, $path, $root, wp_get_attachment_metadata( $id, true ) ) ) {
+				if ( ! $direct ) {
+					// Inventory alone may propose a different, durably verified JPEG.
+					// Neither delivery nor a metadata hook may use this as authority.
+					$source = 'large_version_changed';
+					return null;
+				}
+				if ( ! self::matches_attachment( $id, $path, $root, wp_get_attachment_metadata( $id, true ) ) ) {
 					return null;
 				}
 				$source = 'replaced';
@@ -330,7 +336,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 				$size = @getimagesizefromstring( $known );
 				return $size && $size['mime'] === get_post_mime_type( $id ) ? $prior : null;
 			}
-			if ( 'replaced' !== $state ) {
+			if ( 'replaced' !== $state && 'large_version_changed' !== $state ) {
 				return null;
 			}
 		}
@@ -339,6 +345,9 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return null;
 		}
 		$jpeg = $normalized ?? self::thumbnail( $id, $bytes );
+		if ( $prior && 'large_version_changed' === $state && ( ! $normalized || hash( 'sha256', $jpeg ) === $prior['sha256'] ) ) {
+			return null; // A changed stat or path alone is not evidence of new image content.
+		}
 		return '' === $jpeg ? null : array( 'source' => $source, 'sha256' => hash( 'sha256', $jpeg ) );
 	}
 
