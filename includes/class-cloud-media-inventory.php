@@ -82,11 +82,14 @@ final class Npcink_Cloud_Media_Inventory {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function snapshot() {
+	public static function snapshot( int $before_id = 0 ) {
 		global $wpdb;
 		if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) || ! NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT
 			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' ) ) {
 			return new WP_Error( 'cloud_media_inventory_denied' );
+		}
+		if ( $before_id < 0 || $before_id > 2147483647 ) {
+			return new WP_Error( 'cloud_media_inventory_invalid_id' );
 		}
 		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
 		$connection = get_option( Npcink_Cloud_Addon_Settings::option_name() );
@@ -102,10 +105,27 @@ final class Npcink_Cloud_Media_Inventory {
 		if ( ! $base || ! is_readable( $base ) || ! function_exists( 'imagejpeg' ) || ! function_exists( 'imagecreatefromstring' ) ) {
 			return new WP_Error( 'cloud_media_inventory_unavailable' );
 		}
-		// The discovery window limits additions only. Never evict an older pin to make room.
-		$ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type='attachment' AND post_status='inherit' AND post_mime_type IN ('image/jpeg','image/png','image/webp') ORDER BY ID DESC LIMIT 201" );
+		// Only additions are paged. Always revisit the newest uploads as well as every prior pin.
+		$query = "SELECT ID FROM {$wpdb->posts} WHERE post_type='attachment' AND post_status='inherit' AND post_mime_type IN ('image/jpeg','image/png','image/webp') AND ID <= 2147483647";
+		$ids = $wpdb->get_col( $query . ' ORDER BY ID DESC LIMIT 100' );
 		if ( self::database_failed() || ! is_array( $ids ) ) {
 			return new WP_Error( 'cloud_media_inventory_unavailable' );
+		}
+		$next = 0;
+		if ( 100 === count( $ids ) ) {
+			$boundary = (int) end( $ids );
+			$boundary = $before_id ? min( $before_id, $boundary ) : $boundary;
+			$older = $wpdb->get_col( $wpdb->prepare( $query . ' AND ID < %d ORDER BY ID DESC LIMIT 101', $boundary ) );
+			if ( self::database_failed() || ! is_array( $older ) ) {
+				return new WP_Error( 'cloud_media_inventory_unavailable' );
+			}
+			if ( 101 === count( $older ) ) {
+				$next = (int) end( $older );
+				if ( $next < 1 || $next >= $boundary ) {
+					return new WP_Error( 'cloud_media_inventory_invalid_id' );
+				}
+			}
+			$ids = array_merge( $ids, $older );
 		}
 		$seen = array();
 		$items = array();
@@ -139,7 +159,8 @@ final class Npcink_Cloud_Media_Inventory {
 		}
 		return array(
 			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
-			'items' => (object) $items, 'skip' => $skip, 'limit' => count( $ids ) > 200 || count( $items ) >= self::LIMIT,
+			'items' => (object) $items, 'skip' => $skip, 'limit' => $next > 0 || count( $items ) >= self::LIMIT,
+			'before_id' => $before_id, 'next_before_id' => $next,
 			// limit describes discovery only. A partial grant never returns a snapshot.
 			'previous' => count( $prior ), 'prior' => $prior, 'prior_complete' => true,
 		);

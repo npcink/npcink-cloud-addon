@@ -22,7 +22,10 @@ $wpdb = new class {
 	public string $options = 'options';
 	public array $stored = array();
 	public array $uncached = array();
-	public function prepare( $sql, ...$args ) { return is_array( $args[0] ) ? $args[0] : $args; }
+	public function prepare( $sql, ...$args ) {
+		if ( str_contains( $sql, 'ORDER BY ID DESC' ) ) { return vsprintf( $sql, $args ); }
+		return is_array( $args[0] ) ? $args[0] : $args;
+	}
 	public function get_results( $ids ) {
 		$rows = array();
 		foreach ( $ids as $id ) {
@@ -38,12 +41,21 @@ $wpdb = new class {
 	public string $posts = 'posts';
 	public string $last_error = '';
 	public array $ids = array();
-	public function get_col( $sql ) { return $this->ids; }
+	public bool $fail_history = false;
+	public function get_col( $sql ) {
+		$ids = $this->ids;
+		if ( preg_match( '/ID < ([0-9]+)/', $sql, $before ) ) {
+			if ( $this->fail_history ) { $this->last_error = 'offline'; return array(); }
+			$ids = array_filter( $ids, static fn( $id ) => (int) $id < (int) $before[1] );
+		}
+		if ( ! preg_match( '/ORDER BY ID DESC LIMIT ([0-9]+)/', $sql, $limit ) ) { throw new RuntimeException( 'Unbounded discovery query.' ); }
+		return array_slice( $ids, 0, (int) $limit[1] );
+	}
 };
 $key = 'npcink_cloud_native_media_scope';
 $grant = array( 'scope' => Bridge::lifecycle_scope(), 'generation' => str_repeat( 'a', 32 ), 'items' => array() );
 $images[7] = (object) array( 'post_type' => 'attachment', 'post_parent' => 9, 'post_status' => 'inherit', 'post_password' => '', 'post_mime_type' => 'image/png' );
-$images[9] = (object) array( 'post_type' => 'post', 'post_parent' => 0, 'post_mime_type' => '', 'post_status' => 'publish', 'post_password' => '' );
+$images[9] = (object) array( 'ID' => 9, 'post_type' => 'post', 'post_parent' => 0, 'post_mime_type' => '', 'post_status' => 'publish', 'post_password' => '' );
 maca_assert( Inventory::eligible( 7 ) && is_wp_error( Inventory::snapshot() ), 'Local eligibility never grants delivery.' );
 foreach ( array( 'draft', 'pending', 'future', 'private', 'trash' ) as $status ) {
 	$images[9]->post_status = $status;
@@ -135,3 +147,33 @@ unset( $grant['items'][111] );
 $grant['scope'] = 'other-site';
 update_option( $key, $grant );
 maca_assert( is_wp_error( Inventory::snapshot() ) && ! $GLOBALS['maca_http_requests'], 'No inventory across sites or implicit requests.' );
+
+// Restoration after a confirmed withdrawal: the older ID is no longer in the grant.
+$grant['scope'] = Bridge::lifecycle_scope();
+$grant['items'] = array( 14 => $pins[7] );
+update_option( $key, $grant );
+$wpdb->ids = array_map( 'strval', range( 510, 111 ) );
+foreach ( range( 112, 510 ) as $id ) {
+	$images[ $id ] = clone $images[14];
+	$images[ $id ]->post_password = 'protected';
+}
+$images[111]->post_parent = 9;
+$images[9]->post_password = '';
+$first = Inventory::snapshot();
+maca_assert( ! isset( $first['items']->{'111'} ) && 310 === ( $first['next_before_id'] ?? null ), 'The first window yields an exclusive history cursor, not a permanent cutoff.' );
+$images[511] = clone $images[14];
+$files[511] = $file;
+array_unshift( $wpdb->ids, '511' );
+$second = Inventory::snapshot( $first['next_before_id'] );
+maca_assert( 310 === $second['before_id'] && 209 === $second['next_before_id'] && isset( $second['items']->{'511'}, $second['items']->{'14'} ), 'History does not delay new uploads or evict old pins.' );
+$last = Inventory::snapshot( $second['next_before_id'] );
+maca_assert( 0 === $last['next_before_id'] && isset( $last['items']->{'111'}, $last['items']->{'511'}, $last['items']->{'14'} ), 'A restored older image is rediscovered before wrapping to the newest window.' );
+unset( $images[14] );
+$pruned = Inventory::snapshot( 310 );
+maca_assert( $pruned['prior_complete'] && ! isset( $pruned['items']->{'14'} ) && isset( $pruned['items']->{'511'} ), 'Deletion outside both discovery windows is still checked.' );
+$wpdb->fail_history = true;
+maca_assert( is_wp_error( Inventory::snapshot( 310 ) ), 'A failed historical query yields neither replacement nor progress.' );
+$wpdb->fail_history = false;
+$wpdb->last_error = '';
+maca_assert( is_wp_error( Inventory::snapshot( -1 ) ) && is_wp_error( Inventory::snapshot( 2147483648 ) ), 'Invalid history positions cannot change discovery.' );
+maca_assert( get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 'Walking history never writes grants or sends images.' );
