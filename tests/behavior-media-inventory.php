@@ -20,13 +20,16 @@ maca_reset_test_state();
 maca_seed_settings( true );
 $wpdb = new class {
 	public string $options = 'options';
-	public ?string $stored = null;
+	public array $stored = array();
 	public array $uncached = array();
-	public function prepare( $sql, $args ) { return $args; }
-	public function get_var( $key ) { return $this->stored ?? serialize( get_option( $key ) ); }
+	public function prepare( $sql, ...$args ) { return is_array( $args[0] ) ? $args[0] : $args; }
 	public function get_results( $ids ) {
 		$rows = array();
 		foreach ( $ids as $id ) {
+			if ( ! is_int( $id ) ) {
+				$rows[] = (object) array( 'option_name' => $id, 'option_value' => $this->stored[ $id ] ?? serialize( get_option( $id ) ) );
+				continue;
+			}
 			$post = $this->uncached[ $id ] ?? get_post( $id );
 			if ( $post ) { $rows[] = (object) ( array( 'ID' => $id ) + (array) $post ); }
 		}
@@ -100,9 +103,16 @@ foreach ( array( 'manage_options', 'upload_files', 'edit_post' ) as $deny ) {
 	maca_assert( is_wp_error( Inventory::snapshot() ), 'A missing capability cannot shrink the grant: ' . $deny );
 }
 $deny = '';
-$wpdb->stored = serialize( array_merge( $grant, array( 'generation' => str_repeat( 'b', 32 ) ) ) );
+$wpdb->stored[ $key ] = serialize( array_merge( $grant, array( 'generation' => str_repeat( 'b', 32 ) ) ) );
 maca_assert( is_wp_error( Inventory::snapshot() ), 'A cached grant cannot supersede a concurrent generation change.' );
-$wpdb->stored = null;
+$wpdb->stored = array();
+maca_set_site_knowledge_delivery_enabled( false );
+maca_assert( is_wp_error( Inventory::snapshot() ), 'Disabled consent blocks discovery even with valid prior pins.' );
+maca_set_site_knowledge_delivery_enabled( true );
+$settings_key = Npcink_Cloud_Addon_Settings::option_name();
+$wpdb->stored[ $settings_key ] = serialize( array_merge( get_option( $settings_key ), array( 'site_knowledge_delivery_enabled' => false ) ) );
+maca_assert( is_wp_error( Inventory::snapshot() ) && ! $GLOBALS['maca_http_requests'], 'A concurrent consent withdrawal cannot be hidden by a cached connection.' );
+$wpdb->stored = array();
 $wpdb->uncached[11] = clone $images[11];
 unset( $images[11] );
 maca_assert( is_wp_error( Inventory::snapshot() ), 'Missing cached attachment must agree with durable storage.' );

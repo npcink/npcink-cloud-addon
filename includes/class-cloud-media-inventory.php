@@ -41,7 +41,7 @@ final class Npcink_Cloud_Media_Inventory {
 	}
 
 	/** A stale object cache or a failed lookup must not turn into removal authority. */
-	private static function matches_storage( array $seen, array $grant ): bool {
+	private static function matches_storage( array $seen, array $grant, array $connection ): bool {
 		global $wpdb;
 		if ( $seen ) {
 			$slots = implode( ',', array_fill( 0, count( $seen ), '%d' ) );
@@ -63,8 +63,17 @@ final class Npcink_Cloud_Media_Inventory {
 				return false;
 			}
 		}
-		$stored = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) );
-		return ! self::database_failed() && serialize( $grant ) === $stored;
+		// Read both records in the same statement: consent can change without rotating the grant.
+		$name = Npcink_Cloud_Addon_Settings::option_name();
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name IN (%s, %s)",
+			$name, self::OPTION
+		) );
+		if ( self::database_failed() || ! is_array( $rows ) || 2 !== count( $rows ) ) {
+			return false;
+		}
+		$stored = array_column( $rows, 'option_value', 'option_name' );
+		return serialize( $grant ) === ( $stored[ self::OPTION ] ?? null ) && serialize( $connection ) === ( $stored[ $name ] ?? null );
 	}
 
 	/**
@@ -75,11 +84,15 @@ final class Npcink_Cloud_Media_Inventory {
 	 */
 	public static function snapshot() {
 		global $wpdb;
+		if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) || ! NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT
+			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' ) ) {
+			return new WP_Error( 'cloud_media_inventory_denied' );
+		}
+		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
+		$connection = get_option( Npcink_Cloud_Addon_Settings::option_name() );
 		$grant = get_option( self::OPTION );
 		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
-		if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI || ! defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) || ! NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT
-			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' )
-			|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+		if ( ! is_array( $connection ) || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
 			|| ( $grant['scope'] ?? null ) !== $scope || ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] )
 			|| ! is_array( $grant['items'] ?? null ) || count( $grant['items'] ) > self::LIMIT
 			|| ( $grant['items'] && ! Npcink_Cloud_Native_Media_Transport::available() ) ) {
@@ -121,7 +134,7 @@ final class Npcink_Cloud_Media_Inventory {
 				++$skip;
 			}
 		}
-		if ( ! self::matches_storage( $seen, $grant ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
+		if ( ! self::matches_storage( $seen, $grant, $connection ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
 			return new WP_Error( 'cloud_media_inventory_changed' );
 		}
 		return array(
