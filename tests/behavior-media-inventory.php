@@ -19,6 +19,8 @@ function get_post( $id ) {
 function get_attached_file( $id, $raw ) { return $GLOBALS['files'][ $id ] ?? ''; }
 function wp_get_upload_dir() { return array( 'basedir' => realpath( sys_get_temp_dir() ) . ( $GLOBALS['upload_suffix'] ?? '' ) ); }
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
+function maybe_serialize( $value ) { return is_array( $value ) ? serialize( $value ) : $value; }
+function wp_get_attachment_metadata( $id, $raw ) { return $GLOBALS['thumbnail_meta'][ $id ] ?? false; }
 function get_post_mime_type( $id ) { return 'image/png'; }
 function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 maca_reset_test_state();
@@ -31,12 +33,23 @@ $wpdb = new class {
 	public array $stored = array();
 	public array $uncached = array();
 	public function prepare( $sql, ...$args ) {
+		if ( str_contains( $sql, 'SELECT meta_key, meta_value' ) ) { return array( 'attachment' => $args[0] ); }
 		if ( str_contains( $sql, 'FROM postmeta' ) ) { return array( 'meta' => $args[0] ); }
 		if ( str_contains( $sql, 'ORDER BY ID DESC' ) ) { return vsprintf( $sql, $args ); }
 		return is_array( $args[0] ) ? $args[0] : $args;
 	}
 	public function get_results( $ids ) {
 		$rows = array();
+		if ( isset( $ids['attachment'] ) ) {
+			$id = $ids['attachment'];
+			if ( isset( $GLOBALS['thumbnail_meta'][ $id ] ) ) {
+				$rows[] = (object) array( 'meta_key' => '_wp_attachment_metadata', 'meta_value' => serialize( $GLOBALS['thumbnail_meta'][ $id ] ) );
+			}
+			foreach ( $this->paths[ $id ] ?? array( $GLOBALS['files'][ $id ] ) as $path ) {
+				$rows[] = (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => $path );
+			}
+			return $rows;
+		}
 		if ( isset( $ids['meta'] ) ) {
 			if ( $this->fail_meta ) { $this->last_error = 'offline'; return array(); }
 			foreach ( $ids['meta'] as $id ) {
@@ -279,3 +292,46 @@ $grant['items'] = array();
 update_option( $key, $grant );
 $retry = Inventory::snapshot( 1800, range( 1001, 1100 ) );
 maca_assert( 100 === count( (array) $retry['items'] ) && 1800 === $retry['next_before_id'], 'A lost full page cannot create a second oversized recovery set or skip history.' );
+
+// Large-to-large replacement is only a proposal. It must not stall unrelated additions.
+$folder = realpath( sys_get_temp_dir() ) . '/inventory-size-' . bin2hex( random_bytes( 6 ) );
+mkdir( $folder, 0700 );
+$upload_suffix = '/' . basename( $folder );
+register_shutdown_function( static function () use ( $folder ) {
+	foreach ( glob( $folder . '/*' ) as $image_file ) { unlink( $image_file ); }
+	rmdir( $folder );
+} );
+$picture = static function ( $id, $name, $color, $compression ) use ( $folder, $wpdb, &$files, &$thumbnail_meta ) {
+	$files[ $id ] = $path = $folder . '/' . $name . '.png';
+	$sub = $folder . '/' . $name . '-768x384.png';
+	$master = imagecreatetruecolor( 3000, 1500 );
+	imagefill( $master, 0, 0, $color );
+	imagepng( $master, $path, $compression );
+	touch( $path, time() - 10 );
+	imagepng( imagescale( $master, 768, 384 ), $sub );
+	$wpdb->paths[ $id ] = array( basename( $path ) );
+	$thumbnail_meta[ $id ] = array(
+		'file' => basename( $path ), 'width' => 3000, 'height' => 1500, 'filesize' => filesize( $path ),
+		'sizes' => array( 'medium_large' => array( 'file' => basename( $sub ), 'width' => 768, 'height' => 384, 'mime-type' => 'image/png', 'filesize' => filesize( $sub ) ) ),
+	);
+};
+$images[7] = clone $images[1001];
+$images[8] = clone $images[7];
+$wpdb->ids = array( '7' );
+$picture( 7, 'first', 0xff0000, 0 );
+$proposal = Inventory::snapshot();
+maca_assert( filesize( $files[7] ) > 8388608 && isset( $proposal['items']->{'7'} ), 'A real uncompressed PNG can use a verified full-frame size.' );
+$grant['items'] = (array) $proposal['items'];
+update_option( $key, $grant );
+$picture( 8, 'other', 0x0000ff, 6 );
+$wpdb->ids = array( '8', '7' );
+$picture( 7, 'second', 0x00ff00, 0 );
+$media_class = Npcink_Cloud_Native_Media_Transport::class;
+$media_class::file_meta_changed( 1, 7, '_wp_attached_file' );
+$media_class::check_files();
+maca_assert( is_wp_error( $media_class::deliver( 7, false, 'old-authorization' ) ) && ! $GLOBALS['maca_http_requests'], 'The old grant cannot send or withdraw the proposed replacement.' );
+foreach ( array( 1, 2 ) as $pass ) {
+	$proposal = Inventory::snapshot();
+	maca_assert( ! is_wp_error( $proposal ) && isset( $proposal['items']->{'8'} ) && $proposal['items']->{'7'}['sha256'] !== $grant['items'][7]['sha256'], 'A verified new large master and another addition are both discoverable: ' . $pass );
+}
+maca_assert( get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 'Only the paired host may adopt the replacement.' );

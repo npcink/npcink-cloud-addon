@@ -118,7 +118,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** No paths, URLs or user-supplied image bytes accepted. */
-	private static function source( int $id, ?array $pin, ?string &$observed_file = null ): string {
+	private static function source( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): string {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
@@ -133,23 +133,172 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		return self::pinned_file( $id, $pin, $observed_file );
+		return self::pinned_file( $id, $pin, $observed_file, $source, $normalized ) ?? '';
 	}
 
-	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null ): string {
+	/** Null means unavailable, not a proven replacement permitting a withdrawal. */
+	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null, ?string &$source = null, ?string &$normalized = null ): ?string {
 		$file = get_attached_file( $id, true );
 		$base = wp_get_upload_dir()['basedir'] ?? '';
 		if ( ! $file || ! $base || wp_is_stream( $file ) || wp_is_stream( $base ) ) {
-			return '';
+			return null;
 		}
 		$observed_file = $file;
 		$root = realpath( $base );
 		$path = realpath( $file );
 		if ( ! $root || ! $path || ! str_starts_with( $path, $root . DIRECTORY_SEPARATOR ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+			return null;
+		}
+		clearstatcache( true, $path );
+		$stat = @stat( $path );
+		if ( ! $stat ) {
+			return null;
+		}
+		// Old pins are exact original-file digests. For a large primary, read only a
+		// bounded header and never feed the primary to GD.
+		$direct = $stat['size'] <= 8388608;
+		$bytes = @file_get_contents( $path, false, null, 0, $direct ? 8388609 : 65536 );
+		if ( ! $bytes || strlen( $bytes ) !== ( $direct ? $stat['size'] : 65536 ) ) {
+			return null;
+		}
+		$primary = hash( 'sha256', $bytes );
+		if ( ! $direct ) {
+			$primary = hash( 'sha256', serialize( array( $path, $stat['dev'], $stat['ino'], $stat['size'], $stat['mtime'], $primary ) ) );
+		}
+		if ( $pin && $direct && $pin['source'] === $primary ) {
+			return $bytes;
+		}
+		// Reconstruct the approved input kind from the primary alone. A missing
+		// sibling cannot masquerade as a replacement of the master.
+		$sizes = array( 'medium_large', 'large' );
+		if ( $pin ) {
+			$sizes = array_filter( $sizes, static fn( $name ) => self::size_pin( $primary, $name, $pin['sha256'] ) === $pin['source'] );
+			if ( ! $sizes ) {
+				// Stat drift is not a content comparison. Require a complete primary
+				// read and an unambiguous durable binding before declaring replacement.
+				if ( ! $direct ) {
+					// Inventory alone may propose a different, durably verified JPEG.
+					// Neither delivery nor a metadata hook may use this as authority.
+					$source = 'large_version_changed';
+					return null;
+				}
+				if ( ! self::matches_attachment( $id, $path, $root, wp_get_attachment_metadata( $id, true ) ) ) {
+					return null;
+				}
+				$source = 'replaced';
+				return '';
+			}
+		}
+		$input = self::intermediate( $id, $path, $root, $stat, $bytes, $sizes, $name );
+		if ( null === $input || ( $pin && '' === $input ) ) {
+			return null;
+		}
+		if ( '' !== $input ) {
+			$jpeg = self::thumbnail( $id, $input );
+			if ( ! $jpeg || ( $pin && hash( 'sha256', $jpeg ) !== $pin['sha256'] ) ) {
+				return null;
+			}
+			$normalized = $jpeg;
+			$source = self::size_pin( $primary, $name, hash( 'sha256', $jpeg ) );
+			return $input;
+		}
+		$source = $primary;
+		return $direct ? $bytes : null;
+	}
+
+	private static function size_pin( string $primary, string $name, string $jpeg ): string {
+		return hash( 'sha256', 'wp-size-v1:' . $primary . ':' . $name . ':' . $jpeg );
+	}
+
+	/** Confirm the unfiltered attachment and sizes against unique durable rows. */
+	private static function matches_attachment( int $id, string $path, string $root, $meta ): bool {
+		global $wpdb;
+		if ( ! empty( $wpdb->last_error ) || ( false !== $meta && ! is_array( $meta ) ) ) {
+			return false;
+		}
+		$relative = substr( $path, strlen( $root ) + 1 );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('_wp_attached_file','_wp_attachment_metadata')", $id
+		) );
+		$stored = array_column( $rows ?? array(), 'meta_value', 'meta_key' );
+		if ( $wpdb->last_error || count( $stored ) !== count( $rows ?? array() )
+			|| ! in_array( $stored['_wp_attached_file'] ?? null, array( $path, $relative ), true ) ) {
+			return false;
+		}
+		return false === $meta ? 1 === count( $stored ) : ( ( $meta['file'] ?? null ) === $relative
+			&& ( $stored['_wp_attachment_metadata'] ?? null ) === maybe_serialize( $meta ) );
+	}
+
+	/** Only standard, uncropped siblings of the current local attachment are candidates. */
+	private static function intermediate( int $id, string $path, string $root, array $stat, string $header, array $sizes, ?string &$chosen ): ?string {
+		global $wpdb;
+		$meta = wp_get_attachment_metadata( $id, true );
+		if ( ! empty( $wpdb->last_error ) ) {
+			return null;
+		}
+		$relative = substr( $path, strlen( $root ) + 1 );
+		if ( ! is_array( $meta ) || ( $meta['file'] ?? null ) !== $relative || ( $meta['filesize'] ?? null ) !== $stat['size']
+			|| ! is_array( $meta['sizes'] ?? null ) || $stat['nlink'] !== 1 ) {
 			return '';
 		}
-		$bytes = file_get_contents( $path, false, null, 0, 8388609 );
-		return is_string( $bytes ) && strlen( $bytes ) <= 8388608 && ( null === $pin || hash( 'sha256', $bytes ) === $pin['source'] ) ? $bytes : '';
+		$info = $header ? @getimagesizefromstring( $header ) : false;
+		if ( ! $info || $info[0] !== ( $meta['width'] ?? null ) || $info[1] !== ( $meta['height'] ?? null )
+			|| $info['mime'] !== get_post_mime_type( $id ) || max( $info[0], $info[1] ) <= 768 ) {
+			return '';
+		}
+		foreach ( $sizes as $name ) {
+			$row = $meta['sizes'][ $name ] ?? null;
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$w = $row['width'] ?? null;
+			$h = $row['height'] ?? null;
+			if ( ! is_int( $w ) || ! is_int( $h ) || min( $w, $h ) <= 0 || max( $w, $h ) < 768 || max( $w, $h ) > 1024
+				|| $w > $info[0] || $h > $info[1] || abs( $w * $info[1] - $h * $info[0] ) > max( $info[0], $info[1] ) / 2
+				|| ( $row['mime-type'] ?? null ) !== $info['mime'] ) {
+				continue;
+			}
+			$stem = pathinfo( $path, PATHINFO_FILENAME );
+			$ext = pathinfo( $path, PATHINFO_EXTENSION );
+			$suffix = "-{$w}x{$h}." . $ext;
+			$filename = $row['file'] ?? null;
+			if ( $filename !== $stem . $suffix ) {
+				// Core can generate sizes from the original before assigning -scaled.
+				$original = substr( $stem, 0, -7 );
+				if ( ! str_ends_with( $stem, '-scaled' ) || ! $original || ( $meta['original_image'] ?? null ) !== $original . '.' . $ext
+					|| $filename !== $original . $suffix ) {
+					continue;
+				}
+			}
+			$sub = dirname( $path ) . DIRECTORY_SEPARATOR . $filename;
+			clearstatcache( true, $sub );
+			$child = @lstat( $sub );
+			if ( ! $child || ! is_file( $sub ) || realpath( $sub ) !== $sub || $child['nlink'] !== 1
+				|| $child['mtime'] <= $stat['mtime'] || $child['size'] > 8388608 || ( $row['filesize'] ?? null ) !== $child['size'] ) {
+				continue;
+			}
+			$bytes = @file_get_contents( $sub, false, null, 0, 8388609 );
+			$size = $bytes ? @getimagesizefromstring( $bytes ) : false;
+			if ( ! $size || $size[0] !== $w || $size[1] !== $h || $size['mime'] !== $info['mime'] || strlen( $bytes ) !== $child['size'] ) {
+				continue;
+			}
+			if ( ! self::matches_attachment( $id, $path, $root, $meta ) ) {
+				return null;
+			}
+			clearstatcache( true, $path );
+			clearstatcache( true, $sub );
+			foreach ( array( $path => $stat, $sub => $child ) as $file => $before ) {
+				$after = @lstat( $file );
+				foreach ( array( 'dev', 'ino', 'size', 'mtime', 'ctime', 'nlink' ) as $field ) {
+					if ( ! $after || $before[ $field ] !== $after[ $field ] ) {
+						return null;
+					}
+				}
+			}
+			$chosen = $name;
+			return $bytes;
+		}
+		return '';
 	}
 
 	/** @return int[]|WP_Error Ordered, currently readable attachments only. */
@@ -180,16 +329,25 @@ final class Npcink_Cloud_Native_Media_Transport {
 		if ( null === $generation || $id < 1 || $id > 2147483647 ) {
 			return null;
 		}
-		$bytes = self::source( $id, null, $observed_file );
+		$prior = $pins[ $id ] ?? null;
+		if ( $prior ) {
+			$known = self::source( $id, $prior, $observed_file, $state );
+			if ( '' !== $known ) {
+				$size = @getimagesizefromstring( $known );
+				return $size && $size['mime'] === get_post_mime_type( $id ) ? $prior : null;
+			}
+			if ( 'replaced' !== $state && 'large_version_changed' !== $state ) {
+				return null;
+			}
+		}
+		$bytes = self::source( $id, null, $observed_file, $source, $normalized );
 		if ( '' === $bytes ) {
 			return null;
 		}
-		$source = hash( 'sha256', $bytes );
-		$size = @getimagesizefromstring( $bytes );
-		if ( $size && ( $pins[ $id ]['source'] ?? null ) === $source && $size['mime'] === get_post_mime_type( $id ) ) {
-			return $pins[ $id ];
+		$jpeg = $normalized ?? self::thumbnail( $id, $bytes );
+		if ( $prior && 'large_version_changed' === $state && ( ! $normalized || hash( 'sha256', $jpeg ) === $prior['sha256'] ) ) {
+			return null; // A changed stat or path alone is not evidence of new image content.
 		}
-		$jpeg = self::thumbnail( $id, $bytes );
 		return '' === $jpeg ? null : array( 'source' => $source, 'sha256' => hash( 'sha256', $jpeg ) );
 	}
 
@@ -318,7 +476,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return is_wp_error( $rows ) ? $rows : true;
 		}
 		$settings = Npcink_Cloud_Addon_Settings::get_settings();
-		$jpeg = self::thumbnail( $id, self::source( $id, $pin ) );
+		$bytes = self::source( $id, $pin, $observed, $version, $normalized );
+		$jpeg = $normalized ?? self::thumbnail( $id, $bytes );
 		if ( ! $jpeg || hash( 'sha256', $jpeg ) !== $pin['sha256'] || ! self::can_send( $id, $pin, $scope, $generation, $settings ) ) {
 			return new WP_Error( 'cloud_media_source_changed' );
 		}

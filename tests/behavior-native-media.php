@@ -27,7 +27,10 @@ function do_action( $hook, ...$args ) { $GLOBALS['fired'][] = array( $hook, $arg
 // Independent durable view allows simulation of stale request-local option caches.
 $wpdb = new class {
 	public $options = 'wp_options';
+	public $postmeta = 'wp_postmeta';
+	public $last_error = '';
 	public function prepare( $query, ...$names ) {
+		if ( str_contains( $query, 'FROM wp_postmeta' ) ) { return array( 'attachment' => $names[0] ); }
 		if ( str_starts_with( $query, 'UPDATE' ) ) {
 			maca_assert( str_contains( $query, 'HEX(option_value) = HEX(%s)' ), 'Fallback requires a byte-exact manifest match.' );
 		}
@@ -48,6 +51,15 @@ $wpdb = new class {
 		return 1;
 	}
 	public function get_results( $names ) {
+		if ( isset( $names['attachment'] ) ) {
+			if ( ! empty( $GLOBALS['fail_thumbnail_once'] ) ) { $GLOBALS['fail_thumbnail_once'] = false; return array(); }
+			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ] ?? false;
+			if ( false === $meta ) {
+				return array( (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => basename( $GLOBALS['test_file'] ) ) );
+			}
+			return array( (object) array( 'meta_key' => '_wp_attached_file', 'meta_value' => $meta['file'] ?? '' ),
+				(object) array( 'meta_key' => '_wp_attachment_metadata', 'meta_value' => serialize( $meta ) ) );
+		}
 		$rows = array();
 		foreach ( $names as $name ) {
 			$value = $GLOBALS['durable'][ $name ] ?? get_option( $name );
@@ -60,6 +72,7 @@ $wpdb = new class {
 };
 function wp_get_upload_dir() { return array( 'basedir' => dirname( $GLOBALS['test_file'] ) ); }
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
+function wp_get_attachment_metadata( $id, $raw ) { return $GLOBALS['thumbnail_meta'][ $id ] ?? false; }
 function get_post_mime_type( $id ) { return 'image/png'; }
 function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 function receipt( $action, $rows, $extra = array() ) {
@@ -227,6 +240,156 @@ if ( 'placeholder' !== $jpeg ) {
 	$maca_http_response_queue[] = $upload;
 	$maca_http_response_queue[] = receipt( 'index', array( $row ) );
 	maca_assert( true === Media::deliver( 7, false, 'continue2', true ) && 'admin_continue' === json_decode( end( $maca_http_requests )['args']['body'], true )['input']['operation_source'], 'Explicit host continuation keeps thumbnail grant checks.' );
+}
+if ( 'placeholder' !== $jpeg ) {
+	$prior_file = $test_file;
+	$folder = sys_get_temp_dir() . '/npcink-size-' . bin2hex( random_bytes( 6 ) );
+	mkdir( $folder, 0700 );
+	$test_file = $folder . '/shot.png';
+	$sub = $folder . '/shot-768x384.png';
+	register_shutdown_function( static function () use ( $folder ) {
+		foreach ( glob( $folder . '/*' ) as $file ) { unlink( $file ); }
+		rmdir( $folder );
+	} );
+	$full = imagecreatetruecolor( 1600, 800 );
+	imagepng( $full, $test_file );
+	touch( $test_file, time() - 5 );
+	$size_image = imagecreatetruecolor( 768, 384 );
+	imagefill( $size_image, 0, 0, 0xffffff );
+	imagepng( $size_image, $sub );
+	$media_posts[71] = clone $media_posts[7];
+	$original_pin = Media::fingerprint( 71 );
+	$meta = array( 'width' => 1600, 'height' => 800, 'file' => 'shot.png', 'filesize' => filesize( $test_file ), 'sizes' => array(
+		'medium_large' => array( 'file' => basename( $sub ), 'width' => 768, 'height' => 384, 'mime-type' => 'image/png', 'filesize' => filesize( $sub ) ),
+	) );
+	$thumbnail_meta[71] = $meta;
+	$small_pin = Media::fingerprint( 71 );
+	maca_assert( $original_pin && $small_pin && $original_pin['sha256'] !== $small_pin['sha256'], 'Prefer the available full-frame size; no GD decode of the black master.' );
+	$approved = $grant;
+	$approved['items'][71] = $original_pin;
+	update_option( 'npcink_cloud_native_media_scope', $approved );
+	maca_assert( $original_pin === Media::fingerprint( 71 ), 'Existing original pin remains valid after WordPress generates a size.' );
+	$approved['items'][71] = $small_pin;
+	update_option( 'npcink_cloud_native_media_scope', $approved );
+	$before_lost = count( $maca_http_requests );
+	rename( $sub, $sub . '.held' );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( null === Media::fingerprint( 71 ) && count( $maca_http_requests ) === $before_lost, 'A missing approved size cannot trigger original fallback or revoke a readable master.' );
+	rename( $sub . '.held', $sub );
+	$fail_thumbnail_once = true;
+	maca_assert( null === Media::fingerprint( 71 ) && ! $fail_thumbnail_once, 'A single failed SQL check aborts this inventory without reselecting.' );
+	maca_assert( Media::fingerprint( 71 ) === $small_pin, 'Clean observation restores the same approved size.' );
+	$right_file = $test_file;
+	$test_file = $folder . '/other.png';
+	imagepng( $size_image, $test_file );
+	Media::file_meta_changed( 1, 71, '_wp_attached_file' );
+	Media::check_files();
+	maca_assert( null === Media::fingerprint( 71 ) && count( $maca_http_requests ) === $before_lost, 'A stale cached master path cannot withdraw or replace a durable pin.' );
+	$test_file = $right_file;
+	$black = file_get_contents( $test_file );
+	imagefill( $full, 0, 0, 0xff0000 );
+	imagepng( $full, $test_file );
+	clearstatcache();
+	$thumbnail_meta[71]['filesize'] = filesize( $test_file );
+	touch( $sub, filemtime( $test_file ) );
+	$red_pin = Media::fingerprint( 71 );
+	maca_assert( $red_pin && $red_pin['source'] === hash_file( 'sha256', $test_file ) && $red_pin['sha256'] !== $small_pin['sha256'], 'A same-second primary replacement cannot inherit a stale approved derivative.' );
+	file_put_contents( $test_file, $black );
+	touch( $test_file, time() - 5 );
+	$thumbnail_meta[71] = $meta;
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	$scaled = $folder . '/shot-scaled.png';
+	rename( $test_file, $scaled );
+	$test_file = $scaled;
+	$thumbnail_meta[71]['file'] = 'shot-scaled.png';
+	$thumbnail_meta[71]['original_image'] = 'other.png';
+	maca_assert( $original_pin === Media::fingerprint( 71 ), 'An unrelated original name cannot authorize the unsuffixed size.' );
+	$thumbnail_meta[71]['original_image'] = 'shot.png';
+	maca_assert( $small_pin === Media::fingerprint( 71 ), 'Core -scaled master accepts the original stem when metadata agrees.' );
+	$test_file = $folder . '/shot.png';
+	rename( $scaled, $test_file );
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	foreach ( array( 'file' => '../shot-768x384.png', 'width' => 360, 'height' => 768, 'mime-type' => 'image/jpeg', 'filesize' => 10 ) as $field => $bad ) {
+		$thumbnail_meta[71] = $meta;
+		$thumbnail_meta[71]['sizes']['medium_large'][ $field ] = $bad;
+		maca_assert( $original_pin === Media::fingerprint( 71 ), 'Unusable derivative falls back safely: ' . $field );
+	}
+	$thumbnail_meta[71] = $meta;
+	$copy = $folder . '/foreign.png';
+	rename( $sub, $copy );
+	symlink( $copy, $sub );
+	maca_assert( $original_pin === Media::fingerprint( 71 ), 'A symlink cannot be a sibling thumbnail.' );
+	unlink( $sub );
+	rename( $copy, $sub );
+	$stored_thumbnail = array();
+	maca_assert( null === Media::fingerprint( 71 ), 'A stale metadata cache cannot authorize either source.' );
+	unset( $stored_thumbnail );
+	unset( $thumbnail_meta[71] );
+	$handle = fopen( $test_file, 'ab' );
+	ftruncate( $handle, 8388608 );
+	fclose( $handle );
+	maca_assert( null !== Media::fingerprint( 71 ), 'Exactly 8 MiB remains an allowed direct input.' );
+	$handle = fopen( $test_file, 'ab' );
+	ftruncate( $handle, 8388609 );
+	fclose( $handle );
+	maca_assert( null === Media::fingerprint( 71 ), 'One byte above the original-file limit needs a safe size.' );
+	$thumbnail_meta[71] = $meta;
+	$handle = fopen( $test_file, 'ab' );
+	ftruncate( $handle, 12 * 1024 * 1024 );
+	fclose( $handle );
+	clearstatcache();
+	$thumbnail_meta[71]['filesize'] = filesize( $test_file );
+	touch( $sub, filemtime( $test_file ) - 2 );
+	maca_assert( null === Media::fingerprint( 71 ), 'No stale thumbnail or direct fallback above 8 MiB.' );
+	touch( $sub, filemtime( $test_file ) );
+	maca_assert( null === Media::fingerprint( 71 ), 'Ambiguous same-second sizes cannot admit oversized originals.' );
+	touch( $sub, filemtime( $test_file ) + 1 );
+	$large_pin = Media::fingerprint( 71 );
+	maca_assert( $large_pin && $large_pin['sha256'] === $small_pin['sha256'] && $large_pin['source'] !== $small_pin['source'], '12 MiB master uses the same bounded JPEG with a new source version.' );
+	$approved['items'][71] = $large_pin;
+	update_option( 'npcink_cloud_native_media_scope', $approved );
+	$denied = 'edit_post';
+	maca_assert( null === Media::fingerprint( 71 ), 'Derived pin still requires edit permission.' );
+	$denied = '';
+	$start = count( $maca_http_requests );
+	chmod( $test_file, 0640 );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( $start === count( $maca_http_requests ) && $large_pin === Media::fingerprint( 71 ), 'Permission changes alone do not replace a large master.' );
+	$old_time = filemtime( $test_file );
+	touch( $test_file, $old_time - 2 );
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( $start === count( $maca_http_requests ) && null === Media::fingerprint( 71 ), 'Large-file stat drift holds delivery without automatic withdrawal or a new pin.' );
+	touch( $test_file, $old_time );
+	$stored_thumbnail = array();
+	Media::file_meta_changed( 1, 71, '_wp_attachment_metadata' );
+	Media::check_files();
+	maca_assert( $start === count( $maca_http_requests ), 'A failed metadata check cannot revoke an older image.' );
+	unset( $stored_thumbnail );
+	$thumb_artifact = $artifact;
+	ob_start(); imagejpeg( $size_image, null, 85 ); $thumb_bytes = ob_get_clean();
+	$thumb_bytes = preg_replace( '/\xff\xfe..CREATOR: gd-jpeg[^\xff]*/s', '', $thumb_bytes );
+	$thumb_artifact['filesize_bytes'] = strlen( $thumb_bytes );
+	$thumb_artifact['width'] = 768;
+	$thumb_artifact['height'] = 384;
+	$thumb_artifact['checksum'] = 'sha256:' . $large_pin['sha256'];
+	$thumb_response = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $thumb_artifact ) );
+	$maca_http_response_queue[] = $thumb_response;
+	$maca_http_response_queue[] = receipt( 'index', array( array( 'attachment_id' => 71, 'sha256' => $large_pin['sha256'] ) ) );
+	maca_assert( true === Media::deliver( 71, false, 'size_reuse' ) && count( $maca_http_requests ) === $start + 2, 'Oversized master: bounded derivative upload and signed index.' );
+	$maca_http_response_queue[] = static function () use ( $sub, $thumb_response ) { unlink( $sub ); return $thumb_response; };
+	maca_assert( is_wp_error( Media::deliver( 71, false, 'size_race' ) ) && count( $maca_http_requests ) === $start + 3, 'Lost derivative after upload prevents execution.' );
+	maca_assert( null === Media::fingerprint( 71 ), 'Missing derivative does not decode the oversized attachment.' );
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	// Use a valid oversized pixel header without allocating a large raster in CI.
+	$png = file_get_contents( $test_file, false, null, 0, 64 );
+	$png = substr_replace( $png, pack( 'NN', 6000, 4000 ), 16, 8 );
+	file_put_contents( $test_file, $png );
+	unset( $thumbnail_meta[71] );
+	maca_assert( null === Media::fingerprint( 71 ), 'No direct decoding for a 24 MP source.' );
+	$test_file = $prior_file;
 }
 $before = count( $maca_http_requests );
 foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
