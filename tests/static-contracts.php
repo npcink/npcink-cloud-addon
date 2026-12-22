@@ -1774,7 +1774,7 @@ maca_assert(
 	&& false !== strpos( $settings_page, 'target="_blank" rel="noopener noreferrer"' )
 	&& false !== strpos( $settings_page, '<details class="npcink-cloud-endpoint-advanced npcink-cloud-fold npcink-cloud-fold--bottom">' )
 	&& false !== strpos( $settings_page, 'Advanced settings' )
-	&& false !== strpos( $settings_page, 'Usually not needed' )
+	&& false !== strpos( $settings_page, 'Connect through your browser instead' )
 	&& false !== strpos( $settings_page, 'Authorize with this endpoint' )
 	&& false !== strpos( $settings_page, 'formtarget="_blank"' )
 	&& false === strpos( $settings_page, 'This does not manage Cloud sites, keys, billing, models, router, workflows, or runtime policy.' )
@@ -1783,7 +1783,7 @@ maca_assert(
 	&& false !== strpos( $admin_css, 'max-width: 720px' )
 	&& false !== strpos( $admin_css, '.npcink-cloud-endpoint-advanced__body' )
 	&& false !== strpos( $admin_css, 'border-left: 0' )
-	&& false !== strpos( $admin_surface_standard, 'folded `Advanced connection /' )
+	&& false !== strpos( $admin_surface_standard, '`Developer settings`' )
 	&& false !== strpos( $admin_surface_standard, 'must not save partial credentials before' )
 	&& false !== strpos( $admin_surface_standard, 'open in a new browser tab' )
 	&& false !== strpos( $admin_surface_standard, 'must not manage Cloud sites, keys, billing, models' ),
@@ -1874,7 +1874,7 @@ maca_assert(
 	&& false === strpos( $settings_page, 'Site ID' )
 	&& false === strpos( $settings_page, 'Key ID' )
 	&& false !== strpos( $settings_page, 'Recovery code' )
-	&& false !== strpos( $settings_page, 'Leave blank to keep it unchanged.' )
+	&& false === strpos( $settings_page, 'Leave blank to keep it unchanged.' )
 	&& false === strpos( $settings_page, 'JSON key' )
 	&& false === strpos( $settings_page, 'revoke' ),
 	'Settings page exposes account-owned Free and local-disconnect boundaries beside Cloud-side change actions without showing split credential identifiers or key-management controls, and disconnect remembers Cloud Base URL for reconnect.'

@@ -589,6 +589,31 @@ maca_assert(
 
 maca_reset_test_state();
 maca_seed_settings( false );
+( static function (): void {
+	$render = static function ( string $tab ): string {
+		$_GET['tab'] = $tab;
+		ob_start();
+		Npcink_Cloud_Settings_Page::render();
+		return (string) ob_get_clean();
+	};
+	foreach ( array( false, true ) as $verified ) {
+		maca_reset_test_state();
+		if ( $verified ) { maca_seed_settings( true ); }
+		$normal = $render( $verified ? 'connection' : 'connect' );
+		maca_assert( str_contains( $normal, 'tab=developer' ) && ! str_contains( $normal, 'type="password"' ) && ! str_contains( $normal, 'type="url"' ), 'Normal connection offers only a developer link, not credential fields.' );
+		$dom = new DOMDocument();
+		@$dom->loadHTML( $render( 'developer' ) );
+		$xpath = new DOMXPath( $dom );
+		maca_assert( 1 === $xpath->query( '//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_save"]][.//input[@name="base_url" and @required]]//input[@name="api_key" and @type="password" and @value="" and @required]' )->length
+			&& 1 === $xpath->query( '//details[not(@open)]//form[input[@name="_wpnonce" and @value="nonce-npcink_cloud_addon_start_custom_auth"]][not(.//input[@name="api_key"])]//input[@name="self_hosted_base_url"]' )->length
+			&& ! $GLOBALS['maca_http_requests'], 'Developer: independent manual and browser authorization forms, no secret prefill or HTTP.' );
+	}
+	$GLOBALS['maca_manage_options'] = false;
+	maca_assert( '' === $render( 'developer' ), 'Developer: direct link still requires manage_options.' );
+	unset( $_GET['tab'], $GLOBALS['maca_manage_options'] );
+	maca_reset_test_state();
+	maca_seed_settings( false );
+} )();
 $failed_settings = Npcink_Cloud_Addon_Settings::get_settings();
 $failed_settings['last_verification_error'] = 'Cloud connection failed once.';
 Npcink_Cloud_Addon_Settings::write_settings( $failed_settings );
@@ -608,10 +633,10 @@ Npcink_Cloud_Settings_Page::render();
 $recovery_html = (string) ob_get_clean();
 unset( $_GET['tab'] );
 maca_assert(
-	str_contains( $recovery_html, 'Check again' ) && str_contains( $recovery_html, 'Recovery code' )
-	&& str_contains( $recovery_html, 'Service address' ) && ! str_contains( $recovery_html, 'npcink-cloud-timeout' )
+	str_contains( $recovery_html, 'Check again' ) && str_contains( $recovery_html, 'Developer settings' )
+	&& ! str_contains( $recovery_html, 'Service address' ) && ! str_contains( $recovery_html, 'npcink-cloud-timeout' )
 	&& ! str_contains( $recovery_html, 'configured_unavailable' ) && ! str_contains( $recovery_html, 'Cloud connection failed once.' ),
-	'Connection recovery retains manual authorization without technical failure details or timeout tuning.'
+	'Connection recovery links to developer settings without technical failure details or timeout tuning.'
 );
 
 maca_reset_test_state();

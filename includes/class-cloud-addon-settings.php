@@ -311,6 +311,10 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 					);
 				}
 				if ( $base_url !== (string) $next['base_url'] ) {
+					// Endpoint-only authorization omits api_key. A save must never reuse a key at another address.
+					if ( array_key_exists( 'api_key', $payload ) && '' === $payload['api_key'] ) {
+						return new WP_Error( 'invalid_cloud_api_key', __( 'Enter a recovery code for the new service address.', 'npcink-cloud-addon' ) );
+					}
 					$next['verified'] = false;
 					$next['verified_at'] = '';
 					$next['last_verification_error'] = '';

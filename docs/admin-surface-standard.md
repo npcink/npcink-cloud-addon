@@ -47,12 +47,10 @@ Cloud Base URL must use HTTPS except for exact local development hosts
 (`localhost`, `127.0.0.1`, or `::1`) when WordPress explicitly reports the
 local environment (or the local-development constant opts in). The environment default is
 `http://localhost:8010/` for local WordPress environments and
-`https://cloud.npc.ink/` otherwise. Manual Base URL and Cloud API Key wrapper
-entry belong in `Connection Management > Manual fallback` as a recovery
-fallback for local debugging or authorization outages.
-
-The default `Connect` view may expose one folded `Advanced connection /
-Self-hosted Cloud endpoint` entry. That entry only changes the authorization target for a
+`https://cloud.npc.ink/` otherwise. Manual address and recovery code entry live only in
+`Developer settings`, linked from Connect and Connection for administrators.
+A changed address cannot reuse an existing key. The separate folded browser
+authorization form changes only the authorization target for a
 compatible Npcink Cloud deployment; it must not save partial credentials before
 authorization completes and must not manage Cloud sites, keys, billing, models,
 router, workflows, or runtime policy.
@@ -187,7 +185,7 @@ Do not reintroduce separate `Site Knowledge`, or `Runtime Runs` top-level tabs.
   JS/no-JS confirmation and nonce checks, and distinguish disconnect in red.
 - Rechecking returns to its originating Checks or Connection tab; only those
   two local return destinations are accepted.
-- Verified connections have one management disclosure. Manual recovery is for unverified connections only.
+- Verified connections have one management disclosure. Manual recovery is available via Developer settings regardless of verification.
   No new options, transport calls, or control-plane ownership are introduced.
 
 ## Content Exclusions (2026-11-04)
@@ -457,7 +455,7 @@ second local or cloud control plane.
 - The knowledge exclusion entry distinguishes confirmed excluded items from
   pending exclusion/restore intents. Search explains the effect on Cloud knowledge
   and preservation of WordPress content. Filters remain closed unless active.
-- Connection shows status and account together. Verification time belongs inside management. Only unverified connections offer the manual recovery form. Disconnect remains last in management with its confirmation safeguards.
+- Connection shows status and account together. Verification time belongs inside management. Developer settings keeps the recovery form off the ordinary connection screen. Disconnect remains last in management with its confirmation safeguards.
 
 ## Expanded-State Acceptance (2026-11-04)
 

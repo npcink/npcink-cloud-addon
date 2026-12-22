@@ -638,12 +638,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	color: #1d35b4;
 }
 
-.npcink-cloud-endpoint-advanced > summary small {
-	color: #646970;
-	font-size: 12px;
-	font-weight: 400;
-}
-
 .npcink-cloud-endpoint-advanced__body {
 	border-left: 0;
 	box-sizing: border-box;
@@ -674,25 +668,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	font-size: 12px;
 	margin: 6px 0 0;
 	max-width: 640px;
-}
-
-.npcink-cloud-advanced-detail {
-	border-top: 0;
-	margin-top: 14px;
-	max-width: 720px;
-	padding-top: 0;
-}
-
-.npcink-cloud-advanced-detail > summary {
-	color: #1d2327;
-	cursor: pointer;
-	font-weight: 600;
-	width: max-content;
-}
-
-.npcink-cloud-advanced-detail > summary:hover,
-.npcink-cloud-advanced-detail > summary:focus {
-	color: #1d35b4;
 }
 
 .npcink-cloud-advanced-detail__body {
@@ -726,24 +701,11 @@ button.npcink-cloud-icon-button.button-link:focus {
 	margin-top: 0;
 }
 
-.npcink-cloud-manual-fallback {
-	border-top: 0;
-	margin-top: 28px;
-	max-width: 720px;
-	opacity: 0.92;
-}
-
-.npcink-cloud-manual-fallback > summary {
-	color: #646970;
-	font-size: 13px;
-	font-weight: 500;
-}
-
-.npcink-cloud-manual-fallback > summary:hover,
-.npcink-cloud-manual-fallback > summary:focus {
-	color: #1d2327;
-}
-
+.npcink-cloud-developer-link { margin: 20px 0 0; }
+.npcink-cloud-developer-form { max-width: 720px; }
+.npcink-cloud-developer-form .regular-text,
+.npcink-cloud-endpoint-advanced__controls .regular-text { box-sizing: border-box; margin-inline: 0; max-width: 100%; min-width: 0; }
+.npcink-cloud-developer-form .submit { margin-bottom: 0; padding-bottom: 0; }
 
 .npcink-cloud-overview-panel__metrics {
 	border-top: 0;
