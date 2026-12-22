@@ -684,6 +684,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'The AI task contract does not match the requested task.' => 'AI 任务契约与请求的任务不匹配。',
 				'Usage and error diagnostics' => '使用与故障诊断',
 				'Send anonymous diagnostics' => '发送匿名诊断信息',
+				'Anonymous diagnostics are off.' => '已停止发送匿名诊断信息。',
 				'Stop sending anonymous diagnostics' => '停止发送匿名诊断信息',
 				'You can turn this off at any time. Existing connection and delivery settings stay unchanged.' => '您可以随时关闭此项。现有连接和投递设置不会改变。',
 				'Send metadata-only diagnostic events (feature steps, outcomes, timing, and error codes) to improve reliability. Never includes prompts, content, user or post IDs, emails, URLs, or credentials. Off by default.' => '发送仅含元数据的诊断事件（功能步骤、结果、耗时和错误码）以改进可靠性。绝不包含 Prompt、内容、用户或文章 ID、邮箱、URL 或凭据。默认关闭。',

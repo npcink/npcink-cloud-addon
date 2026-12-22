@@ -512,28 +512,21 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		}
 
 		/**
-		 * Renders the folded privacy choice.
-		 *
-		 * @param array<string,mixed> $settings Stored settings.
-		 * @param bool                $is_verified Whether the connector has verified credentials.
-		 * @param array<string,string> $feedback Saved local permission feedback.
-		 * @return void
-		 */
-		/**
 		 * Renders one local permission switch.
 		 *
 		 * @param string                             $permission Permission key.
 		 * @param array{label:string,description:string} $definition Permission copy.
 		 * @param bool                               $enabled Whether the switch is enabled.
+		 * @param array<string,mixed>                $settings Displayed destination.
 		 * @param array<string,string>               $feedback Latest permission feedback.
 		 * @return void
 		 */
-		private static function render_local_permission_switch( string $permission, array $definition, bool $enabled, array $feedback = array() ): void {
+		private static function render_local_permission_switch( string $permission, array $definition, bool $enabled, array $settings, array $feedback = array() ): void {
 			$input_id = 'npcink-cloud-local-permission-' . sanitize_html_class( str_replace( '_', '-', $permission ) );
 			$is_feedback_target = $permission === (string) ( $feedback['permission'] ?? '' );
 			?>
 			<form id="<?php echo esc_attr( $input_id . '-form' ); ?>" class="npcink-cloud-local-permission" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-npcink-local-permission<?php echo $is_feedback_target ? ' data-npcink-local-permission-focus' : ''; ?>>
-				<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ) ); ?>" />
+				<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( wp_create_nonce( Npcink_Cloud_Settings_Actions::permission_nonce_action( $permission, $settings ) ) ); ?>" />
 				<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>" />
 				<input type="hidden" name="permission" value="<?php echo esc_attr( $permission ); ?>" />
 				<input type="hidden" name="enabled" value="0" data-npcink-local-permission-value />
@@ -690,7 +683,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 			$flush = (string) ( $health['next_flush_at'] ?? '' );
 			if ( '' === $flush ) {
-				return ! empty( $health['buffer_count'] ) || ! empty( $health['maintenance_active'] );
+				return 'queued' === ( $health['status'] ?? '' ) || ! empty( $health['buffer_count'] ) || ! empty( $health['maintenance_active'] );
 			}
 			return strtotime( $flush ) < $now - 2 * HOUR_IN_SECONDS;
 		}
@@ -739,7 +732,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php if ( ! empty( $settings['monitoring_enabled'] ) ) : ?>
 				<div class="npcink-cloud-connection-monitoring">
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>
+						<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::permission_nonce_action( 'monitoring_enabled', $settings ) ); ?>
 						<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_UPDATE_LOCAL_PERMISSION ); ?>" />
 						<input type="hidden" name="permission" value="monitoring_enabled" />
 						<input type="hidden" name="enabled" value="0" />
@@ -835,9 +828,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<input type="hidden" name="base_url" value="<?php echo esc_attr( (string) $settings['base_url'] ); ?>" />
 				<input type="hidden" name="api_key" value="" />
 				<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
-				<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
-				<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
-				<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
 				<button type="submit" class="<?php echo esc_attr( $class_name ); ?>"><?php echo esc_html( '' !== $label ? $label : __( 'Check connection', 'npcink-cloud-addon' ) ); ?></button>
 			</form>
 			<?php
@@ -886,9 +876,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="npcink-cloud-developer-form">
 					<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
 					<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
-					<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
-					<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
-					<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
 					<input type="hidden" name="timeout" value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>" />
 					<table class="form-table" role="presentation">
 						<tbody>
@@ -1019,7 +1006,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<div class="npcink-cloud-knowledge-control">
 					<h2 id="npcink-cloud-site-knowledge-status-title"><?php esc_html_e( 'Site Knowledge', 'npcink-cloud-addon' ); ?></h2>
 					<?php $definitions = Npcink_Cloud_Settings_Actions::get_local_permission_definitions(); ?>
-					<?php self::render_local_permission_switch( 'site_knowledge_delivery_enabled', $definitions['site_knowledge_delivery_enabled'], ! empty( $settings['site_knowledge_delivery_enabled'] ), $permission_feedback ); ?>
+					<?php self::render_local_permission_switch( 'site_knowledge_delivery_enabled', $definitions['site_knowledge_delivery_enabled'], ! empty( $settings['site_knowledge_delivery_enabled'] ), $settings, $permission_feedback ); ?>
 				</div>
 				<?php self::render_site_knowledge_summary( $site_knowledge, $settings, $is_verified ); ?>
 

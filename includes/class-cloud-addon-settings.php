@@ -326,18 +326,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				$next['timeout'] = self::normalize_timeout( $payload['timeout'] );
 			}
 
-			if ( array_key_exists( 'monitoring_enabled', $payload ) ) {
-				$next['monitoring_enabled'] = ! empty( $payload['monitoring_enabled'] );
-			}
-
-			if ( array_key_exists( 'site_knowledge_delivery_enabled', $payload ) ) {
-				$next['site_knowledge_delivery_enabled'] = ! empty( $payload['site_knowledge_delivery_enabled'] );
-			}
-
-			if ( array_key_exists( 'wordpress_ai_connector_enabled', $payload ) ) {
-				$next['wordpress_ai_connector_enabled'] = ! empty( $payload['wordpress_ai_connector_enabled'] );
-			}
-
 			if ( array_key_exists( 'activation_state', $payload ) ) {
 				$activation_state = sanitize_key( (string) $payload['activation_state'] );
 				$next['activation_state'] = in_array( $activation_state, array( 'active', 'inactive' ), true )
@@ -364,6 +352,11 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				$next['last_verification_error'] = '';
 			}
 
+			// Connection forms cannot grant consent. New destinations require a new opt-in.
+			if ( $existing['base_url'] !== $next['base_url'] || $existing['site_id'] !== $next['site_id'] ) {
+				$next['monitoring_enabled'] = false;
+				$next['site_knowledge_delivery_enabled'] = false;
+			}
 			return self::normalize_settings( $next );
 		}
 
@@ -425,13 +418,18 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 			}
 			return Npcink_Cloud_Authorization_State::update_existing( static function ( array $stored ) use ( $expected, $permission, $enabled ): ?array {
 				$current = self::settings_from_stored_option( $stored );
-				if ( empty( $current['verified'] ) ) {
-					return null;
-				}
 				foreach ( array( 'base_url', 'site_id', 'key_id', 'secret' ) as $field ) {
 					if ( $current[ $field ] !== ( $expected[ $field ] ?? null ) ) {
 						return null;
 					}
+				}
+				if ( 'monitoring_enabled' === $permission && ! $enabled && ! empty( $current['monitoring_enabled'] ) ) {
+					// A local revocation must never require re-verification or re-encrypt an unreadable envelope.
+					$stored['monitoring_enabled'] = false;
+					return $stored;
+				}
+				if ( empty( $current['verified'] ) ) {
+					return null;
 				}
 				if ( self::SETTINGS_SCHEMA_VERSION > absint( $stored['settings_schema_version'] ?? 0 ) ) {
 					// Preserve the legacy default when consent is the first explicit save.

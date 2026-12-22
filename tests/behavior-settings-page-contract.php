@@ -1196,6 +1196,8 @@ $external_health = array_merge( $idle_delivery, array(
 ) );
 foreach ( array(
 	'healthy' => array(),
+	'healthy media' => array( 'status' => 'queued', 'next_flush_at' => gmdate( 'c', time() + 60 ) ),
+	'media only without flush' => array( 'status' => 'queued' ),
 	'missing evidence' => array( 'last_reconciled_at' => '' ),
 	'future success' => array( 'last_reconciled_at' => gmdate( 'c', time() + 600 ) ),
 	'overdue reconciliation' => array( 'reconcile_overdue' => true ),
@@ -1207,7 +1209,7 @@ foreach ( array(
 	ob_start();
 	$site_knowledge_renderer->invoke( null, array_merge( $external_health, $override ), Npcink_Cloud_Addon_Settings::get_settings(), true );
 	$external_html = (string) ob_get_clean();
-	maca_assert( ( 'healthy' !== $case ) === str_contains( $external_html, 'Send feedback to support' ), 'External schedule: ' . $case );
+	maca_assert( ( ! str_starts_with( $case, 'healthy' ) ) === str_contains( $external_html, 'Send feedback to support' ), 'External schedule: ' . $case );
 }
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';
 ob_start();
@@ -1557,6 +1559,12 @@ maca_assert(
 maca_reset_test_state();
 maca_seed_settings( true );
 $set_local_permission_feedback->invoke( null, 'success', 'Privacy choice saved.', 'monitoring_enabled' );
+$_GET['tab'] = 'connection';
+ob_start();
+Npcink_Cloud_Settings_Page::render();
+$privacy_result = (string) ob_get_clean();
+maca_assert( str_contains( $privacy_result, 'Anonymous diagnostics are off.' ), 'Diagnostic revocation is acknowledged on Connection.' );
+unset( $_GET['tab'] );
 ob_start();
 Npcink_Cloud_Settings_Page::render();
 $focused_overview = (string) ob_get_clean();
@@ -1571,6 +1579,7 @@ maca_assert(
 	&& 1 === $overview_xpath->query( '//*[@id="npcink-cloud-feature-settings"]//input[@name="permission" and @value="site_knowledge_delivery_enabled"]' )->length
 	&& 0 === $overview_xpath->query( '//input[@name="permission" and @value="monitoring_enabled"]' )->length
 	&& false === strpos( $focused_overview, 'Privacy choice saved.' )
+	&& ! str_contains( $focused_overview, 'Anonymous diagnostics are off.' )
 	&& false === strpos( $focused_overview, 'Monitoring upload state' ),
 	'Behavior: Overview keeps only core knowledge controls and does not expose capacity, exclusion, monitoring, or privacy-operation details.'
 );
@@ -1814,3 +1823,81 @@ maca_assert( false !== strpos( $exhausted_fragments['credit_attention'], 'AI cre
 $usage_fragment_response['data']['quota_summary']['ai_credit_usage_detail']['summary']['remaining'] = 100;
 Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $usage_fragment_response );
 maca_assert( '' === trim( Npcink_Cloud_Settings_Page::get_admin_status_fragments()['credit_attention'] ), 'Information completeness: a recovered balance removes the old quota warning.' );
+
+// Real post handlers, with the final WordPress redirect intercepted before exit.
+if ( ! function_exists( 'wp_safe_redirect' ) ) {
+	function wp_safe_redirect( string $url ): void {
+		throw new RuntimeException( $url, 302 );
+	}
+}
+$prior_request = array( $_GET, $_POST, $_REQUEST );
+$submit_permission = static function ( string $permission, string $value, string $nonce ): RuntimeException {
+	$_POST = array( 'permission' => $permission, 'enabled' => $value );
+	$_REQUEST = $_POST + array( '_wpnonce' => $nonce );
+	try {
+		Npcink_Cloud_Settings_Actions::handle_update_local_permission();
+	} catch ( RuntimeException $result ) {
+		return $result;
+	}
+	throw new LogicException( 'Missing permission redirect.' );
+};
+$permission_nonce = static function ( string $permission ): string {
+	return wp_create_nonce( Npcink_Cloud_Settings_Actions::permission_nonce_action( $permission, Npcink_Cloud_Addon_Settings::get_settings() ) );
+};
+maca_reset_test_state();
+$GLOBALS['maca_manage_options'] = true;
+maca_seed_settings( false );
+maca_set_monitoring_enabled( true );
+$monitor = 'monitoring_enabled';
+$delivery = 'site_knowledge_delivery_enabled';
+$nonce = $permission_nonce( $monitor );
+$option = Npcink_Cloud_Addon_Settings::option_name();
+$envelope = get_option( $option )['credential_envelope'];
+foreach ( array( true, false ) as $fail ) {
+	$GLOBALS['maca_option_update_failures'][ $option ] = $fail;
+	$result = $submit_permission( $monitor, '0', $nonce );
+	maca_assert( 302 === $result->getCode() && str_contains( $result->getMessage(), 'tab=connection' ), 'Diagnostic revocation returns to Connection.' );
+	$_GET = array( 'tab' => 'connection' );
+	ob_start();
+	Npcink_Cloud_Settings_Page::render();
+	$html = (string) ob_get_clean();
+	maca_assert( $fail === Npcink_Cloud_Addon_Settings::get_settings()[ $monitor ] && $fail === str_contains( $html, 'Stop sending anonymous diagnostics' )
+		&& str_contains( $html, $fail ? 'The setting could not be saved' : 'Anonymous diagnostics are off.' )
+		&& $envelope === get_option( $option )['credential_envelope'] && empty( $GLOBALS['maca_http_requests'] ),
+		'Unverified local revocation preserves credentials, makes no requests and reports ' . ( $fail ? 'failure' : 'success' ) );
+}
+maca_assert( 403 === $submit_permission( $monitor, '1', $nonce )->getCode() && ! Npcink_Cloud_Addon_Settings::get_settings()[ $monitor ], 'A withdrawal form cannot opt back in.' );
+maca_seed_settings( true );
+$old_nonce = $permission_nonce( $delivery );
+maca_seed_settings( true, 'https://other.example.test' );
+maca_assert( 403 === $submit_permission( $delivery, '0', $old_nonce )->getCode() && Npcink_Cloud_Addon_Settings::get_settings()[ $delivery ], 'Changing service invalidates the earlier consent form.' );
+$current_nonce = $permission_nonce( $delivery );
+maca_assert( 302 === $submit_permission( $delivery, '0', $current_nonce )->getCode() && ! Npcink_Cloud_Addon_Settings::get_settings()[ $delivery ], 'A fresh consent form still works.' );
+maca_assert( 403 === $submit_permission( $delivery, '1', $old_nonce )->getCode() && ! Npcink_Cloud_Addon_Settings::get_settings()[ $delivery ], 'An old consent form cannot enable a different destination.' );
+$payload = array( $monitor => true, $delivery => true, 'wordpress_ai_connector_enabled' => false );
+$rechecked = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $payload + array( 'api_key' => '' ) );
+maca_assert( ! $rechecked[ $monitor ] && ! $rechecked[ $delivery ] && $rechecked['wordpress_ai_connector_enabled'], 'Stale connection submissions cannot overwrite any permission.' );
+maca_seed_settings( true );
+maca_set_monitoring_enabled( true );
+$old = Npcink_Cloud_Addon_Settings::get_settings();
+$old['wordpress_ai_connector_enabled'] = false;
+Npcink_Cloud_Addon_Settings::write_settings( $old );
+$inactive = array( 'api_key' => $inactive_exchange['cloud_api_key'], 'activation_state' => 'inactive' );
+foreach ( array( $inactive, array( 'base_url' => 'https://other.example.test' ) ) as $change ) {
+	$new = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $change );
+	maca_assert( ! $new[ $monitor ] && ! $new[ $delivery ] && ! $new['wordpress_ai_connector_enabled'], 'A different site or service never inherits external consent or reverses an explicit connector opt-out.' );
+}
+$persist = new ReflectionMethod( Npcink_Cloud_Settings_Actions::class, 'persist_inactive_exchange' );
+$persist->setAccessible( true );
+foreach ( array( true, false ) as $connected ) {
+	if ( ! $connected ) {
+		maca_reset_test_state();
+	}
+	$generation = Npcink_Cloud_Authorization_State::begin();
+	$candidate = Npcink_Cloud_Addon_Settings::build_settings_from_admin_payload( $inactive );
+	$persist->invoke( null, $candidate, $generation );
+	$after = Npcink_Cloud_Addon_Settings::get_settings();
+	maca_assert( $connected ? $old === $after : ( 'site_inactive' === $after['site_id'] && 'inactive' === $after['activation_state'] && ! $after['verified'] ), 'Inactive exchange ' . ( $connected ? 'preserves a working account.' : 'persists a first connection.' ) );
+}
+list( $_GET, $_POST, $_REQUEST ) = $prior_request;
+maca_reset_test_state();
