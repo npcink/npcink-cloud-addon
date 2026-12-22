@@ -5,7 +5,7 @@ declare(strict_types=1);
 defined( 'ABSPATH' ) || exit;
 
 final class Npcink_Cloud_Media_Inventory {
-	private const LIMIT = 100;
+	private const PAGE_SIZE = 100;
 	private const OPTION = 'npcink_cloud_native_media_scope';
 
 	/**
@@ -80,23 +80,23 @@ final class Npcink_Cloud_Media_Inventory {
 	/** A stale object cache or a failed lookup must not turn into removal authority. */
 	private static function matches_storage( array $seen, array $grant, array $connection ): bool {
 		global $wpdb;
-		if ( $seen ) {
-			$slots = implode( ',', array_fill( 0, count( $seen ), '%d' ) );
-			$sql = $wpdb->prepare( "SELECT ID,post_type,post_status,post_password,post_parent,post_mime_type FROM {$wpdb->posts} WHERE ID IN ($slots)", array_keys( $seen ) );
+		foreach ( array_chunk( $seen, self::PAGE_SIZE, true ) as $batch ) {
+			$slots = implode( ',', array_fill( 0, count( $batch ), '%d' ) );
+			$sql = $wpdb->prepare( "SELECT ID,post_type,post_status,post_password,post_parent,post_mime_type FROM {$wpdb->posts} WHERE ID IN ($slots)", array_keys( $batch ) );
 			$rows = $wpdb->get_results( $sql );
 			if ( ! is_array( $rows ) || self::database_failed() ) {
 				return false;
 			}
 			foreach ( $rows as $row ) {
-				$post = $seen[ $row->ID ] ?? null;
+				$post = $batch[ $row->ID ] ?? null;
 				if ( ! $post || $post->post_type !== $row->post_type || $post->post_status !== $row->post_status
 					|| $post->post_password !== $row->post_password || (int) $post->post_parent !== (int) $row->post_parent
 					|| $post->post_mime_type !== $row->post_mime_type ) {
 					return false;
 				}
-				unset( $seen[ $row->ID ] );
+				unset( $batch[ $row->ID ] );
 			}
-			if ( array_filter( $seen ) ) {
+			if ( array_filter( $batch ) ) {
 				return false;
 			}
 		}
@@ -114,7 +114,7 @@ final class Npcink_Cloud_Media_Inventory {
 	}
 
 	/**
-	 * Compute a complete replacement for the bounded grant, NOT a page of it.
+	 * Compute a complete replacement for the grant, NOT a page of it.
 	 * Local only: the caller must still obtain Cloud approval before adoption.
 	 *
 	 * @return array|WP_Error
@@ -129,7 +129,7 @@ final class Npcink_Cloud_Media_Inventory {
 			return new WP_Error( 'cloud_media_inventory_invalid_id' );
 		}
 		// A lost host response can leave a newly approved ID outside both discovery windows.
-		if ( count( $recovery_ids ) > self::LIMIT ) {
+		if ( count( $recovery_ids ) > self::PAGE_SIZE ) {
 			return new WP_Error( 'cloud_media_inventory_invalid_id' );
 		}
 		$recheck = array();
@@ -145,7 +145,7 @@ final class Npcink_Cloud_Media_Inventory {
 		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
 		if ( ! is_array( $connection ) || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
 			|| ( $grant['scope'] ?? null ) !== $scope || ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] )
-			|| ! is_array( $grant['items'] ?? null ) || count( $grant['items'] ) > self::LIMIT
+			|| ! is_array( $grant['items'] ?? null )
 			|| ( $grant['items'] && ! Npcink_Cloud_Native_Media_Transport::available() ) ) {
 			return new WP_Error( 'cloud_media_inventory_denied' );
 		}
@@ -179,9 +179,13 @@ final class Npcink_Cloud_Media_Inventory {
 		$items = array();
 		$files = array();
 		$skip = 0;
+		$added = 0;
+		$last_added = 0;
 		$prior = array_keys( $grant['items'] );
 		foreach ( array_unique( array_merge( $prior, $recovery_ids, $ids ) ) as $candidate ) {
-			if ( count( $items ) >= self::LIMIT && ! isset( $recheck[ $candidate ] ) ) {
+			if ( $added >= self::PAGE_SIZE && ! isset( $recheck[ $candidate ] ) ) {
+				// Resume after the last accepted ID, never skip the unexamined tail.
+				$next = $before_id ? min( $last_added, $before_id ) : $last_added;
 				break;
 			}
 			$id = (int) $candidate;
@@ -192,27 +196,37 @@ final class Npcink_Cloud_Media_Inventory {
 			if ( self::database_failed() ) {
 				return new WP_Error( 'cloud_media_inventory_unavailable' );
 			}
-			if ( $eligible && count( $items ) >= self::LIMIT ) {
-				return new WP_Error( 'cloud_media_inventory_incomplete' );
-			}
 			$pin = $eligible ? Npcink_Cloud_Native_Media_Transport::fingerprint( $id, $observed_file ) : null;
 			if ( self::database_failed() || ( $eligible && ! $pin && ( isset( $grant['items'][ $id ] ) || isset( $recheck[ $id ] ) ) ) ) {
 				// Transient read/decoder or current-user failure is not deletion authority.
 				return new WP_Error( 'cloud_media_inventory_incomplete' );
 			}
 			if ( $pin ) {
+				if ( ! isset( $grant['items'][ $id ] ) ) {
+					++$added;
+					// Recovered IDs are not ordered discovery positions. A lost reply must
+					// never grow the next recovery set beyond a single page.
+					$last_added = isset( $recheck[ $id ] ) ? $before_id : $id;
+				}
 				$files[ $id ] = $observed_file;
 				$items[ $id ] = $pin;
 			} else {
 				++$skip;
 			}
 		}
-		if ( ! self::matches_files( $files, $base ) || ! self::matches_storage( $seen, $grant, $connection ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
+		foreach ( array_chunk( $files, self::PAGE_SIZE, true ) as $batch ) {
+			if ( ! self::matches_files( $batch, $base ) ) {
+				return new WP_Error( 'cloud_media_inventory_changed' );
+			}
+		}
+		if ( ! self::matches_storage( $seen, $grant, $connection ) || $grant !== get_option( self::OPTION ) || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) {
 			return new WP_Error( 'cloud_media_inventory_changed' );
 		}
 		return array(
 			'scope' => $scope, 'generation' => $grant['generation'], 'hash' => hash( 'sha256', serialize( $grant ) ),
-			'items' => (object) $items, 'skip' => $skip, 'limit' => $next > 0 || count( $items ) >= self::LIMIT,
+			'renew_fence' => ( $grant['upload_blocked_generation'] ?? null ) === $grant['generation']
+				|| Npcink_Cloud_Native_Media_Transport::needs_rotation( $scope, $grant['generation'] ),
+			'items' => (object) $items, 'skip' => $skip, 'limit' => $next > 0,
 			'before_id' => $before_id, 'next_before_id' => $next, 'recovery_ids' => $recovery_ids,
 			// limit describes discovery only. A partial grant never returns a snapshot.
 			'previous' => count( $prior ), 'prior' => $prior, 'prior_complete' => true,
