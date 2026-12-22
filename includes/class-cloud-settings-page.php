@@ -671,6 +671,27 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			return array( 'severity' => 'pending', 'label' => __( 'Not recently checked', 'npcink-cloud-addon' ), 'message' => __( 'Run a connection check when you need current service confirmation.', 'npcink-cloud-addon' ) );
 		}
 
+		/** External runners can service hourly reconciliation even with visitor-triggered cron disabled. */
+		private static function delivery_schedule_delayed( array $health ): bool {
+			if ( ! empty( $health['reconcile_overdue'] ) ) {
+				return true;
+			}
+			if ( empty( $health['wp_cron_disabled'] ) || empty( $health['delivery_enabled'] ) ) {
+				return false;
+			}
+			$now = time();
+			$last = strtotime( (string) ( $health['last_reconciled_at'] ?? '' ) );
+			$next = strtotime( (string) ( $health['next_reconcile_at'] ?? '' ) );
+			if ( ! $last || $last > $now || $last < $now - 2 * HOUR_IN_SECONDS || ! $next || $next < $last || $next > $now + HOUR_IN_SECONDS ) {
+				return true;
+			}
+			$flush = (string) ( $health['next_flush_at'] ?? '' );
+			if ( '' === $flush ) {
+				return ! empty( $health['buffer_count'] ) || ! empty( $health['maintenance_active'] );
+			}
+			return strtotime( $flush ) < $now - 2 * HOUR_IN_SECONDS;
+		}
+
 		/** Keeps historical drops in diagnostics while their recovery is being delivered. */
 		private static function is_site_knowledge_recovery_in_progress( array $site_knowledge ): bool {
 			$maintenance = (string) ( $site_knowledge['maintenance_status'] ?? '' );
@@ -680,8 +701,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				: in_array( $maintenance, array( 'queued', 'delivering', 'retrying' ), true );
 			return 0 < absint( $site_knowledge['dropped_count'] ?? 0 )
 				&& $maintenance_active
-				&& empty( $site_knowledge['wp_cron_disabled'] )
-				&& empty( $site_knowledge['reconcile_overdue'] )
+				&& ! self::delivery_schedule_delayed( $site_knowledge )
 				&& in_array( $operation, array( 'start', 'rebuild' ), true );
 		}
 
@@ -1041,8 +1061,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$activation_inactive = 'inactive' === sanitize_key( (string) ( $state['activation_state'] ?? '' ) )
 				|| 'inactive' === ( $settings['activation_state'] ?? '' );
 			$connection_ok = ! empty( $state['verified'] ) && ! $activation_inactive;
-			$site_knowledge_needs_attention = ! empty( $site_knowledge['wp_cron_disabled'] )
-				|| ! empty( $site_knowledge['reconcile_overdue'] )
+			$site_knowledge_needs_attention = self::delivery_schedule_delayed( $site_knowledge )
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['media_cleanup_error'] ?? '' )
@@ -1192,15 +1211,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
 			$recovery_in_progress = self::is_site_knowledge_recovery_in_progress( $site_knowledge );
 			// Article recovery never resolves a separate image withdrawal failure.
-			$delivery_failed = ! empty( $site_knowledge['wp_cron_disabled'] )
-				|| ! empty( $site_knowledge['reconcile_overdue'] )
+			$delivery_failed = self::delivery_schedule_delayed( $site_knowledge )
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' );
 			$local_delivery_needs_attention = $media_removal_blocked || ( ! $recovery_in_progress && $delivery_failed );
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
-				&& empty( $site_knowledge['wp_cron_disabled'] ) && empty( $site_knowledge['reconcile_overdue'] )
+				&& ! self::delivery_schedule_delayed( $site_knowledge )
 				? Npcink_Cloud_Site_Knowledge_Admin_Projection::delivery_progress( $site_knowledge ) : array();
 			if ( $progress && 'retrying' === $site_knowledge['maintenance_status'] && 'full_index_delivery_retry_scheduled' === ( $site_knowledge['last_error_code'] ?? '' ) && ! $media_removal_blocked ) {
 				$local_delivery_needs_attention = false;
@@ -1260,7 +1278,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 									__( '%d public content updates could not be delivered.', 'npcink-cloud-addon' ),
 									$dropped_count
 								) ); ?></p>
-							<?php elseif ( ! empty( $site_knowledge['reconcile_overdue'] ) || ! empty( $site_knowledge['wp_cron_disabled'] ) ) : ?>
+							<?php elseif ( self::delivery_schedule_delayed( $site_knowledge ) ) : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Automatic updates are delayed. AI may not find recent content.', 'npcink-cloud-addon' ); ?></p>
 							<?php else : ?>
 								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'New content may be missing from AI references.', 'npcink-cloud-addon' ); ?></p>

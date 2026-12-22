@@ -115,7 +115,7 @@ msgstr "暂时无法获取最新的 Cloud 摘要。请检查连接后重试。"
 #: includes/class-cloud-entitlement-summary.php:227
 #: includes/class-cloud-settings-actions.php:78
 #: includes/class-cloud-settings-page.php:136
-#: includes/class-cloud-settings-page.php:1446
+#: includes/class-cloud-settings-page.php:1464
 msgid "Plan and entitlement are temporarily unavailable."
 msgstr "暂时无法获取套餐与权益。"
 
@@ -930,13 +930,13 @@ msgstr "你没有管理 Npcink Cloud 设置的权限。"
 
 #: includes/bootstrap.php:829
 #: includes/class-cloud-settings-page.php:254
-#: includes/class-cloud-settings-page.php:1086
-#: includes/class-cloud-settings-page.php:1117
+#: includes/class-cloud-settings-page.php:1105
+#: includes/class-cloud-settings-page.php:1136
 msgid "Connect this site"
 msgstr "连接此站点"
 
 #: includes/class-cloud-settings-page.php:389
-#: includes/class-cloud-settings-page.php:957
+#: includes/class-cloud-settings-page.php:977
 msgid "Overview"
 msgstr "概览"
 
@@ -944,7 +944,7 @@ msgstr "概览"
 msgid "Connect"
 msgstr "连接"
 
-#: includes/class-cloud-settings-page.php:703
+#: includes/class-cloud-settings-page.php:723
 msgid "Change account or disconnect"
 msgstr "更换账号或断开连接"
 
@@ -953,8 +953,8 @@ msgid "Not set"
 msgstr "未设置"
 
 #: includes/class-cloud-settings-page.php:507
-#: includes/class-cloud-settings-page.php:705
-#: includes/class-cloud-settings-page.php:1125
+#: includes/class-cloud-settings-page.php:725
+#: includes/class-cloud-settings-page.php:1144
 msgid "Never"
 msgstr "从未"
 
@@ -978,16 +978,16 @@ msgstr "发送匿名诊断信息"
 msgid "Save"
 msgstr "保存"
 
-#: includes/class-cloud-settings-page.php:1131
+#: includes/class-cloud-settings-page.php:1150
 msgid "Check activation again"
 msgstr "重新检查激活状态"
 
 #: includes/class-cloud-settings-page.php:649
-#: includes/class-cloud-settings-page.php:1437
+#: includes/class-cloud-settings-page.php:1455
 msgid "Not checked"
 msgstr "未检查"
 
-#: includes/class-cloud-settings-page.php:1212
+#: includes/class-cloud-settings-page.php:1230
 msgid "Needs attention"
 msgstr "需要注意"
 
@@ -1016,12 +1016,12 @@ msgstr "最近未检查"
 msgid "Run a connection check when you need current service confirmation."
 msgstr "需要确认当前服务状态时，请运行连接检查。"
 
-#: includes/class-cloud-settings-page.php:700
-#: includes/class-cloud-settings-page.php:818
+#: includes/class-cloud-settings-page.php:720
+#: includes/class-cloud-settings-page.php:838
 msgid "Check connection"
 msgstr "检查连接"
 
-#: includes/class-cloud-settings-page.php:839
+#: includes/class-cloud-settings-page.php:859
 msgid "Disconnect this site"
 msgstr "断开此站点"
 
@@ -1035,19 +1035,19 @@ msgstr "连接"
 msgid "Loading Site Knowledge usage…"
 msgstr "正在获取知识库用量…"
 
-#: includes/class-cloud-settings-page.php:1424
+#: includes/class-cloud-settings-page.php:1442
 msgid "Unlimited"
 msgstr "无限制"
 
 #. translators: 1: remaining image capacity, 2: image capacity limit.
 #. translators: 1: indexed chunks, 2: chunk limit.
-#: includes/class-cloud-settings-page.php:1425
+#: includes/class-cloud-settings-page.php:1443
 #: includes/class-cloud-site-knowledge-admin-projection.php:137
 #, php-format
 msgid "%1$s / %2$s"
 msgstr "%1$s / %2$s"
 
-#: includes/class-cloud-settings-page.php:1423
+#: includes/class-cloud-settings-page.php:1441
 msgid "Not available yet"
 msgstr "暂不可用"
 
@@ -1061,32 +1061,32 @@ msgstr "服务详情"
 msgid "Checks"
 msgstr "检查"
 
-#: includes/class-cloud-settings-page.php:1333
-#: includes/class-cloud-settings-page.php:1334
-#: includes/class-cloud-settings-page.php:1627
-#: includes/class-cloud-settings-page.php:1690
-#: includes/class-cloud-settings-page.php:1722
+#: includes/class-cloud-settings-page.php:1351
+#: includes/class-cloud-settings-page.php:1352
+#: includes/class-cloud-settings-page.php:1645
+#: includes/class-cloud-settings-page.php:1708
+#: includes/class-cloud-settings-page.php:1740
 msgid "unavailable"
 msgstr "不可用"
 
-#: includes/class-cloud-settings-page.php:1122
+#: includes/class-cloud-settings-page.php:1141
 msgid "Connection context"
 msgstr "连接上下文"
 
-#: includes/class-cloud-settings-page.php:1129
+#: includes/class-cloud-settings-page.php:1148
 msgid "Review Cloud privacy and data retention information"
 msgstr "查看 Cloud 隐私和数据保留信息"
 
-#: includes/class-cloud-settings-page.php:925
+#: includes/class-cloud-settings-page.php:945
 msgid "Authorize with this endpoint"
 msgstr "使用此端点授权"
 
-#: includes/class-cloud-settings-page.php:1169
+#: includes/class-cloud-settings-page.php:1188
 msgid "Site Knowledge delivery starts after the connector verifies successfully."
 msgstr "连接器成功验证后才会开始站点知识库投递。"
 
 #. translators: %d: content count skipped by Cloud quota.
-#: includes/class-cloud-settings-page.php:1272
+#: includes/class-cloud-settings-page.php:1290
 #, php-format
 msgid "%d public items were not included. Review the plan details in Cloud."
 msgstr "%d 项公开内容未被收录，请在 Cloud 中查看套餐详情。"
@@ -1101,48 +1101,48 @@ msgstr "待处理更新：%d"
 msgid "Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index."
 msgstr "站点知识库投递已在本地关闭。开始索引或重建索引前，请先启用投递。"
 
-#: includes/class-cloud-settings-page.php:1293
+#: includes/class-cloud-settings-page.php:1311
 msgid "Start indexing"
 msgstr "开始索引"
 
 #. translators: 1: credit period start, 2: credit period end.
-#: includes/class-cloud-settings-page.php:1332
+#: includes/class-cloud-settings-page.php:1350
 #, php-format
 msgid "%1$s to %2$s"
 msgstr "%1$s 至 %2$s"
 
-#: includes/class-cloud-settings-page.php:1442
+#: includes/class-cloud-settings-page.php:1460
 msgid "Loading plan and entitlement…"
 msgstr "正在获取套餐与权益…"
 
-#: includes/class-cloud-settings-page.php:1466
+#: includes/class-cloud-settings-page.php:1484
 msgid "Free plan"
 msgstr "免费版"
 
-#: includes/class-cloud-settings-page.php:1467
+#: includes/class-cloud-settings-page.php:1485
 msgid "Pro plan"
 msgstr "专业版"
 
 #. translators: 1: remaining credits, 2: credit limit, 3: remaining percentage.
-#: includes/class-cloud-settings-page.php:1518
+#: includes/class-cloud-settings-page.php:1536
 #, php-format
 msgid "%1$s / %2$s · %3$d%% remaining"
 msgstr "%1$s / %2$s · 剩余 %3$d%%"
 
 #. translators: 1: used credits, 2: remaining credits, 3: credit limit.
-#: includes/class-cloud-settings-page.php:1536
+#: includes/class-cloud-settings-page.php:1554
 #, php-format
 msgid "Used %1$s AI credits; remaining %2$s AI credits; limit %3$s AI credits."
 msgstr "已用 %1$s AI 积分；剩余 %2$s AI 积分；上限 %3$s AI 积分。"
 
 #. translators: %s: remaining credits.
-#: includes/class-cloud-settings-page.php:1544
+#: includes/class-cloud-settings-page.php:1562
 #, php-format
 msgid "%s remaining"
 msgstr "剩余 %s"
 
 #. translators: 1: remaining runtime runs, 2: runtime run limit.
-#: includes/class-cloud-settings-page.php:1567
+#: includes/class-cloud-settings-page.php:1585
 #, php-format
 msgid "%1$d of %2$d runs remaining"
 msgstr "剩余 %1$d / %2$d 次"
@@ -1590,11 +1590,11 @@ msgstr "AI 任务契约列表字段包含不受支持的值。"
 msgid "AI task contract context none cannot be combined with other values."
 msgstr "AI 任务契约上下文 none 不能与其他值组合。"
 
-#: includes/class-cloud-settings-page.php:842
+#: includes/class-cloud-settings-page.php:862
 msgid "Confirm local disconnect before submitting."
 msgstr "提交前请确认要在本地断开连接。"
 
-#: includes/class-cloud-settings-page.php:845
+#: includes/class-cloud-settings-page.php:865
 msgid "I understand that this clears only the WordPress-side connection and addon buffers."
 msgstr "我确认这只会清除 WordPress 端连接和插件缓冲区。"
 
@@ -1606,7 +1606,7 @@ msgstr "未找到 Npcink Cloud 模型元数据。"
 msgid "The cached Cloud read is out of date. Re-check the connection to confirm current service status."
 msgstr "缓存的 Cloud 读取已过期。请重新检查连接以确认当前服务状态。"
 
-#: includes/class-cloud-settings-page.php:1278
+#: includes/class-cloud-settings-page.php:1296
 msgid "Public content is being re-sent to Cloud. The warning will clear when delivery finishes."
 msgstr "正在向 Cloud 重新投递公开内容。投递完成后，警告将自动解除。"
 
@@ -1652,16 +1652,16 @@ msgstr "无法读取知识库用量。请先检查 Cloud 连接及 Cloud 中的�
 msgid "This Cloud feature is temporarily paused."
 msgstr "此 Cloud 功能已暂时停用。"
 
-#: includes/class-cloud-settings-page.php:1232
+#: includes/class-cloud-settings-page.php:1250
 msgid "Ready to index"
 msgstr "可以开始索引"
 
-#: includes/class-cloud-settings-page.php:750
+#: includes/class-cloud-settings-page.php:770
 msgid "Connected Cloud identity"
 msgstr "当前连接"
 
 #: includes/class-cloud-settings-page.php:505
-#: includes/class-cloud-settings-page.php:1123
+#: includes/class-cloud-settings-page.php:1142
 msgid "More information"
 msgstr "更多信息"
 
@@ -1674,18 +1674,18 @@ msgid "Click Reconnect to finish connecting in Npcink Cloud."
 msgstr "点「重新连接」，在 Npcink Cloud 中完成连接。"
 
 #: includes/class-cloud-settings-page.php:633
-#: includes/class-cloud-settings-page.php:1086
+#: includes/class-cloud-settings-page.php:1105
 msgid "Reconnect"
 msgstr "重新连接"
 
 #: includes/class-cloud-settings-page.php:508
 #: includes/class-cloud-settings-page.php:631
-#: includes/class-cloud-settings-page.php:1131
+#: includes/class-cloud-settings-page.php:1150
 msgid "Check again"
 msgstr "重新检查"
 
 #: includes/bootstrap.php:827
-#: includes/class-cloud-settings-page.php:1115
+#: includes/class-cloud-settings-page.php:1134
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr "连接 Npcink Cloud，为本站接入 AI 服务。"
 
@@ -1694,11 +1694,11 @@ msgid "Not connected"
 msgstr "未连接"
 
 #: includes/class-cloud-addon-settings.php:248
-#: includes/class-cloud-settings-page.php:1064
+#: includes/class-cloud-settings-page.php:1083
 msgid "This site is not connected yet."
 msgstr "此站点还没有连接。"
 
-#: includes/class-cloud-settings-page.php:1127
+#: includes/class-cloud-settings-page.php:1146
 msgid "This site"
 msgstr "此站点"
 
@@ -1706,26 +1706,26 @@ msgstr "此站点"
 msgid "Advanced settings"
 msgstr "高级设置"
 
-#: includes/class-cloud-settings-page.php:787
+#: includes/class-cloud-settings-page.php:807
 msgid "Change account"
 msgstr "更换账号"
 
 #: includes/class-cloud-settings-page.php:507
-#: includes/class-cloud-settings-page.php:1125
+#: includes/class-cloud-settings-page.php:1144
 msgid "Last checked"
 msgstr "上次检查"
 
 #: includes/class-cloud-settings-page.php:506
-#: includes/class-cloud-settings-page.php:874
-#: includes/class-cloud-settings-page.php:914
+#: includes/class-cloud-settings-page.php:894
+#: includes/class-cloud-settings-page.php:934
 msgid "Service address"
 msgstr "服务地址"
 
-#: includes/class-cloud-settings-page.php:785
+#: includes/class-cloud-settings-page.php:805
 msgid "Change account? This site will be disconnected first, then Npcink Cloud opens so you can pick an account. Cancel keeps everything as it is."
 msgstr "要更换账号吗？此站点会先断开，然后打开 Npcink Cloud 让你选择账号。点「取消」则保持不变。"
 
-#: includes/class-cloud-settings-page.php:793
+#: includes/class-cloud-settings-page.php:813
 msgid "I understand this site will be disconnected first."
 msgstr "我知道此站点会先断开。"
 
@@ -1752,16 +1752,16 @@ msgstr "连接出现问题"
 
 #: includes/class-cloud-settings-page.php:604
 #: includes/class-cloud-settings-page.php:624
-#: includes/class-cloud-settings-page.php:1275
+#: includes/class-cloud-settings-page.php:1293
 msgid "Open Npcink Cloud"
 msgstr "打开 Npcink Cloud"
 
-#: includes/class-cloud-settings-page.php:709
+#: includes/class-cloud-settings-page.php:729
 msgid "Switching accounts disconnects this site first."
 msgstr "换账号会先断开此站点。"
 
 #: includes/class-cloud-settings-actions.php:261
-#: includes/class-cloud-settings-page.php:967
+#: includes/class-cloud-settings-page.php:987
 msgid "Connected to Npcink Cloud."
 msgstr "已连接到 Npcink Cloud。"
 
@@ -1843,7 +1843,7 @@ msgid "Disconnected. Your data stays in Npcink Cloud."
 msgstr "已断开，数据仍保留在 Npcink Cloud。"
 
 #: includes/class-cloud-settings-actions.php:375
-#: includes/class-cloud-settings-page.php:790
+#: includes/class-cloud-settings-page.php:810
 msgid "Please confirm before changing the account."
 msgstr "更换账号前请先确认。"
 
@@ -1892,52 +1892,52 @@ msgstr "发送匿名错误报告，帮助我们修复问题，不含你的内容
 
 #: includes/class-cloud-settings-page.php:506
 #: includes/class-cloud-settings-page.php:507
-#: includes/class-cloud-settings-page.php:705
-#: includes/class-cloud-settings-page.php:986
-#: includes/class-cloud-settings-page.php:1125
-#: includes/class-cloud-settings-page.php:1127
+#: includes/class-cloud-settings-page.php:725
+#: includes/class-cloud-settings-page.php:1006
+#: includes/class-cloud-settings-page.php:1144
+#: includes/class-cloud-settings-page.php:1146
 msgid ": "
 msgstr "："
 
-#: includes/class-cloud-settings-page.php:713
+#: includes/class-cloud-settings-page.php:733
 msgid "AI features will stop on this site. Your data stays in Npcink Cloud."
 msgstr "断开后此站点将不能使用 AI 功能，数据仍保留在 Npcink Cloud。"
 
-#: includes/class-cloud-settings-page.php:837
+#: includes/class-cloud-settings-page.php:857
 msgid "Disconnect this site? AI features will stop here. Your data stays in Npcink Cloud."
 msgstr "确定断开此站点吗？AI 功能将停用，数据仍保留在 Npcink Cloud。"
 
-#: includes/class-cloud-settings-page.php:890
+#: includes/class-cloud-settings-page.php:910
 msgid "Recovery code"
 msgstr "恢复码"
 
-#: includes/class-cloud-settings-page.php:900
+#: includes/class-cloud-settings-page.php:920
 msgid "Paste the recovery code from Npcink Cloud"
 msgstr "粘贴 Npcink Cloud 提供的恢复码"
 
-#: includes/class-cloud-settings-page.php:1322
+#: includes/class-cloud-settings-page.php:1340
 msgid "Credits reset on"
 msgstr "额度重置日"
 
-#: includes/class-cloud-settings-page.php:1329
+#: includes/class-cloud-settings-page.php:1347
 msgid "Current credit cycle"
 msgstr "本期额度时间"
 
-#: includes/class-cloud-settings-page.php:1343
+#: includes/class-cloud-settings-page.php:1361
 msgid "AI credits belong to your Npcink Cloud account, not this site."
 msgstr "AI 积分属于你的 Npcink Cloud 账号，不属于此站点。"
 
 #. translators: %s: credits used this period.
-#: includes/class-cloud-settings-page.php:1528
+#: includes/class-cloud-settings-page.php:1546
 #, php-format
 msgid "This period: %s credits used."
 msgstr "本期已用 %s 积分"
 
-#: includes/class-cloud-settings-page.php:1414
+#: includes/class-cloud-settings-page.php:1432
 msgid "AI credits are running low."
 msgstr "AI 积分快用完了"
 
-#: includes/class-cloud-settings-page.php:1415
+#: includes/class-cloud-settings-page.php:1433
 msgid "Top up on Npcink Cloud"
 msgstr "去 Npcink Cloud 充值"
 
@@ -2014,7 +2014,7 @@ msgstr "文章审阅快照哈希与提供的文本不匹配。"
 msgid "Article review request exceeds the runtime size limit."
 msgstr "文章审阅请求超出运行时大小限制。"
 
-#: includes/class-cloud-settings-page.php:997
+#: includes/class-cloud-settings-page.php:1017
 msgid "Site Knowledge"
 msgstr "站点知识库"
 
@@ -2022,7 +2022,7 @@ msgstr "站点知识库"
 msgid "Back to Overview"
 msgstr "返回概览"
 
-#: includes/class-cloud-settings-page.php:705
+#: includes/class-cloud-settings-page.php:725
 msgid "Last connection verification"
 msgstr "上次连接验证"
 
@@ -2038,23 +2038,23 @@ msgstr "已关闭。"
 msgid "Changes save automatically"
 msgstr "更改后自动保存"
 
-#: includes/class-cloud-settings-page.php:752
+#: includes/class-cloud-settings-page.php:772
 msgid "View connected account"
 msgstr "查看已连接账号"
 
-#: includes/class-cloud-settings-page.php:978
+#: includes/class-cloud-settings-page.php:998
 msgid "Account usage this period"
 msgstr "账号本期用量"
 
-#: includes/class-cloud-settings-page.php:1368
+#: includes/class-cloud-settings-page.php:1386
 msgid "View plan details in Cloud"
 msgstr "在 Cloud 查看套餐详情"
 
-#: includes/class-cloud-settings-page.php:986
+#: includes/class-cloud-settings-page.php:1006
 msgid "Current plan"
 msgstr "当前套餐"
 
-#: includes/class-cloud-settings-page.php:1451
+#: includes/class-cloud-settings-page.php:1469
 msgid "Plan not provided"
 msgstr "暂未提供套餐信息"
 
@@ -2063,45 +2063,45 @@ msgstr "暂未提供套餐信息"
 msgid "Usage could not be refreshed. Showing the last available figures."
 msgstr "用量刷新失败，当前显示上次读取的数据。"
 
-#: includes/class-cloud-settings-page.php:993
+#: includes/class-cloud-settings-page.php:1013
 msgid "Showing the last available figures while usage refreshes."
 msgstr "正在刷新用量，当前显示上次读取的数据。"
 
-#: includes/class-cloud-settings-page.php:1274
+#: includes/class-cloud-settings-page.php:1292
 msgid "Knowledge base capacity is full. New content may not be included."
 msgstr "知识库容量已满，新增内容可能无法收录。"
 
-#: includes/class-cloud-settings-page.php:1274
+#: includes/class-cloud-settings-page.php:1292
 msgid "Knowledge base capacity is almost full. Review capacity in Cloud."
 msgstr "知识库容量即将用尽，请前往 Cloud 查看容量。"
 
-#: includes/class-cloud-settings-page.php:1414
+#: includes/class-cloud-settings-page.php:1432
 msgid "AI credits are used up."
 msgstr "AI 积分已用尽。"
 
-#: includes/class-cloud-settings-page.php:1216
+#: includes/class-cloud-settings-page.php:1234
 msgid "Sending public content to Cloud. No action is needed."
 msgstr "正在向 Cloud 发送公开内容，暂时无需操作。"
 
-#: includes/class-cloud-settings-page.php:1217
+#: includes/class-cloud-settings-page.php:1235
 #: includes/class-cloud-site-knowledge-admin-actions.php:165
 msgid "Content changes are waiting to be sent automatically."
 msgstr "有内容变更等待发送，系统会自动处理。"
 
 #. translators: %s: abbreviated site-local content-send time, not indexing completion; expand for the full time.
-#: includes/class-cloud-settings-page.php:1246
+#: includes/class-cloud-settings-page.php:1264
 #, php-format
 msgid "Last sent to Cloud: %s"
 msgstr "最近发送到 Cloud：%s"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1670
+#: includes/class-cloud-settings-page.php:1688
 #, php-format
 msgid "Today %s"
 msgstr "今天 %s"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1673
+#: includes/class-cloud-settings-page.php:1691
 #, php-format
 msgid "Yesterday %s"
 msgstr "昨天 %s"
@@ -2152,15 +2152,15 @@ msgstr "WordPress AI 图片编辑需要有效的 source_artifact_id。"
 msgid "WordPress AI image editing prompt must be a nonempty string of at most 4000 characters."
 msgstr "WordPress AI 图片编辑提示词不能为空，且最多为 4000 个字符。"
 
-#: includes/class-cloud-settings-page.php:1300
+#: includes/class-cloud-settings-page.php:1318
 msgid "Retry reading usage"
 msgstr "重试读取用量"
 
-#: includes/class-cloud-settings-page.php:989
+#: includes/class-cloud-settings-page.php:1009
 msgid "Retry loading credits"
 msgstr "重试读取额度"
 
-#: includes/class-cloud-settings-page.php:1266
+#: includes/class-cloud-settings-page.php:1284
 msgid "New content may be missing from AI references."
 msgstr "部分新内容可能未用于 AI 引用。"
 
@@ -2266,11 +2266,11 @@ msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
 msgid "Ask your site administrator to check the available AI credits."
 msgstr "请联系站点管理员查看可用积分。"
 
-#: includes/class-cloud-settings-page.php:971
+#: includes/class-cloud-settings-page.php:991
 msgid "Choose or create a post"
 msgstr "选择或新建文章"
 
-#: includes/class-cloud-settings-page.php:1295
+#: includes/class-cloud-settings-page.php:1313
 msgid "WordPress will send public content to Cloud in batches. You can close this page."
 msgstr "系统会在后台分批将公开内容发送到云端，您可以关闭此页。"
 
@@ -2306,23 +2306,23 @@ msgstr "已发送 %1$d 项，共 %2$d 项"
 
 #: includes/class-cloud-settings-page.php:243
 #: includes/class-cloud-settings-page.php:426
-#: includes/class-cloud-settings-page.php:1135
+#: includes/class-cloud-settings-page.php:1154
 msgid "Manage connection"
 msgstr "管理连接"
 
 #: includes/class-cloud-addon-settings.php:286
-#: includes/class-cloud-settings-page.php:1064
+#: includes/class-cloud-settings-page.php:1083
 msgid "The connection needs attention."
 msgstr "连接需要关注。"
 
-#: includes/class-cloud-settings-page.php:1075
+#: includes/class-cloud-settings-page.php:1094
 msgid "Everything looks connected."
 msgstr "连接状态正常。"
 
-#: includes/class-cloud-settings-page.php:1088
-#: includes/class-cloud-settings-page.php:1110
-#: includes/class-cloud-settings-page.php:1268
-#: includes/class-cloud-settings-page.php:1597
+#: includes/class-cloud-settings-page.php:1107
+#: includes/class-cloud-settings-page.php:1129
+#: includes/class-cloud-settings-page.php:1286
+#: includes/class-cloud-settings-page.php:1615
 msgid "Send feedback to support"
 msgstr "向支持团队反馈"
 
@@ -2346,11 +2346,11 @@ msgstr "AI 请求没有成功。若持续失败，请让站点管理员将你当
 msgid "The AI request did not succeed. Send feedback to support with what you were trying to do; no technical diagnosis is required."
 msgstr "AI 请求没有成功。请将你当时要完成的事情反馈给支持团队；无需提供技术诊断。"
 
-#: includes/class-cloud-settings-page.php:723
+#: includes/class-cloud-settings-page.php:743
 msgid "Stop sending anonymous diagnostics"
 msgstr "停止发送匿名诊断信息"
 
-#: includes/class-cloud-settings-page.php:725
+#: includes/class-cloud-settings-page.php:745
 msgid "You can turn this off at any time. Existing connection and delivery settings stay unchanged."
 msgstr "您可以随时关闭此项。现有连接和投递设置不会改变。"
 
@@ -2378,15 +2378,15 @@ msgstr "账号的站点数已达上限。请在 Npcink Cloud 移除不用的站�
 msgid "Enter a recovery code for the new service address."
 msgstr "请输入新服务地址对应的恢复码。"
 
-#: includes/class-cloud-settings-page.php:862
+#: includes/class-cloud-settings-page.php:882
 msgid "Developer settings"
 msgstr "开发者设置"
 
-#: includes/class-cloud-settings-page.php:906
+#: includes/class-cloud-settings-page.php:926
 msgid "Verify and connect"
 msgstr "验证并连接"
 
-#: includes/class-cloud-settings-page.php:909
+#: includes/class-cloud-settings-page.php:929
 msgid "Connect through your browser instead"
 msgstr "改用浏览器授权"
 
@@ -2405,47 +2405,47 @@ msgid "Usage may be out of date. Showing the last available figures."
 msgstr "用量暂未更新，当前显示上次的数据。"
 
 #. translators: %d: number of dropped content updates.
-#: includes/class-cloud-settings-page.php:1260
+#: includes/class-cloud-settings-page.php:1278
 #, php-format
 msgid "%d public content updates could not be delivered."
 msgstr "有 %d 条公开内容未能同步。"
 
-#: includes/class-cloud-settings-page.php:1264
+#: includes/class-cloud-settings-page.php:1282
 msgid "Automatic updates are delayed. AI may not find recent content."
 msgstr "自动更新延迟，AI 可能找不到最新内容。"
 
-#: includes/class-cloud-settings-page.php:1596
+#: includes/class-cloud-settings-page.php:1614
 msgid "We could not confirm that the image was removed from the knowledge base."
 msgstr "暂时无法确认图片是否已从知识库移除。"
 
-#: includes/class-cloud-settings-page.php:981
+#: includes/class-cloud-settings-page.php:1001
 msgid "credits"
 msgstr "积分"
 
-#: includes/class-cloud-settings-page.php:983
+#: includes/class-cloud-settings-page.php:1003
 msgid "Details"
 msgstr "详情"
 
-#: includes/class-cloud-settings-page.php:970
+#: includes/class-cloud-settings-page.php:990
 msgid "Choose AI features"
 msgstr "选择要启用的 AI 功能"
 
-#: includes/class-cloud-settings-page.php:1067
+#: includes/class-cloud-settings-page.php:1086
 msgid "Cloud could not confirm this site is active."
 msgstr "暂时无法确认此站点是否已激活。"
 
-#: includes/class-cloud-settings-page.php:1071
+#: includes/class-cloud-settings-page.php:1090
 msgid "Public content may be out of sync."
 msgstr "公开内容可能尚未同步到知识库。"
 
-#: includes/class-cloud-settings-page.php:1072
+#: includes/class-cloud-settings-page.php:1091
 msgid "Account usage may be out of date."
 msgstr "账号用量可能不是最新的。"
 
-#: includes/class-cloud-settings-page.php:1119
+#: includes/class-cloud-settings-page.php:1138
 msgid "After you confirm in Npcink Cloud, you will return here automatically."
 msgstr "在 Npcink Cloud 确认后，将自动返回此页。"
 
-#: includes/class-cloud-settings-page.php:1128
+#: includes/class-cloud-settings-page.php:1147
 msgid "Free credits belong to the selected account, not this site."
 msgstr "免费额度属于所选账号，不属于此站点。"

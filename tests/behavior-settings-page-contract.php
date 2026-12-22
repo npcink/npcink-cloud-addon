@@ -1172,6 +1172,27 @@ maca_assert( str_contains( $heartbeat()['npcink_delivery']['note'], 'retry autom
 $GLOBALS['maca_scheduled_events'] = $saved_events;
 $GLOBALS['maca_options'] = $original_options;
 maca_assert( $requests_before === count( $GLOBALS['maca_http_requests'] ), 'Delivery progress never contacts Cloud.' );
+// DISABLE_WP_CRON alone does not describe the external runner's health.
+$external_health = array_merge( $idle_delivery, array(
+	'delivery_enabled' => true, 'wp_cron_disabled' => true, 'reconcile_overdue' => false,
+	'last_reconciled_at' => gmdate( 'c', time() - 600 ), 'next_reconcile_at' => gmdate( 'c', time() + 3000 ),
+	'next_flush_at' => '', 'buffer_count' => 0, 'maintenance_active' => false,
+) );
+foreach ( array(
+	'healthy' => array(),
+	'missing evidence' => array( 'last_reconciled_at' => '' ),
+	'future success' => array( 'last_reconciled_at' => gmdate( 'c', time() + 600 ) ),
+	'overdue reconciliation' => array( 'reconcile_overdue' => true ),
+	'missing schedule' => array( 'next_reconcile_at' => '' ),
+	'stalled flush' => array( 'next_flush_at' => gmdate( 'c', time() - 3 * HOUR_IN_SECONDS ) ),
+	'pending without flush' => array( 'buffer_count' => 1 ),
+	'independent error' => array( 'last_delivery_error' => 'failed' ),
+) as $case => $override ) {
+	ob_start();
+	$site_knowledge_renderer->invoke( null, array_merge( $external_health, $override ), Npcink_Cloud_Addon_Settings::get_settings(), true );
+	$external_html = (string) ob_get_clean();
+	maca_assert( ( 'healthy' !== $case ) === str_contains( $external_html, 'Send feedback to support' ), 'External schedule: ' . $case );
+}
 $idle_delivery['last_delivery_at'] = '2026-11-16T06:30:56Z';
 ob_start();
 $site_knowledge_renderer->invoke( null, $idle_delivery, Npcink_Cloud_Addon_Settings::get_settings(), true );
