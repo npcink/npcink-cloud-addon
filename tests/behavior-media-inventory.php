@@ -19,6 +19,7 @@ function get_post( $id ) {
 function get_attached_file( $id, $raw ) { return $GLOBALS['files'][ $id ] ?? ''; }
 function wp_get_upload_dir() { return array( 'basedir' => realpath( sys_get_temp_dir() ) . ( $GLOBALS['upload_suffix'] ?? '' ) ); }
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
+function wp_get_attachment_metadata( $id, $raw ) { return $GLOBALS['thumbnail_meta'][ $id ] ?? false; }
 function get_post_mime_type( $id ) { return 'image/png'; }
 function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
 maca_reset_test_state();
