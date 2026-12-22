@@ -134,7 +134,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					'nonce' => wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_REFRESH_ENTITLEMENT ),
 					'failedLabel' => __( 'Plan and entitlement are temporarily unavailable.', 'npcink-cloud-addon' ),
 					'updateFailedLabel' => __( 'Update failed', 'npcink-cloud-addon' ),
-					'retryBothLabel' => __( 'Retry both usage checks', 'npcink-cloud-addon' ),
 					'usageFailedLabel' => __( 'Usage could not be refreshed. Showing the last available figures.', 'npcink-cloud-addon' ),
 				)
 			);
@@ -153,7 +152,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					'action' => Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS,
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce' => wp_create_nonce( Npcink_Cloud_Settings_Actions::ACTION_REFRESH_SITE_KNOWLEDGE_STATUS ),
-					'failedLabel' => __( 'Site Knowledge usage is temporarily unavailable.', 'npcink-cloud-addon' ),
 				)
 			);
 
@@ -1079,27 +1077,29 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<?php self::render_status_line( __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ), 'muted' ); ?>
 					<div class="npcink-cloud-connect-actions">
 						<?php self::render_authorization_form( __( 'Connect this site', 'npcink-cloud-addon' ), 'button button-primary' ); ?>
+						<p class="description"><?php esc_html_e( 'After you confirm in Npcink Cloud, you will return here automatically.', 'npcink-cloud-addon' ); ?></p>
 					</div>
-					<p class="description"><?php esc_html_e( 'After you confirm in Npcink Cloud, you will return here automatically.', 'npcink-cloud-addon' ); ?></p>
 				<?php endif; ?>
 			</div>
 			<?php if ( ! $configured ) { self::render_monitoring_revocation( $settings ); } ?>
-			<details class="npcink-cloud-connect-more npcink-cloud-fold" aria-label="<?php esc_attr_e( 'Connection context', 'npcink-cloud-addon' ); ?>">
-				<summary><?php esc_html_e( 'More information', 'npcink-cloud-addon' ); ?></summary>
-				<?php if ( $configured && ! empty( $settings['verified_at'] ) ) : ?>
-					<p class="description"><?php esc_html_e( 'Last checked', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) ( $settings['verified_at'] ?? '' ), __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
+			<div class="npcink-cloud-connect-links">
+				<details class="npcink-cloud-connect-more npcink-cloud-fold" aria-label="<?php esc_attr_e( 'Connection context', 'npcink-cloud-addon' ); ?>">
+					<summary><?php esc_html_e( 'More information', 'npcink-cloud-addon' ); ?></summary>
+					<?php if ( $configured && ! empty( $settings['verified_at'] ) ) : ?>
+						<p class="description"><?php esc_html_e( 'Last checked', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( self::format_datetime_value( (string) ( $settings['verified_at'] ?? '' ), __( 'Never', 'npcink-cloud-addon' ) ) ); ?></p>
+					<?php endif; ?>
+					<p class="description"><?php esc_html_e( 'This site', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( home_url( '/' ) ); ?></p>
+					<p class="description"><?php esc_html_e( 'Free credits belong to the selected account, not this site.', 'npcink-cloud-addon' ); ?></p>
+					<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
+					<?php if ( $configured && empty( $state['last_verification_error'] ) ) : ?>
+						<?php self::render_reverify_form( $settings, 'activation_required' === (string) ( $state['code'] ?? '' ) ? __( 'Check activation again', 'npcink-cloud-addon' ) : __( 'Check again', 'npcink-cloud-addon' ) ); ?>
+					<?php endif; ?>
+				</details>
+				<?php if ( self::should_show_unverified_advanced_tab( $state ) ) : ?>
+					<p><a href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Manage connection', 'npcink-cloud-addon' ); ?></a></p>
 				<?php endif; ?>
-				<p class="description"><?php esc_html_e( 'This site', 'npcink-cloud-addon' ); ?><?php esc_html_e( ': ', 'npcink-cloud-addon' ); ?><?php echo esc_html( home_url( '/' ) ); ?></p>
-				<p class="description"><?php esc_html_e( 'Free credits belong to the selected account, not this site.', 'npcink-cloud-addon' ); ?></p>
-				<p class="description"><a href="<?php echo esc_url( self::privacy_policy_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Review Cloud privacy and data retention information', 'npcink-cloud-addon' ); ?></a></p>
-				<?php if ( $configured && empty( $state['last_verification_error'] ) ) : ?>
-					<?php self::render_reverify_form( $settings, 'activation_required' === (string) ( $state['code'] ?? '' ) ? __( 'Check activation again', 'npcink-cloud-addon' ) : __( 'Check again', 'npcink-cloud-addon' ) ); ?>
-				<?php endif; ?>
-			</details>
-			<?php if ( self::should_show_unverified_advanced_tab( $state ) ) : ?>
-				<p><a href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Manage connection', 'npcink-cloud-addon' ); ?></a></p>
-			<?php endif; ?>
-			<p><a href="<?php echo esc_url( self::tab_url( 'developer' ) ); ?>"><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></a></p>
+				<p><a href="<?php echo esc_url( self::tab_url( 'developer' ) ); ?>"><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?></a></p>
+			</div>
 			<?php
 		}
 
@@ -1256,10 +1256,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 							</form>
 							<p class="description"><?php esc_html_e( 'WordPress will send public content to Cloud in batches. You can close this page.', 'npcink-cloud-addon' ); ?></p>
 						</div>
-						<?php endif; ?>
-						<?php if ( $delivery_enabled && ! $local_delivery_needs_attention && ! $capacity_needs_attention ) : ?>
-							<p hidden data-npcink-site-knowledge-read-status role="status"></p>
-							<button hidden type="button" class="button button-secondary" data-npcink-site-knowledge-status-retry><?php esc_html_e( 'Retry reading usage', 'npcink-cloud-addon' ); ?></button>
 						<?php endif; ?>
 					</section>
 				<?php if ( $delivery_enabled ) : ?>

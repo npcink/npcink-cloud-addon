@@ -301,11 +301,9 @@ history of the earlier mapping pass lives in
 `docs/user-facing-error-surfacing-closeout-2026-10-02.md` (see the 2026-10-21
 addendum).
 
-Site Knowledge usage reads are a narrower case: show one plain-language failure
-and one labeled retry for the existing read, not for delivery or indexing.
-Keep a bounded diagnostic code out of the message, in a failure-only collapsed
-detail. Label retained usage as last available, and hide read recovery and
-diagnostics after success. Do not apply this exception to editor error routing.
+An automatic Site Knowledge usage read is auxiliary. On failure retain the
+last status without offering manual retry or triggering another read. Keep
+real delivery, capacity, consent and withdrawal warnings independent.
 
 Apply the same separation to Overview account-credit recovery. For verified
 sites, put an expired-read reminder below the tabs. If the automatic read
@@ -418,7 +416,7 @@ the default UI.
   including failures recorded only as an error code.
 - Never treat missing response state or expired cached evidence as current
   service or indexing success. Retain the most recent valid value on a later
-  read failure, disclose the failure and offer retry only while it exists.
+  read failure. Offer retry for account reads only, not auxiliary knowledge usage.
 - Describe accepted recovery as scheduled or updating. Describe an empty
   delivery as no content sent. Clear historical dropped-content attention only
   after the existing full public-content delivery completes; do not erase

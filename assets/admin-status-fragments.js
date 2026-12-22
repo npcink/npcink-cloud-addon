@@ -1,21 +1,6 @@
 ( function () {
 	'use strict';
 
-	// The two reads have different nonces and can finish in either order.
-	// Combine only their read failures, never a delivery or quota warning.
-	window.npcinkCloudSyncUsageRetry = () => {
-		const credits = document.querySelector( '[data-npcink-entitlement-retry]' );
-		const usage = document.querySelector( '[data-npcink-site-knowledge-status-retry]' );
-		const status = document.querySelector( '[data-npcink-site-knowledge-read-status]' );
-		if ( ! credits ) { return; }
-		const both = ! credits.hidden && usage && status && status.textContent;
-		if ( ! credits.dataset.singleLabel ) { credits.dataset.singleLabel = credits.textContent; }
-		credits.textContent = both ? window.npcinkCloudEntitlement.retryBothLabel : credits.dataset.singleLabel;
-		if ( usage && status ) {
-			usage.hidden = status.hidden = !! both || ! status.textContent;
-		}
-	};
-
 	window.npcinkCloudApplyStatusFragments = ( fragments ) => {
 		fragments = fragments || {};
 		const connection = document.querySelector( '[data-npcink-connection-summary]' );

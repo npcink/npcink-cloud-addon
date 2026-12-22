@@ -556,8 +556,19 @@ button.npcink-cloud-icon-button.button-link:focus {
 	max-width: 720px;
 }
 
-.npcink-cloud-connect-actions .description {
-	flex: 1 1 320px;
+.npcink-cloud-connect-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px 20px;
+	margin-top: 14px;
+	max-width: 720px;
+}
+.npcink-cloud-addon .npcink-cloud-connect-links > details.npcink-cloud-fold,
+.npcink-cloud-connect-links > p { margin: 0; }
+.npcink-cloud-connect-links > details[open] { flex-basis: 100%; overflow-wrap: anywhere; }
+.npcink-cloud-card .npcink-cloud-connect-actions .description {
+	flex: 1 1 auto;
 	margin: 0;
 }
 
@@ -668,7 +679,6 @@ button.npcink-cloud-icon-button.button-link:focus {
 	display: none;
 }
 
-.npcink-cloud-site-knowledge-summary [data-npcink-site-knowledge-status-retry][hidden],
 .npcink-cloud-site-knowledge-summary__meta[hidden] {
 	display: none;
 }
@@ -1448,18 +1458,18 @@ button.npcink-cloud-icon-button.button-link:focus {
 	align-items: center;
 	display: grid;
 	gap: 8px 16px;
-	grid-template-columns: 9rem minmax(0, 1fr);
+	grid-template-columns: 8rem minmax(0, 1fr);
 }
 .npcink-cloud-usage-details > summary {
 	cursor: pointer;
-	grid-template-columns: 9rem minmax(0, 1fr) auto;
+	grid-template-columns: 8rem minmax(0, 1fr) auto;
 	list-style: none;
 }
 .npcink-cloud-usage-details > summary::-webkit-details-marker { display: none; }
 .npcink-cloud-usage-link { color: #2271b1; grid-column: 3; }
 .npcink-cloud-usage-link::after { content: ' ▾'; }
 .npcink-cloud-usage-details[open] .npcink-cloud-usage-link::after { content: ' ▴'; }
-.npcink-cloud-usage-details .npcink-cloud-entitlement { margin-top: 12px; }
+.npcink-cloud-usage-details .npcink-cloud-entitlement { margin-top: 8px; }
 .npcink-cloud-usage-details .npcink-cloud-entitlement,
 .npcink-cloud-usage-details [data-npcink-account-usage] { color: #50575e; }
 #npcink-cloud-entitlements-title,

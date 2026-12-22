@@ -1487,7 +1487,8 @@ maca_assert(
 	&& false === strpos( $healthy_fragments['knowledge'], 'View knowledge base in Cloud' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'Update again' )
 	&& false === strpos( $healthy_fragments['knowledge'], 'npcink-cloud-info-hint' )
-	&& false !== strpos( $healthy_fragments['knowledge'], 'data-npcink-site-knowledge-status-retry' )
+	&& ! str_contains( $healthy_fragments['knowledge'], 'data-npcink-site-knowledge-status-retry' )
+	&& ! str_contains( $healthy_fragments['knowledge'], 'data-npcink-site-knowledge-read-status' )
 	&& $http_before_fragments === count( $GLOBALS['maca_http_requests'] ),
 	'Behavior: refreshed healthy fragments clear historical recovery controls and reuse escaped renderers with zero extra Cloud requests.'
 );
@@ -1828,7 +1829,7 @@ maca_assert(
 	'Information completeness: zero credits are explicitly exhausted and the main usage figure states its account scope.'
 );
 
-$usage_fragment_response = array( 'data' => array( 'package' => 'Agency', 'period' => array( 'end_at' => '2026-12-30T00:00:00Z' ), 'quota_summary' => array(
+$usage_fragment_response = array( 'data' => array( 'entitlement' => array( 'package' => 'Agency' ), 'period' => array( 'end_at' => '2026-12-30T00:00:00Z' ), 'quota_summary' => array(
 	'ai_credit_usage_detail' => array( 'summary' => array( 'unit' => 'ai_credits', 'used' => 100, 'remaining' => 0, 'limit' => 100 ), 'period' => array( 'start_at' => '2026-11-30T00:00:00Z', 'end_at' => '2026-12-30T00:00:00Z' ) ),
 	'resource_limits' => array( array( 'key' => 'media_images', 'used' => 10, 'remaining' => 90, 'limit' => 100, 'unit' => 'image', 'status' => 'ok' ) ),
 ) ) );
@@ -1836,9 +1837,13 @@ Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $usage_fragment_r
 $requests_before_usage = count( $GLOBALS['maca_http_requests'] );
 $exhausted_fragments = Npcink_Cloud_Settings_Page::get_admin_status_fragments();
 maca_assert( false !== strpos( $exhausted_fragments['credit_attention'], 'AI credits are used up.' ) && false !== strpos( $exhausted_fragments['account_usage'], '2026-12-30' ) && false !== strpos( $exhausted_fragments['account_cycle'], '2026-11-30' ) && '90 / 100' === $exhausted_fragments['image_capacity'] && $requests_before_usage === count( $GLOBALS['maca_http_requests'] ), 'Information completeness: balance warning, cycle, reset date and image capacity share the cached signed read without additional HTTP.' );
-$usage_fragment_response['data']['quota_summary']['ai_credit_usage_detail']['summary']['remaining'] = 100;
-Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $usage_fragment_response );
-maca_assert( '' === trim( Npcink_Cloud_Settings_Page::get_admin_status_fragments()['credit_attention'] ), 'Information completeness: a recovered balance removes the old quota warning.' );
+foreach ( array( 4, 10, 100 ) as $remaining ) {
+	$usage_fragment_response['data']['quota_summary']['ai_credit_usage_detail']['summary']['remaining'] = $remaining;
+	$usage_fragment_response['data']['quota_summary']['ai_credit_usage_detail']['summary']['used'] = 100 - $remaining;
+	Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $usage_fragment_response );
+	$attention = trim( Npcink_Cloud_Settings_Page::get_admin_status_fragments()['credit_attention'] );
+	maca_assert( 4 === $remaining ? str_contains( $attention, 'AI credits are running low.' ) && ! str_contains( $attention, 'AI credits are used up.' ) : '' === $attention, 'Account credit notice follows the sibling quota_summary at ' . $remaining . '%.' );
+}
 
 // Real post handlers, with the final WordPress redirect intercepted before exit.
 if ( ! function_exists( 'wp_safe_redirect' ) ) {
