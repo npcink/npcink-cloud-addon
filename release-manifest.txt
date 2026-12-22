@@ -22,6 +22,7 @@ includes/class-cloud-entitlement-summary.php
 includes/class-cloud-media-artifact-verification.php
 includes/class-cloud-media-derivative-transport.php
 includes/class-cloud-media-governance-validation.php
+includes/class-cloud-media-inventory.php
 includes/class-cloud-media-plan-projection.php
 includes/class-cloud-media-source-validation.php
 includes/class-cloud-native-media-transport.php

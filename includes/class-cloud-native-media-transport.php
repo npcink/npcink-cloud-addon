@@ -118,7 +118,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** No paths, URLs or user-supplied image bytes accepted. */
-	private static function source( int $id, ?array $pin ): string {
+	private static function source( int $id, ?array $pin, ?string &$observed_file = null ): string {
 		$post = get_post( $id );
 		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status
 			|| '' !== $post->post_password || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id )
@@ -133,15 +133,16 @@ final class Npcink_Cloud_Native_Media_Transport {
 				return '';
 			}
 		}
-		return self::pinned_file( $id, $pin );
+		return self::pinned_file( $id, $pin, $observed_file );
 	}
 
-	private static function pinned_file( int $id, ?array $pin ): string {
+	private static function pinned_file( int $id, ?array $pin, ?string &$observed_file = null ): string {
 		$file = get_attached_file( $id, true );
 		$base = wp_get_upload_dir()['basedir'] ?? '';
 		if ( ! $file || ! $base || wp_is_stream( $file ) || wp_is_stream( $base ) ) {
 			return '';
 		}
+		$observed_file = $file;
 		$root = realpath( $base );
 		$path = realpath( $file );
 		if ( ! $root || ! $path || ! str_starts_with( $path, $root . DIRECTORY_SEPARATOR ) || ! is_file( $path ) || ! is_readable( $path ) ) {
@@ -173,12 +174,13 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** Local host inventory only. A fingerprint is neither an upload nor a grant. */
-	public static function fingerprint( int $id ): ?array {
+	public static function fingerprint( int $id, ?string &$observed_file = null ): ?array {
+		$observed_file = null;
 		$pins = self::pins( $generation );
 		if ( null === $generation || $id < 1 || $id > 2147483647 ) {
 			return null;
 		}
-		$bytes = self::source( $id, null );
+		$bytes = self::source( $id, null, $observed_file );
 		if ( '' === $bytes ) {
 			return null;
 		}
