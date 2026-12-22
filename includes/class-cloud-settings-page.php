@@ -994,6 +994,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		 * @return void
 		 */
 		private static function render_connection_page( array $settings, array $state, bool $is_verified, array $entitlement = array(), array $site_knowledge = array() ): void {
+			$permission_feedback = Npcink_Cloud_Settings_Actions::get_local_permission_feedback();
 			$service_health = self::get_current_service_health( $is_verified, $entitlement, $site_knowledge );
 			$service_needs_attention = $is_verified && 'warning' === (string) ( $service_health['severity'] ?? '' );
 			$in_card = $is_verified && ! empty( $settings['base_url'] );
@@ -1003,17 +1004,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			self::render_connection_identity( $settings, $state, $entitlement );
 			self::render_connection_management( $settings, $service_needs_attention, $in_card );
 			self::render_manual_connection_disclosure( $settings );
-			if ( $is_verified ) {
-				$definitions = Npcink_Cloud_Settings_Actions::get_local_permission_definitions();
+			$definitions = Npcink_Cloud_Settings_Actions::get_local_permission_definitions();
 				?>
 				<details class="npcink-cloud-advanced-detail npcink-cloud-fold npcink-cloud-fold--bottom">
 					<summary><?php esc_html_e( 'Privacy settings', 'npcink-cloud-addon' ); ?></summary>
 					<div class="npcink-cloud-advanced-detail__body">
-						<?php self::render_local_permission_switch( 'monitoring_enabled', $definitions['monitoring_enabled'], ! empty( $settings['monitoring_enabled'] ) ); ?>
+						<?php self::render_local_permission_switch( 'monitoring_enabled', $definitions['monitoring_enabled'], ! empty( $settings['monitoring_enabled'] ), $permission_feedback ); ?>
 					</div>
 				</details>
 				<?php
-			}
 		}
 
 		/**
@@ -1029,7 +1028,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$site_knowledge = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 			$credentials_ok = ! empty( $state['configured'] );
 			$connection_ok = ! empty( $state['verified'] );
-			$site_knowledge_needs_attention = ! empty( $site_knowledge['reconcile_overdue'] )
+			$media_cleanup_overdue = self::is_media_cleanup_overdue( $site_knowledge );
+			$site_knowledge_needs_attention = $media_cleanup_overdue || ! empty( $site_knowledge['reconcile_overdue'] )
 				|| '' !== (string) ( $site_knowledge['last_delivery_error'] ?? '' )
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' )
 				|| 0 < absint( $site_knowledge['dropped_count'] ?? 0 );
@@ -1234,7 +1234,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			$maintenance_active = ! empty( $site_knowledge['maintenance_active'] );
 			$dropped_count = absint( $site_knowledge['dropped_count'] ?? 0 );
 			$recovery_in_progress = self::is_site_knowledge_recovery_in_progress( $site_knowledge );
-			$local_delivery_needs_attention = $media_removal_blocked || ( ! $recovery_in_progress && ( ! empty( $site_knowledge['reconcile_overdue'] )
+			$media_cleanup_overdue = self::is_media_cleanup_overdue( $site_knowledge );
+			$local_delivery_needs_attention = $media_cleanup_overdue || $media_removal_blocked || ( ! $recovery_in_progress && ( ! empty( $site_knowledge['reconcile_overdue'] )
 				|| 0 < $dropped_count
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );
@@ -1661,7 +1662,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				<p class="npcink-cloud-summary__actions npcink-cloud-summary__actions--start"><a class="button button-primary" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a></p>
 			</div>
 			<?php
-		}		/** Article delivery cannot restart an exhausted image-removal operation. */
+		}		/** Returns whether a pending image cleanup has no valid future flush window. */
+		private static function is_media_cleanup_overdue( array $site_knowledge ): bool {
+			if ( empty( $site_knowledge['media_cleanup_pending'] ) ) {
+				return false;
+			}
+			$next_flush_at = trim( (string) ( $site_knowledge['next_flush_at'] ?? '' ) );
+			$next_flush_timestamp = '' === $next_flush_at ? false : strtotime( $next_flush_at );
+
+			return false === $next_flush_timestamp || $next_flush_timestamp <= time();
+		}
+
+		/** Article delivery cannot restart an exhausted image-removal operation. */
 		private static function is_media_removal_blocked( array $site_knowledge ): bool {
 			return 'media_withdrawal_blocked' === (string) ( $site_knowledge['media_cleanup_error'] ?? '' )
 				|| 'media_withdrawal_blocked' === (string) ( $site_knowledge['last_error_code'] ?? '' );

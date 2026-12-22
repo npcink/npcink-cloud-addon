@@ -400,9 +400,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			$permission_nonce_action = self::ACTION_UPDATE_LOCAL_PERMISSION . '|' . hash( 'sha256', implode( '|', array( $permission_base_url, $permission_site_id, $permission_key_id ) ) );
 			check_admin_referer( $permission_nonce_action );
 
-			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
-				self::set_admin_notice( 'error', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
-				self::redirect_to_page( 'status' );
+			$current_settings = Npcink_Cloud_Addon_Settings::get_settings();
+			if ( (string) ( $current_settings['base_url'] ?? '' ) !== $permission_base_url
+				|| (string) ( $current_settings['site_id'] ?? '' ) !== $permission_site_id
+				|| (string) ( $current_settings['key_id'] ?? '' ) !== $permission_key_id ) {
+				self::set_admin_notice( 'error', __( 'This settings page is out of date. Open it again before changing local permissions.', 'npcink-cloud-addon' ) );
+				self::redirect_to_page( 'connection' );
 			}
 
 			$permission = isset( $_POST['permission'] ) ? sanitize_key( wp_unslash( $_POST['permission'] ) ) : '';
@@ -413,7 +416,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			}
 
 			$enabled = ! empty( $_POST['enabled'] );
-			$settings = Npcink_Cloud_Addon_Settings::get_settings();
+			if ( ! Npcink_Cloud_Addon_Settings::is_verified() && ( 'monitoring_enabled' !== $permission || $enabled ) ) {
+				self::set_admin_notice( 'error', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
+				self::redirect_to_page( 'connection' );
+			}
+			$settings = $current_settings;
 			if ( ! Npcink_Cloud_Addon_Settings::write_local_permission( $settings, $permission, $enabled ) ) {
 				self::set_local_permission_feedback(
 					'error',
@@ -917,7 +924,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 		private static function redirect_to_local_permission( string $permission ): void {
 			$url = add_query_arg(
 				array(
-					'tab' => 'permissions',
+					'tab' => 'monitoring_enabled' === $permission ? 'connection' : 'permissions',
 					'permission' => sanitize_key( $permission ),
 				),
 				self::page_url()

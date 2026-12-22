@@ -942,6 +942,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Reconnect this site. If the problem continues, send feedback to support.' => '请重新连接此站点。如果问题仍然存在，请向支持团队反馈。',
 				'Something needs attention.' => '有一项问题需要关注。',
 				'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.' => '本站点的 AI 服务或站点知识库状态可能不是最新的。请向支持团队反馈，以便我们调查。',
+				'This settings page is out of date. Open it again before changing local permissions.' => '此设置页面已过期。请重新打开后再更改本地权限。',
 				'Everything looks connected.' => '连接状态正常。',
 				'Help and feedback' => '帮助与反馈',
 				'Automatic updates are delayed. AI may not find recent content.' => '自动更新延迟，AI 可能找不到最新内容。',
