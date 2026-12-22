@@ -1890,7 +1890,19 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	$scope_id = $bridge::lifecycle_scope();
 	$article_state = static fn() => get_option( $bridge::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $scope_id ] ?? array();
 	$article_marker = static fn() => $article_state()['articles'][81001] ?? null;
-	$flush_article = static fn() => $bridge::flush_buffer( 'native_article_change.v1' );
+	$bridge::register();
+	$channel = array( 'native_article_change.v1' );
+	$generic_due = time() - 7200;
+	wp_schedule_single_event( $generic_due, $bridge::FLUSH_HOOK );
+	$flush_article = static function () use ( $bridge, $channel, $generic_due ) {
+		$hook = $bridge::FLUSH_HOOK;
+		maca_assert( false !== wp_next_scheduled( $hook, $channel ), 'Native: article wakeup exists independently of overdue generic work.' );
+		wp_clear_scheduled_hook( $hook, $channel );
+		foreach ( $GLOBALS['maca_actions'][ $hook ][10] as $action ) {
+			call_user_func_array( $action['callback'], array_slice( $channel, 0, $action['accepted_args'] ) );
+		}
+		maca_assert( $generic_due === wp_next_scheduled( $hook ), 'Native: exact article event leaves the generic deadline untouched.' );
+	};
 	$reply = static fn( $data, $code = 200 ) => array( 'response' => array( 'code' => $code ), 'body' => wp_json_encode( $data ) );
 	$queue = static function ( $data, $code = 200 ) use ( $reply ) {
 		$GLOBALS['maca_http_response_queue'][] = $reply( array( 'data' => $data ), $code );

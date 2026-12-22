@@ -11,3 +11,7 @@
 归档 `d9d0c83` 后，保留账户用量键，`limit_source=per_site` 才显示「按站点限制」。旧版本和合同响应保留原有显示。管理页经 `manage_options` 和 nonce 提交；已有维护轮询收到 `site_knowledge.index_budget_exhausted` 或 `site_knowledge.capacity_exhausted` 时保存当前批次，自动刷新不重发暂停批次，其他变更可独立处理。只有预算暂停才提供「继续补录」，比较并交换成功后生成新的请求标识，使用 `admin_continue`，仍由 Cloud 决定能否执行。容量暂停不能用月额度绕过。原生媒体 `deliver` 仅允许管理员宿主显式传第四参数 true，不替宿主取得图片权限，不新增自动调用方或全库上传。
 
 本地 `composer test:contracts`、`composer check:js`（34）、`composer i18n:check` 通过，含两种暂停、主动继续、媒体授权和既有语言包兼容；PHP 夹具输出结合插件 CSS 用 Chromium 在 1056/1440 检查按钮可见、无横向溢出，不是 WordPress 整页验收。`ai:i18n:check` 对本机 wordpress-ai 1.5.0 未通过：40 个 UI 缺口，独立导出 `95f2ad4` 审计正文完全一致，本次不改官方插件翻译。未同步 119，未联调真实模型，未推送或发布。若 Cloud 未先支持新标记，不开放试点。
+
+## 119 开发联调｜2026-12-22
+
+现场 #430 `2d312f5` 与界面候选 `0bc4c0e` 树相同，不能用旧 `9cbf0e7` 全文件覆盖。仅在新版上整合预算差异为 `e289f3c`，保留静默辅助读数、撤回与调度提示，6 个 PHP 和 2 个中文语言文件经 wp119-sync 核对旧 SHA、逐个同步、核对新 SHA。PHP 合同、35 项 JS、POT 通过。Cloud 0097、API `a5da123c` 明确仅标准方案返回媒体 `limit_source=per_site`。119 签名 GET 合同账户保持 25,000 张；本机转发到 119 的 WP CLI 禁外发夹具实际渲染了标准容量、预算暂停、容量暂停，只有预算暂停允许继续。投递授权和排队摘要未变，未提交表单、未调用付费模型。不是标准账户真实耗尽、整页人工验收或正式发版。回退须核对新 SHA，对照 `2d312f5` 逐个恢复，保留游标，先停止新增维护投递。

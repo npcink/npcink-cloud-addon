@@ -53,7 +53,9 @@ async function refreshFixture( { failure = false, deliveryFailure = false, state
 	const container = node( { npcinkEntitlementState: initialState }, [ 'npcink-cloud-entitlement--attention' ] );
 	const selectors = { '[data-npcink-entitlement-summary]': summary, '[data-npcink-entitlement-retry]': retry };
 	container.querySelector = ( selector ) => selectors[ selector ] || null;
+	const details = { open: false };
 	const documentNodes = {
+		'.npcink-cloud-usage-details': details,
 		'[data-npcink-entitlement-state]': container,
 		'[data-npcink-usage-freshness]': usageFreshness,
 		'[data-npcink-connection-summary]': warning,
@@ -97,7 +99,7 @@ async function refreshFixture( { failure = false, deliveryFailure = false, state
 	if ( renderFailure ) { context.window.npcinkCloudApplyStatusFragments = () => { throw new Error( 'render failed' ); }; }
 	runInNewContext( source, context );
 	await new Promise( resolve => setImmediate( resolve ) );
-	return { warning, badge, label, summary, retry, container, get requests() { return requests; }, ready, usageValue, usageRow, usageFreshness };
+	return { details, warning, badge, label, summary, retry, container, get requests() { return requests; }, ready, usageValue, usageRow, usageFreshness };
 }
 
 test( 'fresh signed read clears entitlement warning and updates localized service badges', async () => {
@@ -136,7 +138,7 @@ for ( const scenario of [ { failure: true }, { state: 'stale' }, { state: null }
 		if ( scenario.failure ) {
 			assert.equal( f.retry.hidden, false );
 			assert.equal( f.container.classes.has( 'screen-reader-text' ), false );
-			assert.equal( f.summary.textContent, 'Pro · cached · 更新失败' );
+			assert.equal( f.summary.textContent, 'Pro · cached' );
 			assert.equal( f.container.classes.has( 'npcink-cloud-entitlement--attention' ), true );
 		}
 	} );
@@ -147,6 +149,7 @@ test( 'failed stale read leaves one retry, and a successful manual retry clears 
 	assert.equal( f.warning.hidden, true );
 	assert.equal( f.usageFreshness.hidden, false );
 	assert.equal( f.retry.hidden, false );
+	assert.equal( f.details.open, true );
 	await f.retry.click();
 	assert.equal( f.requests, 2 );
 	assert.equal( f.retry.hidden, true );
@@ -180,6 +183,7 @@ test( 'fragment render failure does not invalidate a successful entitlement read
 
 test( 'refresh hides missing reported period usage instead of retaining an invented value', async () => {
 	const f = await refreshFixture( { missingUsage: true } );
+	assert.equal( f.details.open, true );
 	assert.equal( f.usageRow.hidden, true );
 	assert.equal( f.usageValue.textContent, '' );
 } );
@@ -189,6 +193,7 @@ test( 'first-read failure does not claim cached figures, while stale failure doe
 	const empty = await refreshFixture( { initialState: 'not_refreshed', failure: true } );
 	assert.equal( empty.usageFreshness.hidden, true );
 	assert.equal( empty.retry.hidden, false );
+	assert.equal( empty.details.open, true );
 	const cached = await refreshFixture( { failure: true } );
 	assert.equal( cached.usageFreshness.hidden, false );
 	const recovered = await refreshFixture();

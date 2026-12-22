@@ -72,9 +72,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Projection' ) ) {
 				'unverified' => __( 'Verify the Cloud connection before reading Site Knowledge usage.', 'npcink-cloud-addon' ),
 				'disabled' => __( 'Enable Site Knowledge delivery before reading Cloud index usage.', 'npcink-cloud-addon' ),
 				'refreshing' => __( 'A Site Knowledge usage refresh is already running. Wait briefly, then retry.', 'npcink-cloud-addon' ),
-				'not_returned' => __( 'Cloud did not return complete Site Knowledge usage. Check this site in Cloud and report the validation time.', 'npcink-cloud-addon' ),
 			);
-			$initial_label = $labels[ $state ] ?? __( 'Site Knowledge usage could not be read. Check the Cloud connection and this site in Cloud before retrying.', 'npcink-cloud-addon' );
+			$initial_label = $labels[ $state ] ?? __( 'Site Knowledge usage is temporarily unavailable.', 'npcink-cloud-addon' );
 			$code = (string) ( $summary['error_code'] ?? '' );
 			$projection = array(
 				'available' => false,

@@ -67,41 +67,24 @@ test('entitlement refresh clears stale banner and retains the latest successful 
 	assert.match(result.requests[1].options.body, /mode=retry/);
 });
 
-test('knowledge read failure offers a Chinese retry; retry replaces the whole old status and hides recovery controls', async () => {
+test('automatic knowledge read replaces the old status and hides recovery controls', async () => {
 	const controller = node();
 	controller.dataset.npcinkSiteKnowledgeState = 'stale';
-	const waiting = node('Updates waiting: 1000');
-	const retry = node();
-	retry.hidden = true;
-	const readStatus = node();
-	readStatus.hidden = true;
 	const connection = node();
 	connection.innerHTML = 'Old warning';
 	const knowledge = node('Updating and old recovery controls');
 	const timeDetail = node();
 	timeDetail.open = true;
 	knowledge.querySelector = (selector) => '.npcink-cloud-delivery-time' === selector ? timeDetail : null;
-	const newRetry = node();
-	newRetry.hidden = true;
 	const replacement = node('All public content is up to date');
 	const nextTimeDetail = node();
 	nextTimeDetail.open = false;
-	const replacementReadStatus = node();
-	replacementReadStatus.hidden = true;
-	const replacementWaiting = node('Updates waiting: 0');
-	replacementWaiting.hidden = true;
 	replacement.querySelector = (selector) => {
 		if ( '.npcink-cloud-delivery-time' === selector ) { return nextTimeDetail; }
-		if ( '[data-npcink-site-knowledge-status-retry]' === selector ) { return newRetry; }
-		if ( '[data-npcink-site-knowledge-read-status]' === selector ) { return replacementReadStatus; }
-		if ( '[data-npcink-site-knowledge-waiting]' === selector ) { return replacementWaiting; }
 		return null;
 	};
 	const nodes = {
 		'[data-npcink-site-knowledge-refresh]': controller,
-		'[data-npcink-site-knowledge-waiting]': waiting,
-		'[data-npcink-site-knowledge-status-retry]': retry,
-		'[data-npcink-site-knowledge-read-status]': readStatus,
 		'[data-npcink-connection-summary]': connection,
 		'.npcink-cloud-site-knowledge-summary': knowledge,
 	};
@@ -109,9 +92,6 @@ test('knowledge read failure offers a Chinese retry; retry replaces the whole ol
 	knowledge.replaceWith = (value) => {
 		replaced = true;
 		nodes['.npcink-cloud-site-knowledge-summary'] = value;
-		nodes['[data-npcink-site-knowledge-status-retry]'] = newRetry;
-		nodes['[data-npcink-site-knowledge-read-status]'] = replacementReadStatus;
-		nodes['[data-npcink-site-knowledge-waiting]'] = replacementWaiting;
 	};
 	class Parser {
 		parseFromString(html, type) {
@@ -121,82 +101,55 @@ test('knowledge read failure offers a Chinese retry; retry replaces the whole ol
 		}
 	}
 	const result = run('admin-site-knowledge.js', nodes, { npcinkCloudSiteKnowledge: config }, [
-		new Error('Failed to fetch'),
-		{ success: true, data: { available: true, state: 'fresh', waiting_count: 0, waiting_label: '', status_fragments: { connection: '', knowledge: 'Escaped current server markup' } } },
+		{ success: true, data: { available: true, state: 'fresh', status_fragments: { connection: '', knowledge: 'Escaped current server markup' } } },
 	], Parser);
-	await settle();
-	assert.equal(readStatus.textContent, '暂时无法读取。');
-	assert.equal(retry.hidden, false);
-	assert.equal(waiting.hidden, true);
-	assert.equal(connection.innerHTML, 'Old warning');
-	retry.listeners.click();
 	await settle();
 	assert.equal(replaced, true);
 	assert.equal(nextTimeDetail.open, true, 'an asynchronous read preserves the expanded full timestamp');
 	assert.equal(connection.innerHTML, '');
-	assert.equal(newRetry.hidden, true);
-	assert.equal(replacementReadStatus.hidden, true);
-	assert.equal(replacementReadStatus.textContent, '');
-	assert.equal(replacementWaiting.hidden, true);
-	assert.equal(newRetry.disabled, false);
-	assert.equal(typeof newRetry.listeners.click, 'function');
-	assert.equal(result.calls(), 2);
-	assert.match(result.requests[1].options.body, /action=read/);
+	assert.equal(result.calls(), 1);
+	assert.match(result.requests[0].options.body, /action=read/);
 });
 
-test('knowledge usage labels stale numbers without exposing transport error codes', async () => {
-	const usage = node();
-	usage.dataset.npcinkSiteKnowledgeState = 'stale';
-	const value = node('99 / 100');
-	const staleLabel = node();
-	usage.querySelector = selector => ({
-		'[data-npcink-site-knowledge-usage-value]': value,
-		'[data-npcink-site-knowledge-usage-status]': staleLabel,
-	}[selector] || null);
-	const retry = node();
-	retry.hidden = true;
-	const readStatus = node();
-	const result = run('admin-site-knowledge.js', {
-		'[data-npcink-site-knowledge-usage]': usage,
-		'[data-npcink-site-knowledge-status-retry]': retry,
-		'[data-npcink-site-knowledge-read-status]': readStatus,
-	}, { npcinkCloudSiteKnowledge: { ...config, usageFailedLabel: '显示上次数据' } }, [
-		{ success: false, data: { message: '暂时无法读取。', error_code: 'cloud_runtime_request_failed' } },
-		{ success: true, data: { available: true, state: 'fresh', value_label: '98 / 100' } },
-	]);
-	await settle();
-	assert.equal(value.textContent, '99 / 100');
-	assert.equal(staleLabel.textContent, '显示上次数据');
-	assert.equal(readStatus.textContent, '暂时无法读取。');
-	assert.equal(retry.hidden, false);
-	retry.listeners.click();
-	assert.equal(retry.disabled, true);
-	await settle();
-	assert.equal(value.textContent, '98 / 100');
-	assert.equal(staleLabel.hidden, true);
-	assert.equal(readStatus.hidden, true);
-	assert.equal(retry.hidden, true);
-	assert.equal(result.calls(), 2);
+test('failed background reads keep the last status, never show server diagnostics or start another request', async () => {
+	for (const response of [
+		new Error('Failed to fetch'),
+		{ success: false, data: { message: 'Check Cloud and report the validation time.', error_code: 'cloud_runtime_request_failed' } },
+		{ success: true, data: { available: true, status_fragments: {} } },
+	]) {
+		const controller = node();
+		controller.dataset.npcinkSiteKnowledgeState = 'stale';
+		const knowledge = node('Last sent to Cloud: Yesterday');
+		const connection = node('Delivery failed');
+		const result = run('admin-site-knowledge.js', {
+			'[data-npcink-connection-summary]': connection,
+			'[data-npcink-site-knowledge-refresh]': controller,
+			'.npcink-cloud-site-knowledge-summary': knowledge,
+		}, { npcinkCloudSiteKnowledge: config }, [response]);
+		await settle();
+		assert.equal(controller.dataset.npcinkSiteKnowledgeState, 'unavailable');
+		assert.equal(connection.textContent, 'Delivery failed');
+		assert.equal(knowledge.textContent, 'Last sent to Cloud: Yesterday');
+		assert.equal(result.calls(), 1);
+	}
 });
 
-test('monitoring prompt uses native modal where supported and Escape submits only the existing decline action', () => {
-	let declined = 0;
-	let shown = 0;
-	const no = { click() { declined++; } };
-	const dialog = node();
-	dialog.querySelector = selector => '[data-npcink-monitoring-decline]' === selector ? no : null;
-	dialog.removeAttribute = name => assert.equal(name, 'open');
-	const nodes = { '.npcink-cloud-monitoring-consent': dialog };
-	run('admin-permissions.js', nodes, {}, []);
-	assert.equal(dialog.listeners.cancel, undefined, 'without showModal the two server-rendered forms stay available inline');
-	dialog.showModal = () => { shown++; };
-	run('admin-permissions.js', nodes, {}, []);
-	assert.equal(shown, 1);
-	assert.equal(declined, 0);
-	let prevented = false;
-	dialog.listeners.cancel({ preventDefault() { prevented = true; } });
-	assert.equal(prevented, true);
-	assert.equal(declined, 1);
+test('recovery submits only the current valid browser address, not a stale default', () => {
+	const recovery = node(), button = node(), address = node();
+	button.disabled = true;
+	recovery.querySelector = () => button;
+	recovery.elements = { base_url: node() };
+	address.reportValidity = () => !!address.value;
+	run('admin-permissions.js', { '#npcink-cloud-recovery': recovery, '#npcink-cloud-base-url': address }, {}, []);
+	assert.equal(button.disabled, false);
+	let blocked = false;
+	recovery.listeners.submit({ preventDefault() { blocked = true; } });
+	assert.equal(blocked, true);
+	for (const url of ['https://one.example', 'https://two.example']) {
+		address.value = url;
+		recovery.listeners.submit({ preventDefault: assert.fail });
+		assert.equal(recovery.elements.base_url.value, url);
+	}
 });
 
 test('usage refresh moves quota warnings, dates and image capacity together, and labels retained data on failure', async () => {
@@ -288,4 +241,29 @@ test('delivery follows visible Core heartbeats only and stops on completion', ()
 	events['heartbeat-send']({}, after);
 	assert.deepEqual(after, {});
 	assert.equal(result.calls(), 0);
+});
+
+test('account recovery retries only the account even when a knowledge read failed', async () => {
+	const container = node(), credits = node('Retry credits'), controller = node();
+	controller.dataset.npcinkSiteKnowledgeState = 'stale';
+	container.dataset.npcinkEntitlementState = 'stale';
+	const plan = node('Pro');
+	container.querySelector = key => ({ '[data-npcink-entitlement-summary]': plan, '[data-npcink-entitlement-retry]': credits }[key]);
+	const nodes = {
+		'[data-npcink-entitlement-state]': container,
+		'[data-npcink-entitlement-retry]': credits,
+		'[data-npcink-site-knowledge-refresh]': controller,
+	};
+	const knowledge = run('admin-site-knowledge.js', nodes, { npcinkCloudSiteKnowledge: config }, [new Error('offline')]);
+	const result = run('admin-entitlement.js', nodes, { npcinkCloudEntitlement: config }, [
+		new Error('offline'), { success: true, data: { label: 'Plan', state: 'fresh' } },
+	]);
+	await settle();
+	assert.equal(credits.hidden, false);
+	assert.equal(credits.textContent, 'Retry credits');
+	await credits.listeners.click();
+	assert.equal(result.calls(), 2);
+	assert.equal(credits.hidden, true);
+	assert.equal(knowledge.calls(), 1);
+	assert.equal(controller.dataset.npcinkSiteKnowledgeState, 'unavailable');
 });

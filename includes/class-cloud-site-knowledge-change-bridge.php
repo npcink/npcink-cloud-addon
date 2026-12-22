@@ -186,6 +186,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'next_reconcile_at' => false === $next_reconcile ? '' : gmdate( 'c', (int) $next_reconcile ),
 				'reconcile_overdue' => $reconcile_overdue,
 				'last_reconciled_at' => sanitize_text_field( (string) ( $status['last_reconciled_at'] ?? '' ) ),
+				'media_cleanup_pending' => $media_pending,
 				'media_cleanup_error' => sanitize_key( $media_error ),
 				'media_reconcile_error' => sanitize_key( (string) ( $status['media_reconcile_error'] ?? '' ) ),
 				'last_media_reconciled_at' => sanitize_text_field( (string) ( $status['last_media_reconciled_at'] ?? '' ) ),
@@ -2406,11 +2407,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Pending intent may coexist with an HTTP owner; it never steals that owner. */
-		public static function request_source_operation( string $action, $selection ) {
-			if ( ! in_array( $action, array( 'exclude', 'restore' ), true ) ) { return self::lifecycle_error( 'action_invalid' ); }
-			return self::enqueue_source_operation( $action, $selection );
-		}
-
 		private static function enqueue_source_operation( string $action, $selection ) {
 			$items = self::normalize_source_selection( $selection );
 			if ( is_wp_error( $items ) || ! in_array( $action, array( 'exclude', 'restore', 'withdraw_media' ), true ) ) {

@@ -24,7 +24,11 @@
 		return;
 	}
 
+	const details = document.querySelector( '.npcink-cloud-usage-details' );
 	const markRetainedUsage = () => {
+		if ( details ) {
+			details.open = true;
+		}
 		if ( usageFreshness && hasRetainedSummary ) {
 			usageFreshness.textContent = config.usageFailedLabel || config.updateFailedLabel || 'Update failed';
 			usageFreshness.hidden = false;
@@ -53,6 +57,9 @@
 			const progress = row.querySelector( '[data-npcink-entitlement-progress]' );
 
 			row.hidden = ! metric.available;
+			if ( details && 'usage' === key && row.hidden ) {
+				details.open = true;
+			}
 			if ( metricContainer ) {
 				metricContainer.title = metric.available && metric.tooltip ? metric.tooltip : '';
 			}
@@ -120,7 +127,7 @@
 			container.classList.toggle( 'npcink-cloud-entitlement--attention', [ 'unavailable', 'refreshing', 'stale' ].includes( container.dataset.npcinkEntitlementState ) );
 			if ( usageFreshness ) {
 				usageFreshness.textContent = usagePendingLabel;
-				usageFreshness.hidden = ! [ 'unavailable', 'refreshing', 'stale' ].includes( container.dataset.npcinkEntitlementState );
+				usageFreshness.hidden = true;
 			}
 			retry.hidden = true;
 			try {
@@ -146,9 +153,9 @@
 			// Only server-provided messages are display-ready; a browser network
 			// error text such as "Failed to fetch" must fall back to the
 			// translated config labels below.
-			const actionableMessage = error && error.fromServer && error.message && 'entitlement_refresh_failed' !== error.message ? error.message : '';
+			const actionableMessage = error && error.fromServer && error.message && error.message !== config.failedLabel && 'entitlement_refresh_failed' !== error.message ? error.message : '';
 			summary.textContent = hasRetainedSummary
-				? retainedLabel + ' · ' + ( actionableMessage || config.updateFailedLabel || 'Update failed' )
+				? retainedLabel + ( actionableMessage || ! usageFreshness ? ' · ' + ( actionableMessage || config.updateFailedLabel || 'Update failed' ) : '' )
 				: ( actionableMessage || config.failedLabel || 'Plan and entitlement are temporarily unavailable.' );
 			container.dataset.npcinkEntitlementState = 'unavailable';
 			container.classList.add( 'npcink-cloud-entitlement--attention' );
@@ -166,7 +173,7 @@
 
 	retry.addEventListener( 'click', () => refresh( 'retry' ) );
 
-	if ( 'not_refreshed' === initialState || 'stale' === initialState ) {
+	if ( [ 'not_refreshed', 'stale', 'refreshing' ].includes( initialState ) ) {
 		refresh( 'auto' );
 	}
 }() );
