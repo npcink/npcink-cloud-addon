@@ -215,17 +215,20 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return $direct ? $bytes : null;
 	}
 
-	/** Core can decode the entire file. Check headroom before loading, not after resize. */
-	private static function editor_size( int $id, string $path, string $root, array $stat, array $info ): ?string {
-		$pixels = $info[0] * $info[1];
-		if ( ! function_exists( 'wp_get_image_editor' ) || $stat['nlink'] !== 1 || $stat['size'] > 16777216
-			|| min( $info[0], $info[1] ) < 1 || max( $info[0], $info[1] ) > 10000 || $pixels > 24000000
-			|| $info['mime'] !== get_post_mime_type( $id ) ) {
-			return null;
-		}
+	/** Estimate decoder and input buffers before either Core or GD loads the image. */
+	private static function has_headroom( array $info, int $bytes ): bool {
 		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
-		$needed = 8 * $pixels + 2 * $stat['size'] + 16777216;
-		if ( $limit > 0 && memory_get_usage( true ) + $needed > $limit ) {
+		if ( $limit <= 0 ) {
+			$limit = 256 * 1048576; // Unlimited CLI is not unlimited physical memory.
+		}
+		$reserve = max( 32 * 1048576, ceil( $limit / 5 ) );
+		$needed = 8 * $info[0] * $info[1] + 2 * $bytes;
+		return $needed < $limit - memory_get_usage( true ) - $reserve;
+	}
+
+	private static function editor_size( int $id, string $path, string $root, array $stat, array $info ): ?string {
+		if ( ! function_exists( 'wp_get_image_editor' ) || $stat['nlink'] !== 1 || min( $info[0], $info[1] ) < 1
+			|| $info['mime'] !== get_post_mime_type( $id ) || ! self::has_headroom( $info, $stat['size'] ) ) {
 			return null;
 		}
 		$meta = wp_get_attachment_metadata( $id, true );
@@ -420,7 +423,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 
 	private static function thumbnail( int $id, string $bytes ): string {
 		$size = '' !== $bytes ? @getimagesizefromstring( $bytes ) : false;
-		if ( ! $size || $size[0] * $size[1] > 16000000 || $size['mime'] !== get_post_mime_type( $id ) || ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'imagejpeg' ) ) {
+		if ( ! $size || $size[0] * $size[1] > 16000000 || $size['mime'] !== get_post_mime_type( $id )
+			|| ! self::has_headroom( $size, strlen( $bytes ) ) || ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'imagejpeg' ) ) {
 			return '';
 		}
 		$image = @imagecreatefromstring( $bytes );

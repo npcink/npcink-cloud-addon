@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+function wp_convert_hr_to_bytes( $value ) { return $GLOBALS['memory_budget'] ?? 268435456; }
 use Npcink_Cloud_Media_Inventory as Inventory;
 use Npcink_Cloud_Site_Knowledge_Change_Bridge as Bridge;
 define( 'WP_CLI', true );
@@ -338,10 +339,10 @@ maca_assert( get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 
 
 // The WordPress editor is available only in this last group of cases.
 if ( ! function_exists( 'wp_get_image_editor' ) ) {
-	function wp_convert_hr_to_bytes( $value ) { return $GLOBALS['memory_budget']; }
 	function wp_constrain_dimensions( $w, $h, $mw, $mh ) { return array( 768, 384 ); }
 	function wp_get_image_editor( $path ) {
 		++$GLOBALS['loads'];
+		if ( ! empty( $GLOBALS['probe_only'] ) ) { return new WP_Error( 'probe' ); }
 		return new class( $path ) {
 			public function __construct( private string $path ) {}
 			public function get_size() { return array( 'width' => 3000, 'height' => 1500 ); }
@@ -357,7 +358,7 @@ if ( ! function_exists( 'wp_get_image_editor' ) ) {
 	}
 }
 $loads = 0;
-$memory_budget = 1;
+$memory_budget = 48 * 1048576;
 $fail_save = true;
 $grant['items'] = array();
 update_option( $key, $grant );
@@ -390,4 +391,21 @@ $handle = fopen( $files[7], 'r+' );
 ftruncate( $handle, 16777217 );
 fclose( $handle );
 $before = $loads;
-maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before, 'Oversized file is rejected before the editor opens it.' );
+$memory_budget = 80 * 1048576;
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before, '32 MiB reserve protects the same file before Core opens it.' );
+$memory_budget = -1;
+maca_assert( $media_class::fingerprint( 7 ) && $loads === $before + 1, 'An input over 16 MiB can recover under the finite CLI budget.' );
+$before = $loads;
+
+// Header-only probes exercise admission, never decode a huge fixture.
+$probe_only = true;
+$header = file_get_contents( $files[7], false, null, 0, 32 );
+file_put_contents( $files[7], substr_replace( $header, pack( 'NN', 12000, 2300 ), 16, 8 ) );
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before, 'Unlimited CLI still reserves 20 percent of the 256 MiB budget.' );
+$memory_budget = 256 * 1048576;
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before, '20 percent reserve prevents a large decode even with over 32 MiB left.' );
+$memory_budget = 512 * 1048576;
+maca_assert( null === $media_class::fingerprint( 7 ) && $loads === $before + 1, 'Over 10000 px and 24 MP reaches Core when affordable; editor failure stays unavailable.' );
+$probe_only = false;
+$memory_budget = 32 * 1048576;
+maca_assert( null === $media_class::fingerprint( 8 ), 'Ordinary GD decode respects the same reserve.' );
