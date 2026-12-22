@@ -17,7 +17,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 		$grant = get_option( 'npcink_cloud_native_media_scope', array() );
 		if ( ! is_array( $grant ) || Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() !== ( $grant['scope'] ?? null )
 			|| ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,64}$/D', $grant['generation'] )
-			|| ! is_array( $grant['items'] ?? null ) || count( $grant['items'] ) > 100 ) {
+			|| ! is_array( $grant['items'] ?? null ) ) {
 			return array();
 		}
 		foreach ( $grant['items'] as $id => $pin ) {
@@ -259,6 +259,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 			if ( ( $pins[ $id ]['sha256'] ?? null ) !== $digest ) {
 				return new WP_Error( 'cloud_media_authorization_changed' );
 			}
+		}
+		// A successful withdrawal rotates the generation. Never send a second stale batch.
+		// Keep the fence and signal that the trusted host must reconcile the complete change.
+		if ( count( $items ) > 100 ) {
+			return new WP_Error( 'cloud_media_inventory_incomplete' );
 		}
 		// Still attempt remote removal when local storage fails, but never report success.
 		$rows = self::send( 'withdraw', compact( 'generation', 'items' ), $operation );

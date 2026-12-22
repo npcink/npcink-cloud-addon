@@ -160,6 +160,16 @@ foreach ( array( 7, 8 ) as $id ) {
 if ( 'placeholder' !== $jpeg ) {
 	maca_assert( $grant['items'][7] === Media::fingerprint( 7 ), 'Withdrawn generation still allows local inventory.' );
 }
+$large = $grant;
+$large['generation'] = 'large-parent';
+$large['items'] = array_fill_keys( range( 100, 200 ), $grant['items'][7] );
+foreach ( $large['items'] as $aid => $pin ) {
+	$media_posts[ $aid ] = clone $media_posts[7];
+}
+update_option( 'npcink_cloud_native_media_scope', $large );
+Media::removed( 15 );
+maca_assert( count( $maca_http_requests ) === $before && array( 'npcink_cloud_native_media_withdraw_failed', array( 15 ) ) === end( $fired ), 'A large parent change fences the generation and asks for host reconciliation, not an oversized withdrawal.' );
+maca_assert( is_wp_error( Media::deliver( 100, false, 'fenced123' ) ) && count( $maca_http_requests ) === $before, 'No delivery after an oversized parent withdrawal.' );
 $grant['generation'] = 'fresh';
 unset( $grant['items'][8] );
 update_option( 'npcink_cloud_native_media_scope', $grant );

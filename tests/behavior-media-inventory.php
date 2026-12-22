@@ -187,8 +187,8 @@ maca_assert( is_wp_error( Inventory::snapshot() ), 'Missing cached attachment mu
 $images[11] = $wpdb->uncached[11];
 $wpdb->uncached = array();
 $full = Inventory::snapshot();
-maca_assert( $full['limit'] && true === $full['prior_complete'] && array_keys( $grant['items'] ) === array_keys( (array) $full['items'] ), 'A full inventory keeps existing pins ahead of new uploads.' );
-maca_assert( is_wp_error( Inventory::snapshot( 0, array( 111 ) ) ), 'Do not silently drop eligible recovery IDs at capacity.' );
+maca_assert( ! $full['limit'] && $full['prior_complete'] && 101 === count( (array) $full['items'] ) && ! array_diff_key( $grant['items'], (array) $full['items'] ), 'The 101st image does not evict old pins.' );
+maca_assert( 101 === count( (array) Inventory::snapshot( 0, array( 111 ) )['items'] ), 'Recovery and discovery cannot duplicate the 101st ID.' );
 maca_assert( 100 === count( Inventory::snapshot( 0, range( 11, 110 ) )['prior'] ), 'Prior and recovery overlap does not double-count grants.' );
 $wpdb->uncached[999] = clone $images[111];
 maca_assert( is_wp_error( Inventory::snapshot( 0, array( 999 ) ) ), 'Even at capacity, cached absence must agree with SQL for recovery IDs.' );
@@ -203,7 +203,7 @@ $bounded = Inventory::snapshot();
 maca_assert( $bounded['limit'] && true === $bounded['prior_complete'] && $changed === (array) $bounded['items'], 'Discovery overflow cannot conceal a confirmed withdrawal or imply a partial grant.' );
 $grant['items'][111] = $pins[7];
 update_option( $key, $grant );
-maca_assert( is_wp_error( Inventory::snapshot() ), 'Never truncate an oversized existing grant.' );
+maca_assert( 101 === Inventory::snapshot()['previous'] && Npcink_Cloud_Native_Media_Transport::available(), 'Larger prior grants remain readable.' );
 unset( $grant['items'][111] );
 $grant['scope'] = 'other-site';
 update_option( $key, $grant );
@@ -247,3 +247,27 @@ $wpdb->fail_history = false;
 $wpdb->last_error = '';
 maca_assert( is_wp_error( Inventory::snapshot( -1 ) ) && is_wp_error( Inventory::snapshot( 2147483648 ) ), 'Invalid history positions cannot change discovery.' );
 maca_assert( get_option( $key ) === $grant && ! $GLOBALS['maca_http_requests'], 'Walking history never writes grants or sends images.' );
+
+// Each successful proposal is adopted by the fixture, never by the read-only inventory.
+$grant['items'] = array();
+$wpdb->ids = array_map( 'strval', range( 3000, 1001 ) );
+foreach ( range( 1001, 3000 ) as $id ) {
+	$images[ $id ] = clone $images[511];
+	$files[ $id ] = $file;
+}
+$cursor = 0;
+for ( $round = 1; $round <= 20; ++$round ) {
+	update_option( $key, $grant );
+	$page = Inventory::snapshot( $cursor );
+	maca_assert( ! is_wp_error( $page ) && $page['prior_complete'] && count( (array) $page['items'] ) === 100 * $round, 'Each page retains earlier images and admits 100 new pins.' );
+	$grant['items'] = (array) $page['items'];
+	$cursor = $page['next_before_id'];
+}
+update_option( $key, $grant );
+unset( $images[1500] );
+$after = Inventory::snapshot();
+maca_assert( 1999 === count( (array) $after['items'] ) && ! isset( $after['items']->{'1500'} ) && ! $GLOBALS['maca_http_requests'], 'An off-page deletion is visible across 2000 local pins without HTTP.' );
+$grant['items'] = array();
+update_option( $key, $grant );
+$retry = Inventory::snapshot( 1800, range( 1001, 1100 ) );
+maca_assert( 100 === count( (array) $retry['items'] ) && 1800 === $retry['next_before_id'], 'A lost full page cannot create a second oversized recovery set or skip history.' );
