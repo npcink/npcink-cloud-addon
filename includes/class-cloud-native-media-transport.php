@@ -292,7 +292,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** @return true|WP_Error Explicit host delivery only; never grant a changed file. */
-	public static function deliver( int $id, bool $withdraw, string $operation ) {
+	public static function deliver( int $id, bool $withdraw, string $operation, bool $continue_history = false ) {
+		if ( $continue_history && ( $withdraw || ! current_user_can( 'manage_options' ) ) ) {
+			return new WP_Error( 'cloud_media_delivery_denied' );
+		}
 		$pin = self::pins( $generation, $scope )[ $id ] ?? null;
 		if ( ! $pin || ! preg_match( '/^[a-zA-Z0-9_-]{8,64}$/D', $operation ) ) {
 			return new WP_Error( 'cloud_media_delivery_denied' );
@@ -312,6 +315,7 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return new WP_Error( 'cloud_media_upload_unavailable' );
 		}
 		$input = array( 'attachment_id' => $id, 'sha256' => $pin['sha256'], 'source_artifact_id' => $artifact['artifact_id'] );
+		if ( $continue_history ) { $input['operation_source'] = 'admin_continue'; }
 		$rows = self::send( 'index', $input, $operation, $settings );
 		return is_wp_error( $rows ) ? $rows : true;
 	}

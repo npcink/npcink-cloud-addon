@@ -155,3 +155,5 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `cloud-preflight-and-release-readiness-2026-10-16.md` — live M4 quota, historical-record reconciliation, status-projection interpretation and 0.4.1 preparation gate.
 
 - [插件事件精简：保留异常与授权状态](plugin-event-retirement.md)
+
+- [知识库按站保护与主动补录](knowledge-index-budget.md)
