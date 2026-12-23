@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T08:04:02+00:00\n"
+"POT-Creation-Date: 2026-12-23T08:27:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -709,8 +709,8 @@ msgstr ""
 #: includes/class-cloud-site-knowledge-admin-actions.php:26
 #: includes/class-cloud-site-knowledge-admin-actions.php:117
 #: includes/class-cloud-site-knowledge-admin-actions.php:146
-#: includes/class-cloud-site-knowledge-change-bridge.php:900
-#: includes/class-cloud-site-knowledge-change-bridge.php:983
+#: includes/class-cloud-site-knowledge-change-bridge.php:864
+#: includes/class-cloud-site-knowledge-change-bridge.php:947
 msgid "Connect this site first."
 msgstr ""
 
@@ -2082,8 +2082,8 @@ msgid "Yesterday %s"
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:29
+#: includes/class-cloud-site-knowledge-change-bridge.php:840
 #: includes/class-cloud-site-knowledge-change-bridge.php:876
-#: includes/class-cloud-site-knowledge-change-bridge.php:912
 msgid "Site Knowledge delivery is disabled locally."
 msgstr ""
 
@@ -2137,7 +2137,7 @@ msgid "Article refresh requested. Check its index status again after Cloud finis
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:149
-#: includes/class-cloud-site-knowledge-change-bridge.php:992
+#: includes/class-cloud-site-knowledge-change-bridge.php:956
 msgid "The requested Site Knowledge index action is not supported."
 msgstr ""
 
@@ -2266,68 +2266,68 @@ msgid "Last verified: %s"
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-change-bridge.php:120
-#: includes/class-cloud-site-knowledge-change-bridge.php:1202
+#: includes/class-cloud-site-knowledge-change-bridge.php:1166
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:881
+#: includes/class-cloud-site-knowledge-change-bridge.php:845
 msgid "Only published posts and pages can be refreshed in Site Knowledge."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1000
+#: includes/class-cloud-site-knowledge-change-bridge.php:964
 msgid "Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1009
-#: includes/class-cloud-site-knowledge-change-bridge.php:1044
-#: includes/class-cloud-site-knowledge-change-bridge.php:1090
+#: includes/class-cloud-site-knowledge-change-bridge.php:973
+#: includes/class-cloud-site-knowledge-change-bridge.php:1008
+#: includes/class-cloud-site-knowledge-change-bridge.php:1054
 msgid "A Site Knowledge full-index delivery is already in progress."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1023
+#: includes/class-cloud-site-knowledge-change-bridge.php:987
 msgid "Refresh the page to check indexing status."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1066
+#: includes/class-cloud-site-knowledge-change-bridge.php:1030
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1211
+#: includes/class-cloud-site-knowledge-change-bridge.php:1175
 msgid "Site Knowledge full-index delivery is blocked after bounded retries."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1260
-#: includes/class-cloud-site-knowledge-change-bridge.php:1341
+#: includes/class-cloud-site-knowledge-change-bridge.php:1224
+#: includes/class-cloud-site-knowledge-change-bridge.php:1305
 msgid "Cloud Site Knowledge run identifier is invalid."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1275
+#: includes/class-cloud-site-knowledge-change-bridge.php:1239
 msgid "Cloud Site Knowledge run did not finish within the bounded polling window."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1301
+#: includes/class-cloud-site-knowledge-change-bridge.php:1265
 msgid "Cloud Site Knowledge maintenance run failed."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1701
+#: includes/class-cloud-site-knowledge-change-bridge.php:1665
 msgid "Site Knowledge sync mode must be refresh, rebuild, or delete."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1725
-#: includes/class-cloud-site-knowledge-change-bridge.php:2401
+#: includes/class-cloud-site-knowledge-change-bridge.php:1689
+#: includes/class-cloud-site-knowledge-change-bridge.php:2365
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1764
+#: includes/class-cloud-site-knowledge-change-bridge.php:1728
 msgid "Comment parent changed during collection; retry delivery."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2404
+#: includes/class-cloud-site-knowledge-change-bridge.php:2368
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2406
+#: includes/class-cloud-site-knowledge-change-bridge.php:2370
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr ""
 

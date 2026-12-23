@@ -578,7 +578,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $bytes;
 		}
 
-		private static function visible_text( $html, bool $article_blocks = false ): ?string {
+		private static function visible_text( $html ): ?string {
 			if ( ! is_string( $html ) || str_contains( $html, "\0" ) ) { return null; }
 			$dom = new DOMDocument();
 			if ( ! $dom->loadHTML( '<meta charset="utf-8"><body>' . $html . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) { return null; }
@@ -590,17 +590,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					&& ! preg_match( '/\b(hidden|hide|content_hide|screen-reader-text|d-none)\b/i', $node->getAttribute( 'class' ) ) ) { continue; }
 				$node->parentNode?->removeChild( $node );
 			}
-			// Only DOM paragraphs can end an assignment, never source newlines or <br>.
-			if ( $article_blocks ) {
-				foreach ( $xpath->query( '//text()' ) as $node ) {
-					// Decode contact obfuscation before redaction, never after it. Only DOM blocks end a field.
-					$text = html_entity_decode( (string) $node->nodeValue, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-					$node->nodeValue = str_replace( "\n", ' ', $text );
-				}
-			}
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
-				$boundary = $article_blocks && in_array( $node->nodeName, array( 'p', 'pre' ), true );
-				$node->appendChild( $dom->createTextNode( $boundary ? "\n" : ' ' ) );
+				$node->appendChild( $dom->createTextNode( ' ' ) );
 			}
 			// Some guest responses still contain unexpanded visibility shortcodes.
 			$text = $dom->textContent;
@@ -627,48 +618,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function article_text( $html, ?int $limit ): ?string {
-			$visible = self::visible_text( $html, true );
-			if ( null === $visible ) { return null; }
-			if ( function_exists( 'strip_shortcodes' ) ) { $visible = strip_shortcodes( $visible ); }
-			$plain = preg_replace( '/[^\S\n]+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~-----BEGIN\s+[A-Z\s]*PRIVATE\s+KEY~iu', $plain ) ) { return null; }
-			// Match a whole literal tag, including quoted '>' characters. A comparison
-			// without a tag boundary must not eat the following tutorial text.
-			$plain = preg_replace_callback(
-				'~</?([a-z][\w:.-]*)(?=[\s/>])(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i',
-				static function ( array $tag ): string {
-					if ( 'input' === strtolower( $tag[1] ) ) { return '[已省略]'; }
-					if ( preg_match( '~password|passwd|authorization|api(?:[_-]|\s+)?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
-					return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $tag[0] );
-				},
-				$plain
-			);
+			$plain = self::visible_text( $html );
 			if ( null === $plain ) { return null; }
-			// A stray comparison or template fragment can match the wire HTML guard.
-			// Escape the delimiter, but never reinterpret a credential tag as public code.
-			$plain = preg_replace( '~(?:<input\b|</?[a-z][\w:.-]*(?=[\s/>])[^>]*>).*\z~isu', '[已省略]', $plain );
-			if ( null === $plain ) { return null; }
-			$plain = preg_replace( '~<(?=/?[a-z][^>]*>)~i', '&lt;', $plain );
-			if ( null === $plain ) { return null; }
-			// Resume only after a complete value. Quoted values can span blocks;
-			// ambiguous syntax and unterminated quotes retain the conservative tail mask.
-			$field = '(?:password|(authorization)|api(?:[_-]|\s+)?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
-			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
-			// Do not consume a second assignment inside a bare value. An unquoted
-			// Authorization header requires both a scheme and data in the same block.
-			$bare = '(?![^\n]*(?:Bearer[ ]*\n|' . $field . '))[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
-			$complete = '(?:' . $quoted . '|(?(1)[a-z][a-z0-9._-]*[ ]+)' . $bare . ')[ ]*(?=\n|$)';
-			$plain = preg_replace( '~' . $field . '\s*+(?:' . $complete . '|.*$)~isu', '[已省略]', $plain );
+			// The DOM already decoded entities. Pass text, never live markup, to the optional AI helper.
+			if ( function_exists( 'WordPress\\AI\\normalize_content' )
+				&& ! has_filter( 'wpai_pre_normalize_content' ) && ! has_filter( 'wpai_normalize_content' ) ) {
+				$plain = \WordPress\AI\normalize_content( htmlspecialchars( $plain, ENT_NOQUOTES, 'UTF-8' ) );
+			}
+			// Literal comparisons/templates must not become HTML on the wire, even without AI.
+			$plain = preg_replace_callback( '~</?[a-z!?][^>]*>~i', static function ( array $match ): string {
+				return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $match[0] );
+			}, $plain );
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }
-			// Keep the surrounding public text; never ship credential assignments.
-			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|' . $field . '.*$~iu', '[已省略]', $plain );
-			if ( null === $plain ) { return null; }
-			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
-			if ( null === $plain ) { return null; }
-			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
-			$plain = self::remove_contact_details( $plain, true );
+			$plain = trim( $plain );
 			return null === $limit ? $plain : mb_substr( $plain, 0, $limit, 'UTF-8' );
 		}
 
@@ -2530,8 +2494,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
 				// Keep the original caller's smaller field set and text ceiling.
 				unset( $doc['delivery_evidence'], $doc['taxonomies'], $doc['source'], $doc['kind'], $doc['id'] );
-				$doc['content_excerpt'] = function_exists( 'mb_substr' ) ? mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' ) : self::bounded_text( $doc['content_excerpt'], $limit );
-				$doc['excerpt'] = self::bounded_text( $doc['content_excerpt'], 300 );
+				$doc['content_excerpt'] = mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' );
+				$doc['excerpt'] = self::byte_limit( $doc['content_excerpt'], 300 );
 				$input['documents'][] = $doc;
 			}
 			$rows = self::guest_rows( 'comments', array_keys( $parents ) );
@@ -3689,21 +3653,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			$value = wp_strip_all_tags( $value );
 			$value = html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-			return self::byte_limit( self::remove_contact_details( $value ), $limit, $delivery_evidence );
-		}
-
-		private static function remove_contact_details( string $value, bool $keep_dates = false ): string {
 			$value = preg_replace( '~(?:https?://|www\.)\S+~iu', ' ', $value );
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
-			$value = preg_replace_callback( '/(?:\+?\d[\s().-]*){7,}(?=(:[0-5][0-9](?!\d))?)/u', static function ( array $match ) use ( $keep_dates ): string {
-				// Preserve only an entire calendar date, never a date-shaped substring of a contact number.
-				$suffix = isset( $match[1] ) ? '\s+(?:[01]?\d|2[0-3])' : '[.)\s]*';
-				if ( $keep_dates && preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})' . $suffix . '$/D', $match[0], $date )
-					&& checkdate( (int) $date[2], (int) $date[3], (int) $date[1] ) ) { return $match[0]; }
-				return ' ';
-			}, is_string( $value ) ? $value : '' );
+			$value = preg_replace( '/(?:\+?\d[\s().-]*){7,}/u', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/\s+/u', ' ', is_string( $value ) ? $value : '' );
-			return trim( is_string( $value ) ? $value : '' );
+			return self::byte_limit( trim( is_string( $value ) ? $value : '' ), $limit, $delivery_evidence );
 		}
 
 		private static function byte_limit( string $value, int $limit, ?array &$delivery_evidence = null ): string {
