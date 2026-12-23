@@ -388,7 +388,7 @@ if ( ! function_exists( 'npcink_cloud_addon_execute_toolbox_article_review_runti
 	 * Executes the fixed read-only Toolbox article-language review runtime.
 	 * The addon transports the bounded snapshot only; it never edits or saves it.
 	 *
-	 * @param array<string,mixed> $request article_review_cloud_request.v1 request.
+	 * @param array<string,mixed> $request article_review_cloud_request.v2 request.
 	 * @return array<string,mixed>|WP_Error
 	 */
 	function npcink_cloud_addon_execute_toolbox_article_review_runtime( array $request, string $trace_id = '', string $idempotency_key = '' ) {

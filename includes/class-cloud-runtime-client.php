@@ -907,7 +907,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 			if ( null !== $raw_body ) {
 				$body = $raw_body;
 			} elseif ( is_array( $payload ) ) {
-				$encoded = wp_json_encode( $payload, in_array( $payload['contract_version'] ?? '', array( 'cloud_connector_runtime.v1', 'image_generation_request.v1', 'article_review_cloud_request.v1' ), true ) ? JSON_UNESCAPED_UNICODE : 0 );
+				$encoded = wp_json_encode( $payload, in_array( $payload['contract_version'] ?? '', array( 'cloud_connector_runtime.v1', 'image_generation_request.v1', 'article_review_cloud_request.v2' ), true ) ? JSON_UNESCAPED_UNICODE : 0 );
 				if ( ! is_string( $encoded ) || '' === $encoded ) {
 					return new WP_Error(
 						'cloud_runtime_encode_failed',

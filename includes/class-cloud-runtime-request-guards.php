@@ -40,7 +40,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		private const WP_AI_IMAGE_GENERATION_MAX_RETENTION_TTL = 86400;
 		private const WP_AI_IMAGE_GENERATION_ALLOWED_ASPECT_RATIOS = array( '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9' );
 		private const TOOLBOX_IMAGE_GENERATION_ALLOWED_SOURCE_SURFACES = array( 'toolbox_featured_image', 'toolbox_editor_featured_image', 'toolbox_editor_image_modal', 'toolbox_ai_image_generation' );
-		private const TOOLBOX_ARTICLE_REVIEW_CONTRACT = 'article_review_cloud_request.v1';
+		private const TOOLBOX_ARTICLE_REVIEW_CONTRACT = 'article_review_cloud_request.v2';
 		private const TOOLBOX_ARTICLE_REVIEW_MAX_REQUEST_BYTES = 120000;
 		private const TOOLBOX_ARTICLE_REVIEW_MAX_TIMEOUT_SECONDS = 30;
 		private const TOOLBOX_WEB_SEARCH_CONTRACT = 'web_search.v1';
@@ -905,12 +905,12 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 		 * @return array<string,mixed>|WP_Error
 		 */
 		public static function normalize_toolbox_article_review_request( array $request ) {
-			$expected_keys = array( 'contract_version', 'snapshot_sha256', 'language', 'checks', 'offset_unit', 'blocks' );
+			$expected_keys = array( 'contract_version', 'snapshot_sha256', 'language', 'checks', 'instruction', 'offset_unit', 'blocks' );
 			$keys = array_keys( $request );
 			sort( $keys );
 			$expected_sorted = $expected_keys;
 			sort( $expected_sorted );
-			if ( $expected_sorted !== $keys ) {
+			if ( $expected_sorted !== $keys || ! is_string( $request['instruction'] ) || strlen( $request['instruction'] ) > 4096 || 1 !== preg_match( '/\S/u', $request['instruction'] ) ) {
 				return new WP_Error( 'cloud_toolbox_article_review_shape_invalid', __( 'Article review requests must use the fixed read-only contract.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 			}
 
@@ -955,7 +955,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				$canonical_blocks[] = array( $ref, $kind, $text );
 			}
 
-			$canonical = array( self::TOOLBOX_ARTICLE_REVIEW_CONTRACT, 'zh-CN', $request['checks'], $canonical_blocks );
+			$canonical = array( self::TOOLBOX_ARTICLE_REVIEW_CONTRACT, 'zh-CN', $request['checks'], $request['instruction'], $canonical_blocks );
 			$encoded_canonical = json_encode( $canonical, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 			if ( ! is_string( $request['snapshot_sha256'] ) || ! is_string( $encoded_canonical ) || ! hash_equals( (string) $request['snapshot_sha256'], hash( 'sha256', $encoded_canonical ) ) ) {
 				return new WP_Error( 'cloud_toolbox_article_review_snapshot_invalid', __( 'Article review snapshot hash does not match the supplied text.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );

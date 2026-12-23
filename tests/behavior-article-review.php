@@ -7,9 +7,10 @@ maca_reset_test_state();
 maca_seed_settings( true );
 
 $blocks = array( array( 'b1', 'body', '中文AI工具。😀' ) );
-$canonical = json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), $blocks ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
+$canonical = json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), 'review', $blocks ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 $request = array(
-	'contract_version' => 'article_review_cloud_request.v1',
+	'instruction' => 'review',
+	'contract_version' => 'article_review_cloud_request.v2',
 	'snapshot_sha256' => hash( 'sha256', (string) $canonical ),
 	'language'       => 'zh-CN',
 	'checks'         => array( 'language' ),
@@ -29,7 +30,7 @@ $payload = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true 
 $expected_input = $request;
 unset( $expected_input['contract_version'] );
 maca_assert( $payload['input'] === $expected_input, 'Article review preserves the exact bounded editor snapshot.' );
-maca_assert( 'npcink-toolbox/review-article' === $payload['ability_name'] && 'article_review_cloud_request.v1' === $payload['contract_version'], 'Article review uses the fixed Cloud ability and request contract.' );
+maca_assert( 'npcink-toolbox/review-article' === $payload['ability_name'] && 'article_review_cloud_request.v2' === $payload['contract_version'], 'Article review uses the fixed Cloud ability and request contract.' );
 maca_assert( 'pii' === $payload['data_classification'] && 'no_store' === $payload['storage_mode'] && 0 === $payload['retry_max'] && 0 === $payload['retention_ttl'] && false === $payload['policy']['allow_fallback'], 'Article review is inline, no-store, no-retry, and fallback-disabled.' );
 maca_assert( 30 === $payload['timeout_seconds'] && 40 === $GLOBALS['maca_http_requests'][0]['args']['timeout'], 'Article HTTP wait leaves room for the unchanged Cloud execution deadline and timeout receipt.' );
 
@@ -42,6 +43,10 @@ maca_assert( count( $GLOBALS['maca_http_requests'] ) === $before_timeout + 1, 'A
 
 // Validate primitive types, list identity and non-BMP boundaries before transport.
 $invalid_requests = array();
+foreach ( array( '', ' ', array(), str_repeat( '界', 1366 ), 'modified' ) as $instruction ) {
+    $invalid_requests[] = array_merge( $request, array( 'instruction' => $instruction ) );
+}
+$invalid_requests[] = array_merge( $request, array( 'contract_version' => 'article_review_cloud_request.v1' ) );
 foreach ( array( 'contract_version', 'language', 'offset_unit', 'snapshot_sha256' ) as $key ) {
 	$bad = $request; $bad[ $key ] = array(); $invalid_requests[] = $bad;
 }
@@ -56,13 +61,13 @@ foreach ( $invalid_requests as $bad ) {
 foreach ( array( str_repeat( '😀', 800 ), "原文  保留。\n<x>\u{2028}\u{2029}" ) as $text ) {
 	$good = $request;
 	$good['blocks'][0]['text'] = $text;
-	$canonical = json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), array( array( 'b1', 'body', $text ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
+	$canonical = json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), 'review', array( array( 'b1', 'body', $text ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 	$good['snapshot_sha256'] = hash( 'sha256', $canonical );
 	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_article_review_request( $good );
 	maca_assert( ! is_wp_error( $normalized ) && $normalized['input']['blocks'][0]['text'] === $text && ! isset( $normalized['input']['contract_version'] ), 'Exact Unicode text and 1600 UTF-16 boundary match the strict Cloud input shape.' );
 }
 $good['blocks'][0]['text'] = str_repeat( '😀', 801 );
-$canonical = json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), array( array( 'b1', 'body', $good['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
+$canonical = json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), 'review', array( array( 'b1', 'body', $good['blocks'][0]['text'] ) ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS );
 $good['snapshot_sha256'] = hash( 'sha256', $canonical );
 $too_large = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_article_review_request( $good );
 maca_assert( is_wp_error( $too_large ) && 'cloud_toolbox_article_review_text_too_large' === $too_large->get_error_code(), 'Non-BMP text above 1600 UTF-16 units is rejected by the size guard.' );
@@ -71,7 +76,7 @@ maca_assert( is_wp_error( $too_large ) && 'cloud_toolbox_article_review_text_too
 foreach ( array( array( 'logic' ), array( 'content_risk' ), array( 'language', 'logic', 'content_risk' ) ) as $checks ) {
     $expanded = $request;
     $expanded['checks'] = $checks;
-    $expanded['snapshot_sha256'] = hash( 'sha256', json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', $checks, $blocks ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS ) );
+    $expanded['snapshot_sha256'] = hash( 'sha256', json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', $checks, 'review', $blocks ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS ) );
     $normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_article_review_request( $expanded );
     maca_assert( ! is_wp_error( $normalized ) && $normalized['input']['checks'] === $checks && 'no_store' === $normalized['storage_mode'], 'Extended checks retain exact canonical identity and privacy policy.' );
 }
@@ -91,7 +96,7 @@ for ( $i = 1; $i <= 20; $i++ ) {
 $large_request = $request;
 $large_request['blocks'] = $large_blocks;
 $large_request['checks'] = array( 'language' );
-$large_request['snapshot_sha256'] = hash( 'sha256', json_encode( array( 'article_review_cloud_request.v1', 'zh-CN', array( 'language' ), $large_canonical ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS ) );
+$large_request['snapshot_sha256'] = hash( 'sha256', json_encode( array( 'article_review_cloud_request.v2', 'zh-CN', array( 'language' ), 'review', $large_canonical ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS ) );
 $accepted = Npcink_Cloud_Runtime_Request_Guards::normalize_toolbox_article_review_request( $large_request );
 maca_assert( ! is_wp_error( $accepted ) && $large_blocks === $accepted['input']['blocks'], 'Article review accepts all 30,000 allowed Chinese UTF-16 units without escaped-JSON inflation.' );
 

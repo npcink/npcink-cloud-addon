@@ -158,8 +158,8 @@ and authorization of the task or CLI invocation they are executing. The Addon
 does not impose a blanket `manage_options` check in PHP transport functions.
 
 The article-language review facade is a fixed read-only transport for Toolbox's
-editor report. It accepts only `article_review_cloud_request.v1` with a
-`zh-CN` language, `language` check, UTF-16 offset declaration, and bounded
+editor report. It accepts only `article_review_cloud_request.v2` with a
+`zh-CN` language, ordered checks, bounded Toolbox instruction, UTF-16 offset declaration, and bounded
 `b1`–`b9999` title/excerpt/body text blocks. The Addon verifies the canonical
 snapshot hash before signing. The public facade accepts the contract name, but
 the Cloud runtime `input` excludes `contract_version`: that identity belongs
@@ -868,3 +868,9 @@ Toolbox 判定类别、语境和证据充分性并生成原只读报告；不搜
 经另行授权后同窗按 Cloud → Addon → Toolbox 切换，错版仅审阅不可用，本地检查继续；
 不做双读。若错判、外发或计费异常，停用调用并反序整组还原上述基线对应变更，
 仅凭真实任务失败或上游协议变化重开，不从历史 v1 文档复原第二份提示词。
+
+### v2 本地实施回填（归档 fcc8b78 后）
+
+签名前已强制 v2，拒绝错版、空白、非字符串、超长或哈希不匹配的指令。
+本机 test:all、PHPStan、wporg、POT、打包复验、Playground 和三仓六例离线往返通过；
+保持 30 秒模型预算及 40 秒 HTTP 等待，不表示共享环境或真实模型验收。
