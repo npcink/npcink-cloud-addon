@@ -90,3 +90,9 @@ Addon `02db8be` 的 `anonymous_article` 和 `collect_documents` 使用同一组�
 ### 6afbf21 复核：退出 Toolbox 代组装（实施前）
 
 Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media_Recognition_Service` 只发送带附件 ID 的 media_items。但 Addon 的 `dispatch_runtime → dispatch_toolbox_refresh` 仍可代读文章、拼评论、删除证明、另截三万字符。将删除此路径，文章只由本站变更驱动；仅保留已授权图片的匿名重读和视觉字段白名单。测试旧请求、夹带正文、排除项均不得发出请求，图片 ID 须与选项一致。历史回执与在途撤回不动；若发现新的真实媒体调用格式，先核验并回退此提交，不恢复手工正文。
+
+**结果**：`a668efa` 已将委托写入限制到附件，拒绝混入旧正文、评论、撤回或不匹配的 ID；合成真实媒体入口保留 visual_summary 且丢弃伪造的 WordPress 标题。Addon test:all、追加媒体正反例、PHPStan 通过，非部署。
+
+### a668efa 复核：移除无人调用的后台刷新（实施前）
+
+`request_public_refresh → buffer_recent_public_content/flush_buffer` 以及 `request_article_refresh → request_public_post_refresh` 无生产调用，后者绕开单 ID 版本栅栏；`reschedule_active_full_index_delivery` 仅前者使用。删除这组入口、专用翻译及旧断言。移除并不代表清空历史：并发/回执测试从真实的持久化发送入口传入模拟旧请求，继续验证 CAS、凭据隔离、未决写入与撤回；验证访客读取及草稿不得出站。`settings-actions → request_index_operation` 仍有真实的开始/继续调用，分开处理。若有在途丢失则回退该组提交；无实际调用方不重开手工刷新。
