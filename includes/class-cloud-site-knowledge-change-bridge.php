@@ -32,7 +32,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private const BACKGROUND_ITEMS = 4;
 		private const BATCH_PAUSE = 60;
 		private const IMAGE_TYPES = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
-		private const MAX_COMMENT_CHANGES = 200;
 		private const DEBOUNCE_SECONDS = 180;
 		private const RETRY_SECONDS = 300;
 			private const MAX_DELIVERY_ATTEMPTS = 3;
@@ -44,8 +43,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private const MAX_POST_TEXT_BYTES = 48000;
 		private const MAX_TAXONOMY_TERMS = 10;
 		private const MAX_DELIVERY_SCOPES = 8;
-		/** @var array<int,array{post_id:int,approved:bool}> */
-		private static array $removed_comment_context = array();
 		/**
 		 * Post documents memoized for the duration of one delivery run, so the
 		 * pre-send fingerprint and the sent payload share one build. Cleared at
@@ -70,13 +67,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			add_action( 'save_post', array( __CLASS__, 'handle_saved_post' ), 20, 2 );
 			add_action( 'after_delete_post', array( __CLASS__, 'handle_deleted_post' ), 10, 2 );
 			add_action( 'deleted_post', array( __CLASS__, 'handle_deleted_attachment' ), 10, 2 );
-			add_action( 'transition_comment_status', array( __CLASS__, 'handle_comment_status_transition' ), 10, 3 );
-			add_action( 'comment_post', array( __CLASS__, 'handle_comment_posted' ), 20, 3 );
-			add_action( 'edit_comment', array( __CLASS__, 'handle_edited_comment' ), 20, 2 );
-			add_action( 'trash_comment', array( __CLASS__, 'capture_comment_removal_context' ), 5, 1 );
-			add_action( 'delete_comment', array( __CLASS__, 'capture_comment_removal_context' ), 5, 1 );
-			add_action( 'trashed_comment', array( __CLASS__, 'handle_removed_comment' ), 10, 1 );
-			add_action( 'deleted_comment', array( __CLASS__, 'handle_removed_comment' ), 10, 1 );
 			add_action( self::FLUSH_HOOK, array( __CLASS__, 'flush_buffer' ) );
 			add_action( self::RECONCILE_HOOK, array( __CLASS__, 'buffer_recent_public_content' ) );
 			add_action( 'npcink_cloud_site_knowledge_status_refreshed', array( __CLASS__, 'maybe_schedule_automatic_rebuild' ) );
@@ -633,136 +623,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }
 			return trim( $plain );
-		}
-
-		/**
-		 * Handles comment approval transitions.
-		 *
-		 * @param string $new_status New status.
-		 * @param string $old_status Old status.
-		 * @param mixed  $comment Comment object.
-		 * @return void
-		 */
-		public static function handle_comment_status_transition( string $new_status, string $old_status, $comment ): void {
-			$post_id = self::post_id_from_comment( $comment );
-			if ( $post_id <= 0 ) {
-				return;
-			}
-
-			if ( 'approved' === $new_status || 'approved' === $old_status || '1' === $new_status || '1' === $old_status ) {
-				self::buffer_comment_change( absint( $comment->comment_ID ?? 0 ), $post_id );
-			}
-		}
-
-		/**
-		 * Handles newly posted approved comments.
-		 *
-		 * @param int        $comment_id Comment id.
-		 * @param int|string $comment_approved Approval state.
-		 * @param mixed      $commentdata Comment data.
-		 * @return void
-		 */
-		public static function handle_comment_posted( int $comment_id, $comment_approved, $commentdata = null ): void {
-			if ( 1 !== (int) $comment_approved ) {
-				return;
-			}
-
-			$post_id = is_array( $commentdata ) ? absint( $commentdata['comment_post_ID'] ?? 0 ) : 0;
-			if ( $post_id <= 0 && function_exists( 'get_comment' ) ) {
-				$post_id = self::post_id_from_comment( get_comment( $comment_id ) );
-			}
-
-			if ( $post_id > 0 ) {
-				self::buffer_comment_change( $comment_id, $post_id );
-			}
-		}
-
-		/**
-		 * Handles approved comment edits.
-		 *
-		 * @param int   $comment_id Comment id.
-		 * @param mixed $data Comment data.
-		 * @return void
-		 */
-		public static function handle_edited_comment( int $comment_id, $data = null ): void {
-			$comment = function_exists( 'get_comment' ) ? get_comment( $comment_id ) : null;
-			if ( ! is_object( $comment ) || ! in_array( (string) ( $comment->comment_approved ?? '' ), array( '1', 'approved' ), true ) ) {
-				return;
-			}
-			$post_id = is_array( $data ) ? absint( $data['comment_post_ID'] ?? 0 ) : 0;
-			if ( $post_id <= 0 ) {
-				$post_id = self::post_id_from_comment( $comment );
-			}
-
-			if ( $post_id > 0 ) {
-				self::buffer_comment_change( $comment_id, $post_id );
-			}
-		}
-
-		/**
-		 * Captures a comment's public state before trash or permanent deletion.
-		 *
-		 * @param int $comment_id Comment id.
-		 * @return void
-		 */
-		public static function capture_comment_removal_context( int $comment_id ): void {
-			$comment = function_exists( 'get_comment' ) ? get_comment( $comment_id ) : null;
-			if ( is_object( $comment ) ) {
-				self::$removed_comment_context[ $comment_id ] = array(
-					'post_id' => self::post_id_from_comment( $comment ),
-					'approved' => in_array( (string) ( $comment->comment_approved ?? '' ), array( '1', 'approved' ), true ),
-				);
-			}
-		}
-
-		/**
-		 * Handles a removed comment using its pre-removal context.
-		 *
-		 * @param int $comment_id Comment id.
-		 * @return void
-		 */
-		public static function handle_removed_comment( int $comment_id ): void {
-			$context = self::$removed_comment_context[ $comment_id ] ?? array();
-			if ( ! empty( $context['approved'] ) && absint( $context['post_id'] ?? 0 ) > 0 ) {
-				self::buffer_comment_change( $comment_id, absint( $context['post_id'] ) );
-			}
-			unset( self::$removed_comment_context[ $comment_id ] );
-		}
-
-		/** Captures bounded delivery identity/revision, not comment content. */
-		private static function buffer_comment_change( int $comment_id, int $post_id, int $tries = 3 ): void {
-			if ( self::articles_enabled() ) { return; }
-			$parent = get_post( $post_id );
-			if ( self::is_public_post( $parent ) && ! in_array( $parent->post_type, self::DEFAULT_POST_TYPES, true ) ) { return; }
-			if ( ! self::buffer_post_ids( array( $post_id ) ) || $comment_id < 1 ) {
-				return;
-			}
-			$buffer = self::get_buffer();
-			if ( ! in_array( $post_id, $buffer['post_ids'], true ) ) {
-				return;
-			}
-			$changes = $buffer['comment_changes'];
-			$comment = function_exists( 'get_comment' ) ? get_comment( $comment_id ) : null;
-			$revision = hash( 'sha256', (string) wp_json_encode( array(
-				$post_id,
-				$comment->comment_post_ID ?? 0,
-				$comment->comment_approved ?? 'missing',
-				$comment->comment_content ?? '',
-			) ) );
-			$item = array( 'post_id' => $post_id, 'revision' => $revision, 'withdraw' => ! in_array( (string) ( $comment->comment_approved ?? '' ), array( '1', 'approved', 'approve' ), true ) );
-			if ( ( $changes[ $comment_id ] ?? null ) === $item ) {
-				return;
-			}
-			$changes[ $comment_id ] = $item;
-			if ( count( $changes ) > self::MAX_COMMENT_CHANGES ) {
-				self::record_dropped_changes( count( $changes ) - self::MAX_COMMENT_CHANGES );
-				uasort( $changes, static fn( $a, $b ) => ! empty( $a['withdraw'] ) <=> ! empty( $b['withdraw'] ) );
-				$changes = array_slice( $changes, -self::MAX_COMMENT_CHANGES, null, true );
-			}
-			if ( ! self::save_buffer( $buffer['post_ids'], $buffer['attempts'], false, null, $buffer, $changes ) ) {
-				if ( $tries > 0 ) { self::buffer_comment_change( $comment_id, $post_id, $tries - 1 ); }
-				else { self::record_dropped_changes( 1 ); }
-			}
 		}
 
 		/**
@@ -3557,20 +3417,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			return absint( $post );
-		}
-
-		/**
-		 * Extracts parent post id from a comment-like value.
-		 *
-		 * @param mixed $comment Comment-like value.
-		 * @return int
-		 */
-		private static function post_id_from_comment( $comment ): int {
-			if ( is_object( $comment ) ) {
-				return absint( $comment->comment_post_ID ?? 0 );
-			}
-
-			return 0;
 		}
 
 		/**

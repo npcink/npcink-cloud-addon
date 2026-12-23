@@ -1517,13 +1517,10 @@ maca_assert(
 maca_assert(
 	false !== strpos( $site_knowledge_bridge, 'transition_post_status' )
 	&& false !== strpos( $site_knowledge_bridge, "add_action( 'save_post'" )
-	&& false !== strpos( $site_knowledge_bridge, 'transition_comment_status' )
-	&& false !== strpos( $site_knowledge_bridge, 'comment_post' )
-	&& false !== strpos( $site_knowledge_bridge, 'edit_comment' )
-	&& false !== strpos( $site_knowledge_bridge, "add_action( 'trash_comment', array( __CLASS__, 'capture_comment_removal_context' )" )
-	&& false !== strpos( $site_knowledge_bridge, "add_action( 'delete_comment', array( __CLASS__, 'capture_comment_removal_context' )" )
-	&& false !== strpos( $site_knowledge_bridge, 'trashed_comment' ),
-	'Site Knowledge change bridge watches public post/page and approved comment changes.'
+	&& false === strpos( $site_knowledge_bridge, 'transition_comment_status' )
+	&& false === strpos( $site_knowledge_bridge, 'buffer_comment_change' )
+	&& false === strpos( $site_knowledge_bridge, 'capture_comment_removal_context' ),
+	'Site Knowledge captures post/page changes without comment-driven parent refresh.'
 );
 
 maca_assert(

@@ -272,61 +272,14 @@ function maca_run_site_knowledge_flush(): array {
 }
 
 maca_reset_site_knowledge_bridge_state();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	101,
-	1,
-	array( 'comment_post_ID' => 701 )
-);
-maca_assert(
-	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ),
-	'Behavior: Site Knowledge comment bridge is disabled until Cloud settings are configured.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( false );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	1001,
-	1,
-	array( 'comment_post_ID' => 7001 )
-);
+maca_seed_settings( true );
+Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
+foreach ( array( 'transition_comment_status', 'comment_post', 'edit_comment', 'trash_comment', 'delete_comment', 'trashed_comment', 'deleted_comment' ) as $hook ) {
+	maca_assert( empty( $GLOBALS['maca_actions'][ $hook ] ), 'Comment changes no longer deliver the parent: ' . $hook );
+}
 $health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 maca_assert(
-	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() )
-	&& false === (bool) ( $health['enabled'] ?? true )
-	&& true === (bool) ( $health['configured'] ?? false )
-	&& false === (bool) ( $health['verified'] ?? true )
-	&& 'unverified' === (string) ( $health['status'] ?? '' ),
-	'Behavior: Site Knowledge comment bridge waits for verified Cloud settings before buffering.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	102,
-	0,
-	array( 'comment_post_ID' => 702 )
-);
-maca_assert(
-	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ),
-	'Behavior: Site Knowledge comment bridge ignores unapproved new comments.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	103,
-	1,
-	array( 'comment_post_ID' => 703 )
-);
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-$status = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array() );
-$health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
-maca_assert(
-	is_array( $buffer )
-	&& array( 703 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) )
-	&& 703 === absint( $status['last_post_id'] ?? 0 )
-	&& 1 === absint( $status['buffer_count'] ?? 0 )
-	&& 1 === absint( $health['buffer_count'] ?? 0 )
+	0 === $health['buffer_count']
 	&& 'site_knowledge_change_bridge_status.v1' === (string) ( $health['status_contract'] ?? '' )
 	&& 'change_bridge' === (string) ( $health['preferred_status_field'] ?? '' )
 	&& 'buffer_count' === (string) ( $health['preferred_count_field'] ?? '' )
@@ -344,110 +297,10 @@ maca_assert(
 		&& 'suggestion_only' === (string) ( $health['write_posture'] ?? '' )
 		&& false === (bool) ( $health['wordpress_write_included'] ?? true )
 	&& true === (bool) ( $health['enabled'] ?? false )
-	&& 'queued' === (string) ( $health['status'] ?? '' )
+	&& 'idle' === $health['status']
 	&& false === (bool) ( $health['legacy_toolbox_fallback'] ?? true )
-	&& false !== wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ),
-	'Behavior: approved new comment data buffers the parent post for suggestion-only Site Knowledge refresh.'
-);
-
-$buffer_writes = absint( $GLOBALS['maca_option_update_counts'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION ] ?? 0 );
-$status_writes = absint( $GLOBALS['maca_option_update_counts'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION ] ?? 0 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	103,
-	1,
-	array( 'comment_post_ID' => 703 )
-);
-maca_assert(
-	$buffer_writes === absint( $GLOBALS['maca_option_update_counts'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION ] ?? 0 )
-	&& $status_writes === absint( $GLOBALS['maca_option_update_counts'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION ] ?? 0 ),
-	'Behavior: duplicate Site Knowledge changes do not rewrite buffer or status options.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-$GLOBALS['maca_comments'][104] = (object) array(
-	'comment_ID'      => 104,
-	'comment_post_ID' => 704,
-);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted( 104, 1, null );
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-$status = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array() );
-maca_assert(
-	is_array( $buffer )
-	&& array( 704 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) )
-	&& 704 === absint( $status['last_post_id'] ?? 0 ),
-	'Behavior: approved new comment fallback lookup buffers the parent post.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_status_transition(
-	'approved',
-	'hold',
-	(object) array( 'comment_post_ID' => 705 )
-);
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-maca_assert(
-	is_array( $buffer )
-	&& array( 705 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) ),
-	'Behavior: comment approval transition buffers the parent post.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-$GLOBALS['maca_comments'][105] = (object) array(
-	'comment_ID'       => 105,
-	'comment_post_ID'  => 715,
-	'comment_approved' => '0',
-);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 105, array( 'comment_post_ID' => 715 ) );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 999, array( 'comment_post_ID' => 799 ) );
-maca_assert(
-	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ),
-	'Behavior: unapproved or unavailable comments cannot trigger an edited-comment refresh.'
-);
-
-$GLOBALS['maca_comments'][106] = (object) array(
-	'comment_ID'       => 106,
-	'comment_post_ID'  => 716,
-	'comment_approved' => '1',
-);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 106, null );
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-maca_assert(
-	array( 716 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) ),
-	'Behavior: approved comment edits refresh their public parent post.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-$GLOBALS['maca_comments'][107] = (object) array(
-	'comment_ID'       => 107,
-	'comment_post_ID'  => 717,
-	'comment_approved' => '1',
-);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::capture_comment_removal_context( 107 );
-unset( $GLOBALS['maca_comments'][107] );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_comment( 107 );
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-maca_assert(
-	array( 717 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) ),
-	'Behavior: approved comment deletion uses the captured pre-delete parent and approval state.'
-);
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-$GLOBALS['maca_comments'][108] = (object) array(
-	'comment_ID'       => 108,
-	'comment_post_ID'  => 718,
-	'comment_approved' => 'spam',
-);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::capture_comment_removal_context( 108 );
-unset( $GLOBALS['maca_comments'][108] );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_comment( 108 );
-maca_assert(
-	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ),
-	'Behavior: deleting a non-public comment does not refresh Site Knowledge.'
+	&& false === wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ),
+	'Behavior: the idle delivery bridge reports ownership without scheduling duplicate work.'
 );
 
 maca_reset_site_knowledge_bridge_state();
@@ -504,11 +357,8 @@ maca_assert( empty( get_option( $bridge::BUFFER_OPTION, array() )['post_ids'] ),
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 maca_set_site_knowledge_delivery_enabled( false );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_posted(
-	106,
-	1,
-	array( 'comment_post_ID' => 706 )
-);
+maca_add_public_post_fixture( 706 );
+Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_saved_post( 706, get_post( 706 ) );
 $health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 maca_assert(
 	array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() )
@@ -893,10 +743,10 @@ maca_assert( ! get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPT
 
 // Deleted comment identities cannot be rediscovered by a published-post scan.
 maca_reset_site_knowledge_bridge_state(); maca_seed_settings( true ); maca_add_public_post_fixture( 42 );
-$GLOBALS['maca_comments'][501] = (object) array( 'comment_ID' => 501, 'comment_post_ID' => 42, 'comment_approved' => '1', 'comment_content' => 'A public comment' );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::capture_comment_removal_context( 501 );
-unset( $GLOBALS['maca_comments'][501] );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_comment( 501 );
+update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array(
+	'post_ids' => array( 42 ), 'delivery_id' => wp_generate_uuid4(),
+	'comment_changes' => array( 501 => array( 'post_id' => 42, 'revision' => 'before-retirement', 'withdraw' => true ) ),
+) );
 $notification = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
 for ( $i = 0; $i < 3; $i++ ) { $GLOBALS['maca_http_response_queue'][] = new WP_Error( 'http_request_failed', 'Lost acceptance response.' ); maca_run_site_knowledge_flush(); }
 $pending_comment = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
@@ -1019,7 +869,6 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-action
 	add_filter( $hook, static fn() => array( 'book' ) );
 	maca_add_public_post_fixture( 6, 'book' );
 	$bridge::handle_saved_post( 6, get_post( 6 ) );
-	$bridge::handle_comment_posted( 91, 1, array( 'comment_post_ID' => 6 ) );
 	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $bridge::health_snapshot()['buffer_count'], 'Start: unsupported-only types cannot widen delivery.' );
 	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
 	$result = $actions::request_index_operation( 'start' );
@@ -1811,57 +1660,6 @@ $refresh_method->setAccessible( true );
 $incomplete = $refresh_method->invoke( null, 'refresh', range( 1, 26 ), 'change_bridge' );
 maca_assert( is_wp_error( $incomplete ) && 'cloud_site_knowledge_incomplete_public_delivery' === $incomplete->get_error_code() && array() === $GLOBALS['maca_http_requests'], 'Refresh: incomplete public collection fails before transport instead of deleting the omitted public source.' );
 
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-maca_add_public_post_fixture( 901 );
-$GLOBALS['maca_comments'][901] = (object) array( 'comment_ID' => 901, 'comment_post_ID' => 901, 'comment_approved' => '1', 'comment_content' => '<p>Approved advice editor@example.test https://example.test/x ' . str_repeat( 'text ', 600 ) . '</p>' );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 901 );
-$comment_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
-maca_assert( isset( $comment_buffer['comment_changes'][901]['revision'] ) && false === strpos( wp_json_encode( $comment_buffer ), 'editor@example.test' ), 'Refresh: durable comment buffer contains identity/revision without comment plaintext.' );
-$GLOBALS['maca_http_response_queue'][] = static function (): array {
-	$GLOBALS['maca_comments'][901]->comment_content = 'Changed during delivery';
-	Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 901 );
-	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'status' => 'succeeded' ) ) ) );
-};
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-$comment_input = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true )['input'];
-$comment_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
-maca_assert( 901 === $comment_input['comments'][0]['comment_id'] && 1800 === strlen( $comment_input['comments'][0]['content_excerpt'] ) && ! str_contains( $comment_input['comments'][0]['content_excerpt'], 'example.test' ) && false === strpos( $comment_input['comments'][0]['content_excerpt'], '@' ) && array() === $comment_input['withdrawn_comment_ids'], 'Refresh: approved edited comment sends bounded redacted content and no withdrawal.' );
-maca_assert( array( 901 ) === $comment_buffer['post_ids'] && isset( $comment_buffer['comment_changes'][901] ), 'Refresh: comment revision changed during HTTP retains its parent and identity for the next delivery.' );
-maca_queue_site_knowledge_inline_success();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-$comment_input = json_decode( $GLOBALS['maca_http_requests'][1]['args']['body'], true )['input'];
-maca_assert( 'Changed during delivery' === $comment_input['comments'][0]['content_excerpt'] && array() === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() ), 'Refresh: next delivery sends the current comment and drains the acknowledged revision.' );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::capture_comment_removal_context( 901 );
-unset( $GLOBALS['maca_comments'][901] );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_comment( 901 );
-maca_queue_site_knowledge_inline_success();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-$comment_input = json_decode( $GLOBALS['maca_http_requests'][2]['args']['body'], true )['input'];
-maca_assert( array( 901 ) === $comment_input['withdrawn_comment_ids'] && array() === $comment_input['withdrawn_post_ids'] && 901 === $comment_input['documents'][0]['post_id'], 'Refresh: removed approved comment withdraws exactly its type while preserving same-number parent.' );
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-maca_add_public_post_fixture( 902 );
-$GLOBALS['maca_comments'][902] = (object) array( 'comment_ID' => 902, 'comment_post_ID' => 902, 'comment_approved' => '0', 'comment_content' => 'Visible again' );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_comment_status_transition( 'hold', 'approved', $GLOBALS['maca_comments'][902] );
-$GLOBALS['maca_comments'][902]->comment_approved = '1';
-maca_queue_site_knowledge_inline_success();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
-$comment_input = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true )['input'];
-maca_assert( array() === $comment_input['withdrawn_comment_ids'] && 902 === $comment_input['comments'][0]['comment_id'], 'Refresh: reapproved comment is re-read as public instead of sending a stale withdrawal.' );
-
-maca_reset_site_knowledge_bridge_state();
-maca_seed_settings( true );
-maca_add_public_post_fixture( 903 );
-for ( $id = 1; $id <= 201; $id++ ) {
-	$GLOBALS['maca_comments'][$id] = (object) array( 'comment_ID' => $id, 'comment_post_ID' => 903, 'comment_approved' => '1', 'comment_content' => 'Public comment' );
-	Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( $id );
-}
-$comment_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
-$comment_health = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
-maca_assert( 200 === count( $comment_buffer['comment_changes'] ) && 1 === $comment_health['dropped_count'], 'Refresh: comment identity cap is bounded and overflow is exposed through existing loss diagnostics.' );
-
 require_once __DIR__ . '/behavior-site-knowledge-typed-presence.php';
 
 foreach ( array( 'post' => 71002, 'page' => 71003 ) as $kind => $fixture_id ) {
@@ -2370,25 +2168,6 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 		$b::handle_saved_post( $i, get_post( $i ) );
 	}
 	maca_assert( in_array( 604, get_option( $b::BUFFER_OPTION )['post_ids'], true ), 'Overflow: preserve private withdrawal ahead of ordinary edits.' );
-	maca_reset_site_knowledge_bridge_state();
-	maca_seed_settings( true );
-	maca_add_public_post_fixture( 603 );
-	for ( $i = 1; $i <= 201; $i++ ) {
-		$c = (object) array( 'comment_ID' => $i, 'comment_post_ID' => 603, 'comment_approved' => 1 === $i ? '0' : '1', 'comment_content' => str_repeat( '😀', 450 ) );
-		$GLOBALS['maca_comments'][ $i ] = $c;
-		$b::handle_comment_status_transition( 1 === $i ? 'unapproved' : 'approved', 1 === $i ? 'approved' : 'unapproved', $c );
-	}
-	maca_queue_site_knowledge_inline_success( 10 );
-	for ( $i = 0; $i < 10 && $b::health_snapshot()['buffer_count']; ++$i ) { $b::flush_buffer(); }
-	$ids = $withdrawals = array();
-	foreach ( $GLOBALS['maca_http_requests'] as $request ) {
-		$wire = $request['args']['body'];
-		$input = json_decode( $wire, true )['input'];
-		maca_assert( strlen( $wire ) < 900000, 'Comments: escaped request fits wire budget.' );
-		$ids = array_merge( $ids, array_column( $input['comments'] ?? array(), 'comment_id' ) );
-		$withdrawals = array_merge( $withdrawals, $input['withdrawn_comment_ids'] );
-	}
-	maca_assert( array( 1 ) === $withdrawals && 199 === count( array_unique( $ids ) ) && 199 === count( $ids ) && ! $b::health_snapshot()['buffer_count'], 'Comments: preserve withdrawal and acknowledge only the sent revisions.' );
 	maca_reset_site_knowledge_bridge_state();
 	maca_seed_settings( true );
 	$scope = $b::lifecycle_scope();

@@ -563,11 +563,12 @@ configure router, prompt, or preset behavior.
 
 ## Site Knowledge Change Bridge
 
-When Cloud settings are verified, the addon listens for public post/page and
-approved comment changes only after an administrator explicitly enables Site
+When Cloud settings are verified, the addon listens for public post/page
+changes only after an administrator explicitly enables Site
 Knowledge delivery, stores a bounded local delivery buffer, and sends a
 Cloud Site Knowledge refresh request through the existing
-`POST /v1/runtime/execute` runtime contract.
+`POST /v1/runtime/execute` runtime contract. Comment events do not enqueue
+content or trigger parent post delivery.
 
 The bridge only sends public content manifests and affected WordPress post ids
 with `write_posture=suggestion_only`. Cloud remains the Site Knowledge vector,
