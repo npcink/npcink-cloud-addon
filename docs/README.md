@@ -79,6 +79,8 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 
 ## History (dated closeouts, retrospectives, handoffs)
 
+- `admin-simplification-closeout-2026-12-23.md` — current-stage closeout, evidence tiers, GROK version discipline, 119 sync rules, remaining merge/cleanup conditions, and reopen criteria.
+
 - `admin-simplification-removal-2026-12-21.md` — records the single-Overview change and the removal of the Addon-owned AI generation test surface, including alternatives, rollback, and reopen conditions.
 
 - [站点知识库：降低决策成本与资源占用](site-knowledge-retrospective-2026-12-21.md) — 十二条经验、问题去向与重开条件。
