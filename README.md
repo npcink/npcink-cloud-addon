@@ -576,8 +576,9 @@ index, freshness, and collection lifecycle owner. The addon does not create a
 local index, decide stale-index policy, register a workflow engine, own scheduler
 truth, or perform WordPress writes.
 
-The hourly reconciliation safety net selects only public posts and pages whose
-WordPress modification time is later than the last successful delivery. A
+Post/page changes require a bound development scope and use only its versioned
+markers. The hourly callback wakes existing markers and reconciles media. The
+remaining cursor scans only attachments, never posts or pages. A
 routine local delivery buffer is automatic background state and is not shown as
 an Overview warning; only a recorded delivery error requires operator attention.
 

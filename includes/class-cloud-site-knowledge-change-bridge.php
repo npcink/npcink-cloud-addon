@@ -115,7 +115,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$configured = Npcink_Cloud_Addon_Settings::is_configured();
 			$verified = Npcink_Cloud_Addon_Settings::is_verified();
 			$delivery_enabled = self::is_enabled();
-			$buffer_count = count( $buffer['post_ids'] );
+			$markers = self::articles_enabled() ? ( self::article_scope()['articles'] ?? array() ) : array();
+			$buffer_count = count( $buffer['post_ids'] ) + count( $markers );
+			if ( $markers && empty( $status['last_error_code'] ) && count( self::ready_articles() ) < count( $markers ) ) {
+				$status['last_delivery_ok'] = false;
+				$status['last_error_code'] = 'delivery_attempts_exhausted';
+			}
 			$last_success_at = ! empty( $status['last_delivery_ok'] ) ? sanitize_text_field( (string) ( $status['last_delivered_at'] ?? '' ) ) : '';
 			$has_error = '' !== $media_error || empty( $status['last_delivery_ok'] ) && ( '' !== (string) ( $status['last_delivery_error'] ?? '' ) || '' !== (string) ( $status['last_error_code'] ?? '' ) );
 			$full_index_active = self::is_active_full_index_delivery( $maintenance );
@@ -242,18 +247,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function handle_post_status_transition( string $new_status, string $old_status, $post ): void {
-			$post_id = self::post_id_from_value( $post );
-			$post_type = is_object( $post ) ? (string) ( $post->post_type ?? '' ) : '';
-			$post_password = is_object( $post ) ? (string) ( $post->post_password ?? '' ) : '';
-			$was_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $old_status, 'post_password' => $post_password ) );
-			$is_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $new_status, 'post_password' => $post_password ) );
-			if ( self::articles_enabled() ) {
-				// save_post follows the transition for a publication. Only capture losses here.
-				if ( $was_public && ! $is_public ) { self::mark_article( $post_id, $post, true ); }
-				return;
-			}
-			if ( $post_id > 0 && ( $was_public || $is_public ) && in_array( $post_type, self::DEFAULT_POST_TYPES, true ) ) {
-				self::buffer_post_ids( array( $post_id ) );
+			// save_post captures publications. This hook only captures loss of visibility.
+			if ( 'publish' === $old_status && 'publish' !== $new_status && is_object( $post ) && '' === ( $post->post_password ?? '' ) ) {
+				self::mark_article( self::post_id_from_value( $post ), $post, true );
 			}
 		}
 
@@ -268,9 +264,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		public static function handle_password_added( int $post_id, $after, $before ): void {
 			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
 				&& self::is_public_post( $before )
-				&& ( '' !== $after->post_password || ( $before->post_type !== $after->post_type && ! self::article_type_allowed( $after->post_type ) ) ) ) {
-				if ( self::articles_enabled() ) { self::mark_article( $post_id, $before, true ); return; }
-				self::buffer_post_ids( array( $post_id ) );
+				&& ( '' !== $after->post_password || ( $before->post_type !== $after->post_type && ( ! self::is_public_post( $after ) || ! self::article_type_allowed( $after->post_type ) ) ) ) ) {
+				self::mark_article( $post_id, $before, true );
 			}
 		}
 
@@ -283,8 +278,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		public static function handle_saved_post( int $post_id, $post ): void {
 			if ( self::is_public_post( $post ) && in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) {
-				if ( self::articles_enabled() ) { self::mark_article( $post_id, $post, false ); return; }
-				self::buffer_post_ids( array( $post_id ) );
+				self::mark_article( $post_id, $post, false );
 			}
 		}
 
@@ -301,16 +295,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				&& ( 'post' === $type || true === ( self::article_scope()['pages'] ?? false ) );
 		}
 
-		/** Wait for core to clear the post cache before either channel can consume the removal. */
+		/** Consume the original snapshot after core has cleared the post cache. */
 		public static function handle_deleted_post( int $id, $post = null ): void {
 			if ( $id !== self::post_id_from_value( $post ) || ! self::is_public_post( $post ) ) {
 				return;
 			}
-			if ( self::articles_enabled() ) { self::mark_article( $id, $post, true ); return; }
-			// get_post() no longer supplies the type for the ordinary source guard.
-			if ( ! isset( self::source_lifecycle_summary()['items'][ $post->post_type . ':' . $id ] ) ) {
-				self::buffer_post_ids( array( $id ) );
-			}
+			self::mark_article( $id, $post, true );
 		}
 
 		private static function article_scope(): array {
@@ -325,7 +315,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		private static function mark_article( int $id, $post, bool $withdraw ): void {
 			if ( $id < 1 || $id !== self::post_id_from_value( $post ) || ! self::articles_enabled() || ! in_array( $post->post_type, self::DEFAULT_POST_TYPES, true )
-				|| ( ! $withdraw && ! self::article_type_allowed( $post->post_type ) ) ) {
+				|| ( ! self::article_type_allowed( $post->post_type ) && ! ( $withdraw && isset( self::article_scope()['articles'][ $id ] ) ) ) ) {
 				return;
 			}
 			$marker = array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => $withdraw, 'polls' => 0 );
@@ -1447,14 +1437,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			global $wpdb;
 			$modified_gmt = (string) ( $cursor['modified_gmt'] ?? '' );
 			$post_id = absint( $cursor['post_id'] ?? 0 );
-			$post_types = array_merge( self::readable_post_types(), array( 'attachment' ) );
 
 			if ( ! is_object( $wpdb ) || empty( $wpdb->posts ) || ! method_exists( $wpdb, 'prepare' ) || ! method_exists( $wpdb, 'get_results' ) ) {
 				return null;
 			}
-			$type_placeholders = implode( ', ', array_fill( 0, count( $post_types ), '%s' ) );
-			$sql = "SELECT ID, post_modified_gmt FROM {$wpdb->posts} WHERE post_status IN (%s, %s) AND post_type IN ({$type_placeholders})";
-			$params = array_merge( array( 'publish', 'inherit' ), $post_types );
+			$sql = "SELECT ID, post_modified_gmt FROM {$wpdb->posts} WHERE post_status IN (%s, %s) AND post_type = %s";
+			$params = array( 'publish', 'inherit', 'attachment' );
 			if ( '' !== $modified_gmt ) {
 				$sql .= ' AND (post_modified_gmt > %s OR (post_modified_gmt = %s AND ID > %d))';
 				$params = array_merge( $params, array( $modified_gmt, $modified_gmt, $post_id ) );

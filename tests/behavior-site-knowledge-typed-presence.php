@@ -1017,7 +1017,7 @@ maca_assert(is_wp_error($result)&&!$cloud->mutations,'A late producer cannot new
 
 $cloud=media_reset();maca_add_public_post_fixture(42);$cloud->sources=array('media:501'=>true);
 Npcink_Cloud_Site_Knowledge_Change_Bridge::reconcile_media_sources();typed_image();typed_tick(121);
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_saved_post(42,$GLOBALS['maca_posts'][42]);
+maca_prior_delivery( 42 );
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
 maca_assert(isset($cloud->sources['post:42'])&&isset($cloud->sources['media:501']),'Blocked media withdrawal leaves unrelated article delivery operational.');
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();$health=Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();

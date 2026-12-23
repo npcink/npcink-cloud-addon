@@ -44,12 +44,14 @@ function npcink_cloud_addon_reconciliation_fixture() {
 	};
 	try {
 		// The newer row has the lowest ID; the second page must still include it.
-		$newer_id = $insert( $newer, 'publish', 'page' );
+		$newer_id = $insert( $newer, 'inherit', 'attachment' );
+		$insert( $modified, 'publish', 'post' );
+		$insert( $modified, 'publish', 'page' );
 		$insert( $modified, 'draft', 'post' );
 		$insert( $modified, 'publish', 'fixture_unknown' );
 		$same_second_ids = array();
 		for ( $index = 0; $index < 50; $index++ ) {
-			$same_second_ids[] = $insert( $modified, 'publish', 'post' );
+			$same_second_ids[] = $insert( $modified, 'inherit', 'attachment' );
 		}
 		$attachment_id = $insert( $modified, 'inherit', 'attachment' );
 
