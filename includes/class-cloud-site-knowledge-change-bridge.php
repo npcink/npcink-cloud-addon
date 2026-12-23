@@ -474,8 +474,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
 			$title = $row['title']['rendered'] ?? null;
 			$body = $row['content']['rendered'] ?? null;
-			$title = $native ? self::article_text( $title, 500 ) : self::visible_text( $title );
-			$body = $native ? self::article_text( $body, self::MAX_ARTICLE_BODY_CHARS ) : self::visible_text( $body );
+			$title = self::article_text( $title, $native ? 500 : null );
+			$body = self::article_text( $body, $native ? self::MAX_ARTICLE_BODY_CHARS : null );
 			return null === $title || null === $body || '' === trim( $title . $body ) ? null : array( $title, $body );
 		}
 
@@ -593,7 +593,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			// Only DOM paragraphs can end an assignment, never source newlines or <br>.
 			if ( $article_blocks ) {
 				foreach ( $xpath->query( '//text()' ) as $node ) {
-					$node->nodeValue = str_replace( "\n", ' ', (string) $node->nodeValue );
+					// Decode contact obfuscation before redaction, never after it. Only DOM blocks end a field.
+					$text = html_entity_decode( (string) $node->nodeValue, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					$node->nodeValue = str_replace( "\n", ' ', $text );
 				}
 			}
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
@@ -624,9 +626,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $visible;
 		}
 
-		private static function article_text( $html, int $limit ): ?string {
+		private static function article_text( $html, ?int $limit ): ?string {
 			$visible = self::visible_text( $html, true );
 			if ( null === $visible ) { return null; }
+			if ( function_exists( 'strip_shortcodes' ) ) { $visible = strip_shortcodes( $visible ); }
 			$plain = preg_replace( '/[^\S\n]+/u', ' ', $visible );
 			if ( null === $plain || 0 !== preg_match( '~-----BEGIN\s+[A-Z\s]*PRIVATE\s+KEY~iu', $plain ) ) { return null; }
 			// Match a whole literal tag, including quoted '>' characters. A comparison
@@ -665,7 +668,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
 			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
-			return mb_substr( $plain, 0, $limit, 'UTF-8' );
+			$plain = self::remove_contact_details( $plain );
+			return null === $limit ? $plain : mb_substr( $plain, 0, $limit, 'UTF-8' );
 		}
 
 		/**
@@ -1940,7 +1944,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( null === $text ) { continue; }
 					list( $title, $body ) = $text;
 					$delivery_evidence = array();
-					$content = self::bounded_text( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
+					$content = self::byte_limit( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
 					$terms = array( 'category' => array(), 'post_tag' => array() );
 					foreach ( (array) ( $row['_embedded']['wp:term'] ?? array() ) as $taxonomy ) {
 						foreach ( (array) $taxonomy as $term ) {
@@ -1952,9 +1956,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					}
 					self::$post_document_memo[ $id ] = array(
 						'id' => 'wp_post_' . $id, 'source' => 'wordpress', 'kind' => 'post', 'post_id' => $id,
-						'post_type' => $type, 'post_status' => 'publish', 'title' => self::bounded_text( $title, 200 ),
+						'post_type' => $type, 'post_status' => 'publish', 'title' => self::byte_limit( $title, 200 ),
 						'url' => self::guest_link( $row ), 'modified_gmt' => sanitize_text_field( (string) ( $post->post_modified_gmt ?? '' ) ),
-						'excerpt' => self::bounded_text( $content, 300 ),
+						'excerpt' => self::byte_limit( $content, 300 ),
 						'content_excerpt' => $content, 'delivery_evidence' => $delivery_evidence, 'taxonomies' => $terms,
 					);
 				}
@@ -3685,12 +3689,18 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			$value = wp_strip_all_tags( $value );
 			$value = html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			return self::byte_limit( self::remove_contact_details( $value ), $limit, $delivery_evidence );
+		}
+
+		private static function remove_contact_details( string $value ): string {
 			$value = preg_replace( '~(?:https?://|www\.)\S+~iu', ' ', $value );
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/(?:\+?\d[\s().-]*){7,}/u', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/\s+/u', ' ', is_string( $value ) ? $value : '' );
-			$value = trim( is_string( $value ) ? $value : '' );
+			return trim( is_string( $value ) ? $value : '' );
+		}
 
+		private static function byte_limit( string $value, int $limit, ?array &$delivery_evidence = null ): string {
 			$source_bytes = strlen( $value );
 			$source_chars = null !== $delivery_evidence ? preg_match_all( '/./us', $value ) : 0;
 			if ( $source_bytes > $limit ) {
@@ -3702,7 +3712,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null !== $delivery_evidence ) {
 				$delivery_evidence = array(
 					'contract_version' => 'site_knowledge_delivery_evidence.v1',
-					'projection_version' => self::MAX_POST_TEXT_BYTES === $limit ? 'wordpress_public_text_bytes.v2' : 'wordpress_public_text_bytes.v1',
+					'projection_version' => self::MAX_POST_TEXT_BYTES === $limit ? 'wordpress_public_text_bytes.v3' : 'wordpress_public_text_bytes.v1',
 					'length_basis' => 'sanitized_public_text_before_byte_limit',
 					'source_bytes' => $source_bytes,
 					'source_chars' => (int) $source_chars,

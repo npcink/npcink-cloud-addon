@@ -1912,13 +1912,23 @@ maca_assert( 200 === count( $comment_buffer['comment_changes'] ) && 1 === $comme
 
 require_once __DIR__ . '/behavior-site-knowledge-typed-presence.php';
 
+foreach ( array( 'post' => 71002, 'page' => 71003 ) as $kind => $fixture_id ) {
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true );
+	maca_add_public_post_fixture( $fixture_id, $kind );
+	$GLOBALS['maca_posts'][ $fixture_id ]->post_content = '<p>示例 &lt;div&gt;教程&lt;/div&gt;</p><p>token=PRIVATE</p><p>结束 https://example.org/private 138 0013 8000 editor&amp;#64;example.org</p>';
+	$projected = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => $kind, 'source_id' => $fixture_id ) );
+	maca_assert( '示例 &lt;div&gt;教程&lt;/div&gt; [已省略] 结束 [已省略]' === $projected['content_excerpt'], 'Projected ' . $kind . ': preserve escaped tutorials and remove credentials, links and phone numbers.' );
+	maca_assert( strlen( $projected['content_excerpt'] ) === $projected['delivery_evidence']['source_bytes'], 'Projection counts only sanitized UTF-8 text.' );
+}
+
 // The expanded post projection retains a fact at the end and reports its own cap.
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 maca_add_public_post_fixture( 71001 );
 $GLOBALS['maca_posts'][71001]->post_content = str_repeat( '正文段落。', 1500 ) . '最后的事实是蓝色。';
 $long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
-maca_assert( false !== strpos( $long_source['content_excerpt'], '最后的事实是蓝色。' ) && 'wordpress_public_text_bytes.v2' === $long_source['delivery_evidence']['projection_version'] && false === $long_source['delivery_evidence']['truncated'], 'Full text: tail facts and v2 completeness evidence survive delivery.' );
+maca_assert( false !== strpos( $long_source['content_excerpt'], '最后的事实是蓝色。' ) && 'wordpress_public_text_bytes.v3' === $long_source['delivery_evidence']['projection_version'] && false === $long_source['delivery_evidence']['truncated'], 'Full text: tail facts and v3 completeness evidence survive delivery.' );
 $GLOBALS['maca_posts'][71001]->post_content = str_repeat( '汉', 18000 );
 $long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
 maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $long_source['delivery_evidence']['truncated'] && 1 === preg_match( '//u', $long_source['content_excerpt'] ), 'Full text: over-limit bodies stay valid UTF-8 and explicitly report partial delivery.' );
