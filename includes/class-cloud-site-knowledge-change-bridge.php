@@ -42,7 +42,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			private const MANUAL_MAX_POSTS = 10000;
 			private const MAX_DOCUMENT_CHARS = 1800;
 		private const MAX_POST_TEXT_BYTES = 48000;
-		private const MAX_ARTICLE_BODY_CHARS = 49500;
 		private const MAX_TAXONOMY_TERMS = 10;
 		private const MAX_DELIVERY_SCOPES = 8;
 		/** @var array<int,array{post_id:int,approved:bool}> */
@@ -258,14 +257,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$post_password = is_object( $post ) ? (string) ( $post->post_password ?? '' ) : '';
 			$was_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $old_status, 'post_password' => $post_password ) );
 			$is_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $new_status, 'post_password' => $post_password ) );
-			if ( $was_public && ! $is_public ) {
-				self::mark_article( $post_id, $post, true );
-			}
-			if ( $post_id <= 0 ) {
+			if ( self::articles_enabled() ) {
+				// save_post follows the transition for a publication. Only capture losses here.
+				if ( $was_public && ! $is_public ) { self::mark_article( $post_id, $post, true ); }
 				return;
 			}
-
-			if ( ( $was_public && ! $is_public ) || ( $is_public && in_array( $post_type, self::DEFAULT_POST_TYPES, true ) ) ) {
+			if ( $post_id > 0 && ( $was_public || $is_public ) && in_array( $post_type, self::DEFAULT_POST_TYPES, true ) ) {
 				self::buffer_post_ids( array( $post_id ) );
 			}
 		}
@@ -281,8 +278,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		public static function handle_password_added( int $post_id, $after, $before ): void {
 			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
 				&& self::is_public_post( $before )
-				&& ( '' !== $after->post_password || ( 'post' === $before->post_type && 'post' !== $after->post_type ) ) ) {
-				self::mark_article( $post_id, $before, true );
+				&& ( '' !== $after->post_password || ( $before->post_type !== $after->post_type && ! self::article_type_allowed( $after->post_type ) ) ) ) {
+				if ( self::articles_enabled() ) { self::mark_article( $post_id, $before, true ); return; }
 				self::buffer_post_ids( array( $post_id ) );
 			}
 		}
@@ -296,7 +293,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		public static function handle_saved_post( int $post_id, $post ): void {
 			if ( self::is_public_post( $post ) && in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) {
-				self::mark_article( $post_id, $post, false );
+				if ( self::articles_enabled() ) { self::mark_article( $post_id, $post, false ); return; }
 				self::buffer_post_ids( array( $post_id ) );
 			}
 		}
@@ -308,12 +305,18 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				&& self::is_enabled() && in_array( 'post', self::post_types(), true );
 		}
 
+		/** A post-only site grant never implies permission to upload pages. */
+		private static function article_type_allowed( string $type ): bool {
+			return in_array( $type, self::readable_post_types(), true )
+				&& ( 'post' === $type || true === ( self::article_scope()['pages'] ?? false ) );
+		}
+
 		/** Wait for core to clear the post cache before either channel can consume the removal. */
 		public static function handle_deleted_post( int $id, $post = null ): void {
 			if ( $id !== self::post_id_from_value( $post ) || ! self::is_public_post( $post ) ) {
 				return;
 			}
-			self::mark_article( $id, $post, true );
+			if ( self::articles_enabled() ) { self::mark_article( $id, $post, true ); return; }
 			// get_post() no longer supplies the type for the ordinary source guard.
 			if ( ! isset( self::source_lifecycle_summary()['items'][ $post->post_type . ':' . $id ] ) ) {
 				self::buffer_post_ids( array( $id ) );
@@ -331,7 +334,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function mark_article( int $id, $post, bool $withdraw ): void {
-			if ( $id < 1 || $id !== self::post_id_from_value( $post ) || 'post' !== ( $post->post_type ?? '' ) || ! self::articles_enabled() ) {
+			if ( $id < 1 || $id !== self::post_id_from_value( $post ) || ! self::articles_enabled() || ! in_array( $post->post_type, self::DEFAULT_POST_TYPES, true )
+				|| ( ! $withdraw && ! self::article_type_allowed( $post->post_type ) ) ) {
 				return;
 			}
 			$marker = array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => $withdraw, 'polls' => 0 );
@@ -412,14 +416,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$key = $marker['key'];
 			$entry = $scope['dispatches'][ $key ] ?? array();
 			$post = get_post( $id );
-			$withdraw = ! self::is_public_post( $post ) || 'post' !== $post->post_type || isset( $scope['sources'][ 'post:' . $id ] );
+			$withdraw = ! self::is_public_post( $post ) || ! self::article_type_allowed( $post->post_type ) || isset( $scope['sources'][ $post->post_type . ':' . $id ] );
 			if ( $marker['withdraw'] !== $withdraw ) {
 				return array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => $withdraw, 'polls' => 0 );
 			}
 			$marker['polls'] = min( self::MAX_RUN_POLLS, $marker['polls'] + 1 );
 			if ( empty( $entry['run_id'] ) ) {
-				$document = $withdraw ? null : self::anonymous_article( $id );
-				if ( ! $withdraw && ( ! $document || ! self::is_public_post( get_post( $id ) ) ) ) { return $marker; }
+				$document = null;
+				if ( ! $withdraw ) {
+					$document = self::public_source( array( 'source_type' => $post->post_type, 'source_id' => $id ) );
+					if ( ! $document || ! self::articles_enabled() || ! self::article_type_allowed( $document['post_type'] )
+						|| ! $document['url'] || strlen( $document['url'] ) > 2000 || ! $document['modified_gmt']
+						|| ! self::is_public_post( get_post( $id ) ) || $scope['articles'][ $id ] !== ( self::article_scope()['articles'][ $id ] ?? null ) ) { return $marker; }
+					unset( $document['source'], $document['kind'], $document['id'], $document['excerpt'] );
+				}
 				$payload = self::operation_payload( array(
 					'index_surface' => 'wordpress_native_articles_v1', 'source_revision' => $marker['revision'], 'sync_mode' => 'refresh', 'post_ids' => array( $id ),
 					'documents' => $withdraw ? array() : array( $document ), 'withdrawn_post_ids' => $withdraw ? array( $id ) : array(),
@@ -448,15 +458,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $marker;
 		}
 
-		/** Never fall back to post_content, even when loopback or TLS fails. */
-		private static function anonymous_article( int $id ): ?array {
-			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content', $id );
-			if ( ! $row || ! isset( self::current_guest_ids( array( $id ), 'post' )[ $id ] ) ) { return null; }
-			$text = self::guest_post_text( get_post( $id ), $row, $id, 'post', true );
-			if ( null === $text ) { return null; }
-			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $text[0], 'content_excerpt' => $text[1] );
-		}
-
 		/** An earlier get_post() can remain cached across the visitor request. Query only IDs, once per group. */
 		private static function current_guest_ids( array $ids, string $type ): array {
 			if ( ! $ids ) { return array(); }
@@ -467,15 +468,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			) ), true );
 		}
 
-		/** Recheck the requested identity after guest I/O. Keep each wire format's own text limits. */
-		private static function guest_post_text( $post, ?array $row, int $id, string $type, bool $native ): ?array {
+		/** Recheck the requested identity after guest I/O. Only the public document builder applies byte limits. */
+		private static function guest_post_text( $post, ?array $row, int $id, string $type ): ?array {
 			if ( ! self::is_public_post( $post ) || $id !== (int) $post->ID || $type !== $post->post_type
 				|| $id !== ( $row['id'] ?? null ) || $type !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
 				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
 			$title = $row['title']['rendered'] ?? null;
 			$body = $row['content']['rendered'] ?? null;
-			$title = self::article_text( $title, $native ? 500 : null );
-			$body = self::article_text( $body, $native ? self::MAX_ARTICLE_BODY_CHARS : null );
+			$title = self::article_text( $title );
+			$body = self::article_text( $body );
 			return null === $title || null === $body || '' === trim( $title . $body ) ? null : array( $title, $body );
 		}
 
@@ -518,11 +519,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Only missing/disabled routes permit one independent page read per post. */
-		private static function guest_request( string $url, string $query, int|array $fallback_ids, bool &$oversize = false, int $first_id = 0 ): ?array {
+		private static function guest_request( string $url, string $query, array $fallback_ids, bool &$oversize = false, int $first_id = 0 ): ?array {
 			$status = 0;
 			$bytes = self::guest_http( $url, $query, '', $status, $oversize );
 			if ( ( $fallback_ids || $first_id ) && in_array( $status, array( 401, 403, 404, 405, 410 ), true ) ) {
-				if ( is_int( $fallback_ids ) ) { return self::guest_permalink( $fallback_ids ); }
 				// Only unattempted, resizable windows may defer the tail. A page
 				// competes with real visitors, so never request a second page here.
 				if ( $first_id ) {
@@ -617,7 +617,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $visible;
 		}
 
-		private static function article_text( $html, ?int $limit ): ?string {
+		private static function article_text( $html ): ?string {
 			$plain = self::visible_text( $html );
 			if ( null === $plain ) { return null; }
 			// The DOM already decoded entities. Pass text, never live markup, to the optional AI helper.
@@ -632,8 +632,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }
-			$plain = trim( $plain );
-			return null === $limit ? $plain : mb_substr( $plain, 0, $limit, 'UTF-8' );
+			return trim( $plain );
 		}
 
 		/**
@@ -732,6 +731,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Captures bounded delivery identity/revision, not comment content. */
 		private static function buffer_comment_change( int $comment_id, int $post_id, int $tries = 3 ): void {
+			if ( self::articles_enabled() ) { return; }
 			$parent = get_post( $post_id );
 			if ( self::is_public_post( $parent ) && ! in_array( $parent->post_type, self::DEFAULT_POST_TYPES, true ) ) { return; }
 			if ( ! self::buffer_post_ids( array( $post_id ) ) || $comment_id < 1 ) {
@@ -780,6 +780,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 			self::schedule_articles();
 			self::reconcile_media_sources();
+			if ( self::articles_enabled() ) { return; }
 			$cursor = self::get_reconciliation_cursor();
 			$posts = self::query_reconciliation_posts( $cursor );
 			if ( null === $posts ) {
@@ -1087,7 +1088,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function maybe_schedule_automatic_rebuild( array $summary ): void {
-			if ( ! self::is_enabled() || ! Npcink_Cloud_Addon_Settings::is_verified() ) {
+			if ( ! self::is_enabled() || ! Npcink_Cloud_Addon_Settings::is_verified() || self::articles_enabled() ) {
 				return;
 			}
 			$maintenance = is_array( $summary['maintenance'] ?? null ) ? $summary['maintenance'] : array();
@@ -1904,7 +1905,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$current = self::current_guest_ids( array_keys( $rows ), $type );
 				foreach ( array_intersect_key( $rows, $current ) as $id => $row ) {
 					$post = get_post( $id );
-					$text = self::guest_post_text( $post, $row, $id, $type, false );
+					$text = self::guest_post_text( $post, $row, $id, $type );
 					if ( null === $text ) { continue; }
 					list( $title, $body ) = $text;
 					$content = self::byte_limit( $body, self::MAX_POST_TEXT_BYTES );
@@ -2575,10 +2576,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				// Check against the same snapshot used for the dispatch-owner CAS.
 				$id = $payload['input']['post_ids'][0] ?? 0;
 				$marker = $scope['articles'][ $id ] ?? array();
+				$type = $payload['input']['documents'][0]['post_type'] ?? '';
 				if ( 'article' !== $purpose || ! self::articles_enabled() || ! $marker || $key !== $marker['key']
 					|| $marker['revision'] !== ( $payload['input']['source_revision'] ?? null )
 					|| $marker['withdraw'] !== empty( $payload['input']['documents'] )
-					|| ( ! $marker['withdraw'] && isset( $scope['sources'][ 'post:' . $id ] ) ) ) {
+					|| ( ! $marker['withdraw'] && ( ! self::article_type_allowed( $type ) || isset( $scope['sources'][ $type . ':' . $id ] ) ) ) ) {
 					return self::lifecycle_error( 'article_changed' );
 				}
 			} elseif ( 'producer' === $purpose ) {

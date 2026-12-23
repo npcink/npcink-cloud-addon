@@ -28,10 +28,12 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	function wp_safe_remote_get( string $url, array $args ) {
 		if ( isset( $GLOBALS['guest_transport'] ) ) { return $GLOBALS['guest_transport']( $url, $args ); }
 		parse_str( parse_url( $url, PHP_URL_QUERY ), $query );
-		if ( ! isset( $query['include'] ) ) {
+		if ( isset( $GLOBALS['maca_article_reply'] ) ) {
 			$GLOBALS['maca_article_reads'][] = array( $url, $args );
 			$reply = $GLOBALS['maca_article_reply'];
-			return is_callable( $reply ) ? $reply() : $reply;
+			$result = is_callable( $reply ) ? $reply() : $reply;
+			if ( is_array( $result ) ) { $result['body'] = '[' . $result['body'] . ']'; }
+			return $result;
 		}
 		if ( $args['cookies'] || array( 'Cache-Control' => 'no-cache' ) !== $args['headers'] || $args['redirection'] || ! $args['sslverify'] || 'view' !== $query['context'] ) { throw new RuntimeException( 'Not a visitor request' ); }
 		if ( str_contains( $url, '/pages?' ) && ( 'wp:term' !== ( $query['_embed'] ?? '' ) || ! str_contains( $query['_fields'], '_embedded' ) ) ) { throw new RuntimeException( 'Missing public page terms' ); }
@@ -1891,21 +1893,18 @@ foreach ( array( 'post' => 71002, 'page' => 71003 ) as $kind => $fixture_id ) {
 	maca_assert( strlen( $projected['content_excerpt'] ) === $projected['delivery_evidence']['source_bytes'], 'Projection counts only sanitized UTF-8 text.' );
 }
 
-$date_projection = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'article_text' );
-$date_projection->setAccessible( true );
 foreach ( array( '2026-12-23', '2026-12-24' ) as $date ) {
 	maca_add_public_post_fixture( 71004 );
 	$body = '<p>活动日期 ' . $date . ' 联系 138 0013 8000 或 1234567 无效 2026-02-31 编号 2026-12-23-99</p>';
 	$GLOBALS['maca_posts'][71004]->post_content = $body;
 	$ordinary = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71004 ) );
-	$native_text = $date_projection->invoke( null, $body, 49500 );
-	maca_assert( strip_tags( $body ) === $ordinary['content_excerpt'] && $native_text === $ordinary['content_excerpt'], 'Both projections retain distinct calendar dates and public numbers.' );
+	maca_assert( strip_tags( $body ) === $ordinary['content_excerpt'], 'Public documents retain distinct calendar dates and public numbers.' );
 }
 
 foreach ( array( 'Date: 2026-12-23.', 'Date (2026-12-23)', '2026-12-23 10:30 开始' ) as $dated_text ) {
 	$GLOBALS['maca_posts'][71004]->post_content = $dated_text;
 	$ordinary = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71004 ) );
-	maca_assert( $dated_text === $ordinary['content_excerpt'] && $dated_text === $date_projection->invoke( null, $dated_text, 49500 ), 'Calendar punctuation and time survive both projections.' );
+	maca_assert( $dated_text === $ordinary['content_excerpt'], 'Calendar punctuation and time survive projection.' );
 }
 
 // The expanded post projection retains a fact at the end and reports its own cap.
@@ -1984,6 +1983,7 @@ foreach ( array(
 	$GLOBALS['maca_wp_environment_type'] = 'production';
 	$bridge::handle_saved_post( 81001, $article );
 	$GLOBALS['maca_wp_environment_type'] = 'local';
+	$before_capture = get_option( $bridge::BUFFER_OPTION );
 	$bridge::handle_saved_post( 81002, $GLOBALS['maca_posts'][81002] );
 	maca_assert( empty( $article_state()['articles'] ), 'Native: production and pages excluded.' );
 	$bridge::handle_saved_post( 81001, $article );
@@ -1996,8 +1996,9 @@ foreach ( array(
 	$bridge::handle_saved_post( 81001, $article );
 	$key = $article_marker()['key'];
 	$generic = get_option( $bridge::BUFFER_OPTION );
+	maca_assert( $generic === $before_capture, 'A managed publication never registers a second generic delivery.' );
 	maca_assert( $first['revision'] < $article_marker()['revision'] && $first['key'] !== $key && 1 === count( $article_state()['articles'] ) && ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'], 'Native: repeated saves coalesce with fresh revision, no save-time I/O.' );
-	$row = array( 'id' => 81001, 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => '标题' ),
+	$row = array( 'id' => 81001, 'link' => 'https://example.test/post/', 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => '标题' ),
 		'content' => array( 'protected' => false, 'rendered' => '<p>公开</p><div hidden>secret</div><div style="display: none">concealed</div><script>private</script>[hide]X[vip]Y[/vip][/hide] [b2_file id="3"] reader@example.test 13800138000 尾部 api_key=unsafe' ) );
 	foreach ( array( new WP_Error( 'tls' ), $reply( $row, 302 ), $reply( array_merge( $row, array( 'id' => 88 ) ) ), $reply( array_replace_recursive( $row, array( 'content' => array( 'protected' => true ) ) ) ) ) as $bad ) {
 		$GLOBALS['maca_article_reply'] = $bad;
@@ -2017,11 +2018,17 @@ foreach ( array(
 	$flush_article();
 	$payload = $last_payload();
 	list( $url, $args ) = end( $GLOBALS['maca_article_reads'] );
-	maca_assert( rest_url( 'wp/v2/posts/81001' ) . '?context=view&_fields=id,type,status,title,content' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && array( 'Cache-Control' => 'no-cache' ) === $args['headers'], 'Native: bounded anonymous HTTPS view without cookies or auth.' );
+	maca_assert( rest_url( 'wp/v2/posts' ) . '?context=view&_fields=id,type,status,title,content,link,_links,_embedded&include=81001&per_page=1&_embed=wp:term' === $url && 0 === $args['redirection'] && true === $args['sslverify'] && ! $args['cookies'] && array( 'Cache-Control' => 'no-cache' ) === $args['headers'], 'Native: bounded anonymous HTTPS view without cookies or auth.' );
+	$text = '公开 reader@example.test 13800138000 尾部 api_key=unsafe';
 	$expected = array( 'index_surface' => 'wordpress_native_articles_v1', 'source_revision' => $article_marker()['revision'], 'sync_mode' => 'refresh', 'post_ids' => array( 81001 ),
-		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'content_excerpt' => '公开 reader@example.test 13800138000 尾部 api_key=unsafe' ) ),
+		'documents' => array( array( 'post_id' => 81001, 'post_type' => 'post', 'post_status' => 'publish', 'title' => '标题', 'url' => $row['link'],
+			'modified_gmt' => $article->post_modified_gmt, 'content_excerpt' => $text, 'delivery_evidence' => array(
+				'contract_version' => 'site_knowledge_delivery_evidence.v1', 'projection_version' => 'wordpress_public_text_bytes.v3',
+				'length_basis' => 'sanitized_public_text_before_byte_limit', 'source_bytes' => strlen( $text ), 'source_chars' => mb_strlen( $text ),
+				'delivered_bytes' => strlen( $text ), 'delivered_chars' => mb_strlen( $text ), 'max_bytes' => 48000, 'truncated' => false,
+			), 'taxonomies' => array( 'category' => array(), 'post_tag' => array() ) ) ),
 		'withdrawn_post_ids' => array(), 'contract_version' => 'native_article_change.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false );
-	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact nine-key input with cleaned title/body only; outer contract unchanged.' );
+	maca_assert( $expected === ( $payload['input'] ?? null ) && 'site_knowledge_sync.v1' === $payload['contract_version'] && 'result_only' === $payload['storage_mode'] && false === $payload['policy']['allow_fallback'] && 0 === $payload['retry_max'], 'Native: exact input includes only anonymous text and bounded v3 metadata; outer contract unchanged.' );
 	maca_assert( 'article_one' === $article_state()['dispatches'][ $key ]['run_id'] && $article_marker() && $generic === get_option( $bridge::BUFFER_OPTION ), 'Native: queued is not completion; generic buffer untouched.' );
 	$terminal( 'article_one', 'unrelated' );
 	$flush_article();
@@ -2073,7 +2080,7 @@ foreach ( array(
 	$queue( array( 'run_id' => 'article_restore', 'status' => 'queued' ) );
 	$flush_article();
 	$restored = $last_payload()['input']['documents'][0];
-	maca_assert( str_repeat( '文', 500 ) === $restored['title'] && str_repeat( '图', 49500 ) === $restored['content_excerpt'], 'Native: republish restores a document bounded to 500 + 49500 Unicode characters.' );
+	maca_assert( str_repeat( '文', 66 ) === $restored['title'] && str_repeat( '图', 16000 ) === $restored['content_excerpt'] && $restored['delivery_evidence']['truncated'] && 49501 === $restored['delivery_evidence']['source_chars'], 'A restored document uses the same UTF-8 safe limits and pre-cut evidence.' );
 	$terminal( 'article_restore', $restored_key, 'failed' );
 	$flush_article();
 	$requests = count( $GLOBALS['maca_http_requests'] );
@@ -2109,31 +2116,44 @@ foreach ( array(
 	$flush_article();
 	$gone['source_revision'] = $article_marker()['revision'];
 	maca_assert( $gone === $last_payload()['input'] && ! $GLOBALS['maca_http_response_queue'], 'Native: permanent deletion uses the deleted post snapshot, ID only.' );
+	$terminal( 'article_deleted', $article_marker()['key'] );
+	$completion( 'article_deleted', 0 );
+	$flush_article();
+	maca_assert( ! $article_marker(), 'Permanent deletion receipt settles before the next update.' );
+	// Only the explicitly authorized site can send pages, through the same change hook.
+	$state = get_option( $bridge::MAINTENANCE_OPTION );
+	$state['_lifecycle']['scopes'][ $scope_id ]['pages'] = true;
+	update_option( $bridge::MAINTENANCE_OPTION, $state );
+	$bridge::handle_saved_post( 81002, get_post( 81002 ) );
+	$page_key = $article_state()['articles'][81002]['key'];
+	$GLOBALS['maca_article_reply'] = $reply( array_merge( $row, array( 'id' => 81002, 'type' => 'page', 'link' => 'https://example.test/page/' ) ) );
+	$queue( array( 'run_id' => 'page_one', 'status' => 'queued' ) );
+	$flush_article();
+	$page_input = $last_payload()['input'];
+	maca_assert( 'page' === $page_input['documents'][0]['post_type'] && 'https://example.test/page/' === $page_input['documents'][0]['url'] && $generic === get_option( $bridge::BUFFER_OPTION ), 'Page uses the same v3 contract without a second buffer.' );
+	$terminal( 'page_one', $page_key );
+	$completion( 'page_one', 1 );
+	$flush_article();
+	maca_assert( empty( $article_state()['articles'][81002] ), 'Verified page receipt clears its marker.' );
 	$project = new ReflectionMethod( $bridge, 'article_text' );
 	$project->setAccessible( true );
 	foreach ( array( 'api_key=EXAMPLE', '密码：示例', 'Authorization: Bearer EXAMPLE', '-----BEGIN PRIVATE KEY-----' ) as $example ) {
-		maca_assert( '教程 ' . $example . ' 后文' === $project->invoke( null, '<p>教程</p><p>' . $example . '</p><p hidden>不可见</p><p>后文</p>', 49500 ), 'Read the public tutorial, never the hidden paragraph.' );
+		maca_assert( '教程 ' . $example . ' 后文' === $project->invoke( null, '<p>教程</p><p>' . $example . '</p><p hidden>不可见</p><p>后文</p>' ), 'Read the public tutorial, never the hidden paragraph.' );
 	}
-	maca_assert( 'a b c' === $project->invoke( null, '<p>a</p><pre>b</pre><p>c</p>', 49500 ), 'Native: unchanged public text keeps its original spacing.' );
-	foreach ( array( 500, 49500 ) as $limit ) {
-		$prefix = str_repeat( '字', $limit - 1 ) . '🌱';
-		maca_assert( $prefix === $project->invoke( null, '<p>' . $prefix . '尾</p>', $limit ), 'Native: limit projected text by Unicode code point, not byte.' );
-	}
+	maca_assert( 'a b c' === $project->invoke( null, '<p>a</p><pre>b</pre><p>c</p>' ), 'Native: unchanged public text keeps its original spacing.' );
 	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
-	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample, 500 ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
-	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c', 500 ), 'Native: retain comparison operands.' );
-	maca_assert( 'before after' === $project->invoke( null, 'before <input value="not-visible" type="password"><textarea form="other">NO</textarea><select><option>NO</option></select><datalist><option>NO</option></datalist> after', 500 ), 'Do not read actual input values.' );
-	maca_assert( 'a&lt;b&&c&gt;d 后文' === $project->invoke( null, '<pre>a&lt;b&amp;&amp;c&gt;d</pre><p>后文</p>', 49500 ), 'Native: escape a comparison that would otherwise trip the wire HTML guard.' );
-	maca_assert( '模板 &lt;a href="&lt;?php echo 1; ?&gt;"> 后文' === $project->invoke( null, '<pre>模板 &lt;a href="&lt;?php echo 1; ?&gt;"&gt;</pre><p>后文</p>', 49500 ), 'Native: a quoted template expression does not suppress later paragraphs.' );
-	maca_assert( 'a<b 时，计算 token 数量。后文应当保留。' === $project->invoke( null, 'a&lt;b 时，计算 token 数量。后文应当保留。', 500 ), 'Native: a comparison is not a literal credential tag.' );
+	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
+	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c' ), 'Native: retain comparison operands.' );
+	maca_assert( 'before after' === $project->invoke( null, 'before <input value="not-visible" type="password"><textarea form="other">NO</textarea><select><option>NO</option></select><datalist><option>NO</option></datalist> after' ), 'Do not read actual input values.' );
+	maca_assert( 'a&lt;b&&c&gt;d 后文' === $project->invoke( null, '<pre>a&lt;b&amp;&amp;c&gt;d</pre><p>后文</p>' ), 'Native: escape a comparison that would otherwise trip the wire HTML guard.' );
+	maca_assert( '模板 &lt;a href="&lt;?php echo 1; ?&gt;"> 后文' === $project->invoke( null, '<pre>模板 &lt;a href="&lt;?php echo 1; ?&gt;"&gt;</pre><p>后文</p>' ), 'Native: a quoted template expression does not suppress later paragraphs.' );
+	maca_assert( 'a<b 时，计算 token 数量。后文应当保留。' === $project->invoke( null, 'a&lt;b 时，计算 token 数量。后文应当保留。' ), 'Native: a comparison is not a literal credential tag.' );
 	foreach ( array( '&lt;add note="a&gt;b" key="password" value="SYNTHETIC_ONLY"/&gt;', '&lt;password&gt;SYNTHETIC_ONLY&lt;/password&gt;', '&lt;input value="SYNTHETIC_ONLY" type="PASSWORD"&gt;', '&lt;api_key&gt;SYNTHETIC_ONLY&lt;/api_key&gt;' ) as $literal ) {
-		foreach ( array( 500, 49500 ) as $limit ) {
-			maca_assert( str_contains( (string) $project->invoke( null, $sample . $literal, $limit ), 'SYNTHETIC_ONLY' ), 'Native: escaped tutorial code is visitor-visible text.' );
-		}
+		maca_assert( str_contains( (string) $project->invoke( null, $sample . $literal ), 'SYNTHETIC_ONLY' ), 'Native: escaped tutorial code is visitor-visible text.' );
 	}
 	foreach ( array( 'b2_file', 'zrz_file', 'b2_coupon' ) as $tag ) {
 		$text = "before [{$tag} id=3 /] visible [{$tag}]not public[/{$tag}] after";
-		maca_assert( 'before visible after' === $project->invoke( null, $text, 500 ), 'Native: remove the body of paired file and coupon tags.' );
+		maca_assert( 'before visible after' === $project->invoke( null, $text ), 'Native: remove the body of paired file and coupon tags.' );
 	}
 	// Three persistent withdrawal failures cannot monopolize every batch.
 	foreach ( array( 81003, 81004, 81005 ) as $id ) {
@@ -2343,9 +2363,6 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 		$doc = $read();
 		maca_assert( 'Visitor only' === ( $doc['content_excerpt'] ?? null ) && 'Guest title' === $doc['title'] && ! str_contains( wp_json_encode( $doc ), 'MEMBER_ONLY' ), 'Guest fallback: exact anonymous main loop on REST ' . $status );
 	}
-	$single = new ReflectionMethod( $b, 'anonymous_article' );
-	$single->setAccessible( true );
-	maca_assert( 'Visitor only' === ( $single->invoke( null, 601 )['content_excerpt'] ?? null ), 'Guest fallback: native article uses the same visitor reader.' );
 	$GLOBALS['guest_permalink'] = home_url( '/example-page/' );
 	$GLOBALS['guest_id'] = 602;
 	maca_assert( null === $read(), 'Guest fallback: wrong object is not proof.' );
