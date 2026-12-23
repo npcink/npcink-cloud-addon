@@ -59,35 +59,6 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	}
 }
 
-$delivery_text_method = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'bounded_text' );
-$delivery_text_method->setAccessible( true );
-foreach ( array( str_repeat( 'a', 1800 ), str_repeat( 'a', 1801 ), str_repeat( '汉', 900 ), str_repeat( 'a', 1799 ) . '汉' ) as $delivery_text ) {
-	$delivery_counts = array();
-	$delivery_arguments = array( $delivery_text, 1800, &$delivery_counts );
-	$delivered_text = $delivery_text_method->invokeArgs( null, $delivery_arguments );
-	$legacy_text = $delivery_text_method->invoke( null, $delivery_text, 1800 );
-	maca_assert(
-		$delivered_text === $legacy_text
-		&& 1 === preg_match( '//u', $delivered_text )
-		&& strlen( $delivered_text ) <= 1800
-		&& strlen( $delivery_text ) === $delivery_counts['source_bytes']
-		&& preg_match_all( '/./us', $delivery_text ) === $delivery_counts['source_chars']
-		&& strlen( $delivered_text ) === $delivery_counts['delivered_bytes']
-		&& preg_match_all( '/./us', $delivered_text ) === $delivery_counts['delivered_chars']
-		&& ( strlen( $delivery_text ) > 1800 ) === $delivery_counts['truncated'],
-		'Behavior: delivery counters preserve the existing byte projection and UTF-8 boundary.'
-	);
-}
-$redacted_delivery_counts = array();
-$redacted_delivery_arguments = array( '<p>Public https://example.test/x editor@example.test text</p>', 1800, &$redacted_delivery_counts );
-$redacted_delivery_text = $delivery_text_method->invokeArgs( null, $redacted_delivery_arguments );
-maca_assert(
-	strlen( $redacted_delivery_text ) === $redacted_delivery_counts['source_bytes']
-	&& false === $redacted_delivery_counts['truncated']
-	&& false === strpos( $redacted_delivery_text, '@' ),
-	'Behavior: length evidence measures sanitized public text rather than removed private/contact markup.'
-);
-
 if ( ! function_exists( 'wp_get_post_terms' ) ) {
 	function wp_get_post_terms( int $post_id, string $taxonomy, array $args = array() ): array {
 		unset( $args );
@@ -1860,7 +1831,7 @@ maca_assert( is_wp_error( $incomplete ) && 'cloud_site_knowledge_incomplete_publ
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 maca_add_public_post_fixture( 901 );
-$GLOBALS['maca_comments'][901] = (object) array( 'comment_ID' => 901, 'comment_post_ID' => 901, 'comment_approved' => '1', 'comment_content' => '<p>Approved advice editor@example.test ' . str_repeat( 'text ', 600 ) . '</p>' );
+$GLOBALS['maca_comments'][901] = (object) array( 'comment_ID' => 901, 'comment_post_ID' => 901, 'comment_approved' => '1', 'comment_content' => '<p>Approved advice editor@example.test https://example.test/x ' . str_repeat( 'text ', 600 ) . '</p>' );
 Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_edited_comment( 901 );
 $comment_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
 maca_assert( isset( $comment_buffer['comment_changes'][901]['revision'] ) && false === strpos( wp_json_encode( $comment_buffer ), 'editor@example.test' ), 'Refresh: durable comment buffer contains identity/revision without comment plaintext.' );
@@ -1872,7 +1843,7 @@ $GLOBALS['maca_http_response_queue'][] = static function (): array {
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
 $comment_input = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true )['input'];
 $comment_buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION );
-maca_assert( 901 === $comment_input['comments'][0]['comment_id'] && strlen( $comment_input['comments'][0]['content_excerpt'] ) <= 1800 && false === strpos( $comment_input['comments'][0]['content_excerpt'], '@' ) && array() === $comment_input['withdrawn_comment_ids'], 'Refresh: approved edited comment sends bounded redacted content and no withdrawal.' );
+maca_assert( 901 === $comment_input['comments'][0]['comment_id'] && 1800 === strlen( $comment_input['comments'][0]['content_excerpt'] ) && ! str_contains( $comment_input['comments'][0]['content_excerpt'], 'example.test' ) && false === strpos( $comment_input['comments'][0]['content_excerpt'], '@' ) && array() === $comment_input['withdrawn_comment_ids'], 'Refresh: approved edited comment sends bounded redacted content and no withdrawal.' );
 maca_assert( array( 901 ) === $comment_buffer['post_ids'] && isset( $comment_buffer['comment_changes'][901] ), 'Refresh: comment revision changed during HTTP retains its parent and identity for the next delivery.' );
 maca_queue_site_knowledge_inline_success();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
@@ -1944,9 +1915,25 @@ maca_add_public_post_fixture( 71001 );
 $GLOBALS['maca_posts'][71001]->post_content = str_repeat( '正文段落。', 1500 ) . '最后的事实是蓝色。';
 $long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
 maca_assert( false !== strpos( $long_source['content_excerpt'], '最后的事实是蓝色。' ) && 'wordpress_public_text_bytes.v3' === $long_source['delivery_evidence']['projection_version'] && false === $long_source['delivery_evidence']['truncated'], 'Full text: tail facts and v3 completeness evidence survive delivery.' );
-$GLOBALS['maca_posts'][71001]->post_content = str_repeat( '汉', 18000 );
-$long_source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
-maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $long_source['delivery_evidence']['truncated'] && 1 === preg_match( '//u', $long_source['content_excerpt'] ), 'Full text: over-limit bodies stay valid UTF-8 and explicitly report partial delivery.' );
+foreach ( array(
+	array( str_repeat( 'a', 48000 ), 48000, 48000 ),
+	array( str_repeat( 'a', 48001 ), 48000, 48000 ),
+	array( str_repeat( '汉', 18000 ), 48000, 16000 ),
+	array( str_repeat( 'a', 47999 ) . '汉', 47999, 47999 ),
+	array( 'editor@example.test', 19, 19 ),
+) as list( $body, $bytes, $chars ) ) {
+	$GLOBALS['maca_posts'][71001]->post_content = $body;
+	$source = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71001 ) );
+	$counts = $source['delivery_evidence'];
+	maca_assert(
+		substr( $body, 0, $bytes ) === $source['content_excerpt'] && 1 === preg_match( '//u', $source['content_excerpt'] )
+		&& 'wordpress_public_text_bytes.v3' === $counts['projection_version'] && 48000 === $counts['max_bytes']
+		&& strlen( $body ) === $counts['source_bytes'] && mb_strlen( $body, 'UTF-8' ) === $counts['source_chars']
+		&& $bytes === $counts['delivered_bytes'] && $chars === $counts['delivered_chars']
+		&& ( strlen( $body ) > 48000 ) === $counts['truncated'],
+		'Full text: the actual public document preserves visible text and reports UTF-8 byte and character boundaries.'
+	);
+}
 
 ( static function () {
 	maca_reset_site_knowledge_bridge_state();
