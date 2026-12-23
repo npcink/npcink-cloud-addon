@@ -1907,8 +1907,18 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					$text = self::guest_post_text( $post, $row, $id, $type, false );
 					if ( null === $text ) { continue; }
 					list( $title, $body ) = $text;
-					$delivery_evidence = array();
-					$content = self::byte_limit( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
+					$content = self::byte_limit( $body, self::MAX_POST_TEXT_BYTES );
+					$delivery_evidence = array(
+						'contract_version' => 'site_knowledge_delivery_evidence.v1',
+						'projection_version' => 'wordpress_public_text_bytes.v3',
+						'length_basis' => 'sanitized_public_text_before_byte_limit',
+						'source_bytes' => strlen( $body ),
+						'source_chars' => (int) preg_match_all( '/./us', $body ),
+						'delivered_bytes' => strlen( $content ),
+						'delivered_chars' => (int) preg_match_all( '/./us', $content ),
+						'max_bytes' => self::MAX_POST_TEXT_BYTES,
+						'truncated' => $body !== $content,
+					);
 					$terms = array( 'category' => array(), 'post_tag' => array() );
 					foreach ( (array) ( $row['_embedded']['wp:term'] ?? array() ) as $taxonomy ) {
 						foreach ( (array) $taxonomy as $term ) {
@@ -3644,10 +3654,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * Returns a bounded plain text value.
 		 *
 		 * @param string $value Raw text.
-		 * @param int    $limit Character limit.
+		 * @param int    $limit Byte limit.
 		 * @return string
 		 */
-		private static function bounded_text( string $value, int $limit, ?array &$delivery_evidence = null ): string {
+		private static function bounded_text( string $value, int $limit ): string {
 			if ( function_exists( 'strip_shortcodes' ) ) {
 				$value = strip_shortcodes( $value );
 			}
@@ -3657,30 +3667,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/(?:\+?\d[\s().-]*){7,}/u', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/\s+/u', ' ', is_string( $value ) ? $value : '' );
-			return self::byte_limit( trim( is_string( $value ) ? $value : '' ), $limit, $delivery_evidence );
+			return self::byte_limit( trim( is_string( $value ) ? $value : '' ), $limit );
 		}
 
-		private static function byte_limit( string $value, int $limit, ?array &$delivery_evidence = null ): string {
-			$source_bytes = strlen( $value );
-			$source_chars = null !== $delivery_evidence ? preg_match_all( '/./us', $value ) : 0;
-			if ( $source_bytes > $limit ) {
+		private static function byte_limit( string $value, int $limit ): string {
+			if ( strlen( $value ) > $limit ) {
 				$value = substr( $value, 0, $limit );
 				while ( '' !== $value && 1 !== preg_match( '//u', $value ) ) {
 					$value = substr( $value, 0, -1 );
 				}
-			}
-			if ( null !== $delivery_evidence ) {
-				$delivery_evidence = array(
-					'contract_version' => 'site_knowledge_delivery_evidence.v1',
-					'projection_version' => self::MAX_POST_TEXT_BYTES === $limit ? 'wordpress_public_text_bytes.v3' : 'wordpress_public_text_bytes.v1',
-					'length_basis' => 'sanitized_public_text_before_byte_limit',
-					'source_bytes' => $source_bytes,
-					'source_chars' => (int) $source_chars,
-					'delivered_bytes' => strlen( $value ),
-					'delivered_chars' => (int) preg_match_all( '/./us', $value ),
-					'max_bytes' => $limit,
-					'truncated' => $source_bytes > strlen( $value ),
-				);
 			}
 
 			return $value;
