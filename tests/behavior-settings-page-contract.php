@@ -1370,7 +1370,8 @@ foreach ( array(
 	parse_str( (string) parse_url( html_entity_decode( $support_link[1] ?? '', ENT_QUOTES, 'UTF-8' ), PHP_URL_QUERY ), $prefill );
 	$prefill_summary = json_decode( strstr( $prefill['description'] ?? '', '{' ) ?: '', true );
 		maca_assert(
-		str_contains( $blocked_media_html, 'WordPress has no self-service recovery' )
+		str_contains( $blocked_media_html, 'The knowledge base image update needs support review' )
+		&& 1 === substr_count( $blocked_media_html, 'The knowledge base image update needs support review' )
 		&& str_contains( $blocked_media_html, 'Send feedback to support' )
 		&& str_contains( $blocked_media_html, '/portal/support?' )
 		&& str_contains( $blocked_media_html, 'topic=site' )
@@ -1572,8 +1573,25 @@ $checks_media_failure = (string) ob_get_clean();
 maca_assert(
 	false !== strpos( $checks_media_failure, 'Something needs attention.' )
 	&& false !== strpos( $checks_media_failure, 'Send feedback to support' )
-	&& false === strpos( $checks_media_failure, 'Everything looks connected.' ),
-	'Checks: media-only withdrawal failure is actionable instead of being reported healthy.'
+	&& false === strpos( $checks_media_failure, 'Everything looks connected.' )
+	&& 1 === substr_count( $checks_media_failure, 'class="button button-primary"' ),
+	'Checks: media-only withdrawal failure is actionable with one feedback action instead of being reported healthy.'
+);
+update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array(), false );
+$GLOBALS['maca_transients'][ $checks_status_cache_key ] = array(
+	'available' => true,
+	'state' => 'cached',
+	'stale' => true,
+	'fresh_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) . ' UTC',
+);
+ob_start();
+$stale_site_knowledge_checks = $checks_renderer->invoke( null, Npcink_Cloud_Addon_Settings::get_settings(), Npcink_Cloud_Addon_Settings::get_credential_state(), array( 'state' => 'fresh' ), true );
+$stale_site_knowledge_checks = (string) ob_get_clean();
+maca_assert(
+	false !== strpos( $stale_site_knowledge_checks, 'Something needs attention.' )
+	&& false !== strpos( $stale_site_knowledge_checks, 'Send feedback to support' )
+	&& false === strpos( $stale_site_knowledge_checks, 'Everything looks connected.' ),
+	'Checks: an expired Site Knowledge projection is not reported as fully healthy.'
 );
 update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array(), false );
 $previous_monitoring_status = get_option( Npcink_Cloud_Observability_Collector::STATUS_OPTION, array() );

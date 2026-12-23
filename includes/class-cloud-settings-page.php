@@ -1079,8 +1079,8 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				: array();
 			$site_knowledge_status_state = sanitize_key( (string) ( $status_summary['state'] ?? '' ) );
 			$site_knowledge_status_unavailable = ! empty( $site_knowledge['delivery_enabled'] )
-				&& empty( $status_summary['available'] )
-				&& in_array( $site_knowledge_status_state, array( 'missing', 'unavailable', 'not_returned', 'not_refreshed' ), true );
+				&& ( ! empty( $status_summary['stale'] )
+					|| ( empty( $status_summary['available'] ) && in_array( $site_knowledge_status_state, array( 'missing', 'unavailable', 'not_returned', 'not_refreshed' ), true ) ) );
 			if ( ! $credentials_ok ) {
 				$tone = 'warn';
 				$message = __( 'This site is not connected yet.', 'npcink-cloud-addon' );
@@ -1107,7 +1107,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Connect this site', 'npcink-cloud-addon' ); ?></a>
 					<?php elseif ( ! $connection_ok ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( self::tab_url( 'connection' ) ); ?>"><?php esc_html_e( 'Reconnect', 'npcink-cloud-addon' ); ?></a>
-					<?php else : ?>
+					<?php elseif ( ! self::is_media_removal_blocked( $site_knowledge ) ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( $portal_support_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Send feedback to support', 'npcink-cloud-addon' ); ?></a>
 					<?php endif; ?>
 				</div>
@@ -1344,7 +1344,6 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						</div>
 						<?php if ( $local_delivery_needs_attention ) : ?>
 							<?php if ( $media_removal_blocked ) : ?>
-								<p class="description npcink-cloud-site-knowledge-summary__detail"><?php esc_html_e( 'Image removal could not be confirmed. WordPress has no self-service recovery for this issue; Cloud support needs to investigate.', 'npcink-cloud-addon' ); ?></p>
 								<?php self::render_media_removal_support( $settings ); ?>
 							<?php elseif ( $show_continue ) : ?>
 							<p class="description"><?php esc_html_e( 'Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available.', 'npcink-cloud-addon' ); ?></p>
