@@ -668,7 +668,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
 			if ( null === $plain ) { return null; }
 			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
-			$plain = self::remove_contact_details( $plain );
+			$plain = self::remove_contact_details( $plain, true );
 			return null === $limit ? $plain : mb_substr( $plain, 0, $limit, 'UTF-8' );
 		}
 
@@ -3692,10 +3692,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::byte_limit( self::remove_contact_details( $value ), $limit, $delivery_evidence );
 		}
 
-		private static function remove_contact_details( string $value ): string {
+		private static function remove_contact_details( string $value, bool $keep_dates = false ): string {
 			$value = preg_replace( '~(?:https?://|www\.)\S+~iu', ' ', $value );
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
-			$value = preg_replace( '/(?:\+?\d[\s().-]*){7,}/u', ' ', is_string( $value ) ? $value : '' );
+			$value = preg_replace_callback( '/(?:\+?\d[\s().-]*){7,}/u', static function ( array $match ) use ( $keep_dates ): string {
+				// Preserve only an entire calendar date, never a date-shaped substring of a contact number.
+				if ( $keep_dates && preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})\s*$/D', $match[0], $date )
+					&& checkdate( (int) $date[2], (int) $date[3], (int) $date[1] ) ) { return $match[0]; }
+				return ' ';
+			}, is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/\s+/u', ' ', is_string( $value ) ? $value : '' );
 			return trim( is_string( $value ) ? $value : '' );
 		}

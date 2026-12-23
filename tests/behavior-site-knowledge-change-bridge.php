@@ -1922,6 +1922,17 @@ foreach ( array( 'post' => 71002, 'page' => 71003 ) as $kind => $fixture_id ) {
 	maca_assert( strlen( $projected['content_excerpt'] ) === $projected['delivery_evidence']['source_bytes'], 'Projection counts only sanitized UTF-8 text.' );
 }
 
+$date_projection = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'article_text' );
+$date_projection->setAccessible( true );
+foreach ( array( '2026-12-23', '2026-12-24' ) as $date ) {
+	maca_add_public_post_fixture( 71004 );
+	$body = '<p>活动日期 ' . $date . ' 联系 138 0013 8000 或 1234567 无效 2026-02-31 编号 2026-12-23-99</p>';
+	$GLOBALS['maca_posts'][71004]->post_content = $body;
+	$ordinary = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71004 ) );
+	$native_text = $date_projection->invoke( null, $body, 49500 );
+	maca_assert( '活动日期 ' . $date . ' 联系 或 无效 编号' === $ordinary['content_excerpt'] && $native_text === $ordinary['content_excerpt'], 'Both projections retain distinct calendar dates without exposing numbers.' );
+}
+
 // The expanded post projection retains a fact at the end and reports its own cap.
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
