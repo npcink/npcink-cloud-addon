@@ -1988,7 +1988,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 	}
 }
 
-/* Overview blocks: two native admin sections, not one continuous text column. */
+/* Overview blocks: native admin sections with restrained vertical density. */
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements,
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
 	background: #fff;
@@ -1999,7 +1999,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {
 	border-bottom: 1px solid #dcdcde;
-	margin: 0 0 16px;
+	margin: 0 0 12px;
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
@@ -2013,7 +2013,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 @media screen and (max-width: 600px) {
 	.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements,
 	.npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
-		padding: 18px 16px;
+		padding: 16px 14px;
 	}
 }
 
@@ -2070,6 +2070,11 @@ button.npcink-cloud-icon-button.button-link:focus {
 	justify-content: flex-start;
 	margin-top: 18px;
 	padding-top: 16px;
+}
+
+/* The renderer keeps an empty action slot for dynamic controls; do not reserve visual space for it. */
+.npcink-cloud-site-knowledge-summary > .npcink-cloud-summary__actions:empty {
+	display: none;
 }
 
 .npcink-cloud-site-knowledge-more {
