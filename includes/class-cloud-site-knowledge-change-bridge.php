@@ -451,9 +451,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		/** Never fall back to post_content, even when loopback or TLS fails. */
 		private static function anonymous_article( int $id ): ?array {
 			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content', $id );
+			if ( ! $row || ! isset( self::current_guest_ids( array( $id ), 'post' )[ $id ] ) ) { return null; }
 			$text = self::guest_post_text( get_post( $id ), $row, $id, 'post', true );
 			if ( null === $text ) { return null; }
 			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $text[0], 'content_excerpt' => $text[1] );
+		}
+
+		/** An earlier get_post() can remain cached across the visitor request. Query only IDs, once per group. */
+		private static function current_guest_ids( array $ids, string $type ): array {
+			if ( ! $ids ) { return array(); }
+			return array_fill_keys( get_posts( array(
+				'post__in' => $ids, 'posts_per_page' => count( $ids ), 'fields' => 'ids', 'orderby' => 'none',
+				'post_type' => $type, 'post_status' => 'publish', 'has_password' => false,
+				'cache_results' => false, 'suppress_filters' => true,
+			) ), true );
 		}
 
 		/** Recheck the requested identity after guest I/O. Keep each wire format's own text limits. */
@@ -1921,7 +1932,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			self::$guest_media = self::guest_rows( 'media', $attachments ) + self::$guest_media;
 			foreach ( $groups as $type => $group ) {
 				if ( $required && self::$single_page_window ) { break; }
-				foreach ( self::guest_rows( $type . 's', $group, $required ) as $id => $row ) {
+				$rows = self::guest_rows( $type . 's', $group, $required );
+				$current = self::current_guest_ids( array_keys( $rows ), $type );
+				foreach ( array_intersect_key( $rows, $current ) as $id => $row ) {
 					$post = get_post( $id );
 					$text = self::guest_post_text( $post, $row, $id, $type, false );
 					if ( null === $text ) { continue; }

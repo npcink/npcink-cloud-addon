@@ -109,6 +109,9 @@ if ( ! function_exists( 'get_posts' ) ) {
 		$modified_after = strtotime( (string) ( $date_query['after'] ?? '' ) );
 		$ids   = array();
 		foreach ( $GLOBALS['maca_posts'] as $post_id => $post ) {
+			if ( false === ( $args['cache_results'] ?? true ) && 'ids' === ( $args['fields'] ?? '' ) ) {
+				$post = $GLOBALS['uncached_posts'][ $post_id ] ?? $post;
+			}
 			if ( ! in_array( (string) ( $post->post_status ?? '' ), (array) ( $args['post_status'] ?? array( 'publish' ) ), true ) ) {
 				continue;
 			}
@@ -1990,11 +1993,12 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 		maca_assert( $article_marker()['key'] === $key && ! $GLOBALS['maca_http_requests'], 'Native: unsafe/unavailable anonymous projection neither discloses nor withdraws.' );
 	}
 	$GLOBALS['maca_article_reply'] = static function () use ( $article, $reply, $row ) {
-		$article->post_type = 'page';
+		$GLOBALS['uncached_posts'][81001] = clone $article;
+		$GLOBALS['uncached_posts'][81001]->post_type = 'page';
 		return $reply( $row );
 	};
 	$flush_article();
-	$article->post_type = 'post';
+	unset( $GLOBALS['uncached_posts'] );
 	maca_assert( ! $GLOBALS['maca_http_requests'] && $article_marker()['key'] === $key, 'Native: a post converted to a page during the read cannot send the stale post.' );
 	$GLOBALS['maca_article_reply'] = $reply( $row );
 	$queue( array( 'run_id' => 'article_one', 'status' => 'queued' ) );
@@ -2304,12 +2308,13 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$wire = $GLOBALS['maca_http_requests'][0]['args']['body'] ?? '';
 	maca_assert( array( 'Visible', 'Visible' ) === array_column( json_decode( $wire, true )['input']['documents'] ?? array(), 'content_excerpt' ) && ! str_contains( $wire, 'MEMBER_ONLY' ) && ! str_contains( $wire, 'HIDDEN' ), 'Guest view: posts and pages use only visible rendered fields.' );
 	$GLOBALS['guest_filter'] = static function ( $row ) {
-		$GLOBALS['maca_posts'][601]->post_type = 'page';
+		$GLOBALS['uncached_posts'][601] = clone $GLOBALS['maca_posts'][601];
+		$GLOBALS['uncached_posts'][601]->post_type = 'page';
 		return $row;
 	};
 	$b::handle_saved_post( 601, get_post( 601 ) );
 	$b::flush_buffer();
-	$GLOBALS['maca_posts'][601]->post_type = 'post';
+	unset( $GLOBALS['uncached_posts'] );
 	maca_assert( 1 === count( $GLOBALS['maca_http_requests'] ) && 1 === $b::health_snapshot()['buffer_count'], 'Guest view: a post converted to a page during the read keeps its pending change.' );
 	foreach ( array( 'id' => 700, 'status' => 'private', 'content' => array( 'protected' => true, 'rendered' => 'private' ) ) as $field => $value ) {
 		$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( $field => $value ) );

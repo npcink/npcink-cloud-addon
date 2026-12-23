@@ -54,3 +54,5 @@ Addon `02db8be` 的 `anonymous_article` 和 `collect_documents` 使用同一组�
 基线 `ee49eae`。原生 `deliver_article → anonymous_article` 和普通 `collect_documents → prime_documents` 分别检查访客行、提取标题和正文。两边都要在匿名请求返回后确认本地对象仍为请求时的类型；仅判断仍是公开对象不能阻止 post 在读取中变成 page。计划合并重复判断和字段提取，保留单篇与批量传输、可见性过滤、原生段落脱敏与字符上限、普通字节上限与完整性计数。不沿用错类型响应，不改变访问范围、外发字段、版本算法、费用或调度。验证两条路径在请求期间改变类型均不发旧正文，原有正常、保护、撤回及七组跨端对照不退化。若合法投递受阻，回退实现并保留类型复核；只有双端兼容、计费和匿名证明就绪才统一传输格式。
 
 **离线回填**：旧原生路径在模拟访客读取期间本地 post 变 page 时仍发旧正文；普通路径本已有类型复核。共用 `guest_post_text` 后两条投递行为回归均拦截，在途密码、转草稿和撤回保护仍通过。七组输入的双路输出与修改前逐字节一致（不是两路彼此一致）。`composer test:all`、PHPStan、WordPress.org guard 与 diff 检查通过。仅覆盖本地 WordPress 对象已体现变更的情况，不保证外部对象缓存即时失效；未迁移版本、未部署或重建。
+
+**独立审查 F1 及修复**：在 `ee7b5a33` 上复核时，分离存储与请求内对象缓存后，第一版仍会读取旧 post。两条路径现均在匿名读取后只对本次返回的 ID 按类型执行 `get_posts(fields=ids, cache_results=false, post_status=publish, has_password=false)`，空集合不查询，查不到不发送。缓存仍为 post、存储已为 page 的两路回归通过，原生失败保留同一意向、普通失败保留缓冲。七组对照输出仍逐字节不变，完整本地快速测试、PHPStan 和 WordPress.org 检查通过。不能消除查询完成之后的并发变化，未在真实数据库或第三方查询过滤器下验收。
