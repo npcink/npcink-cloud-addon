@@ -8,7 +8,7 @@ foreach ( array( true, false ) as $consent ) {
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
 	$cloud->lose_next = true;
-	Maintenance::request_public_post_refresh( 42 );
+	typed_historical_writer();
 	$unknown = reset( typed_scope()['dispatches'] );
 	$run = $cloud->keys[ $unknown['key'] ];
 	$original_run = $cloud->runs[ $run ];
@@ -52,7 +52,7 @@ $GLOBALS['wpdb']->fail_read = false;
 $cloud = media_reset();
 maca_add_public_post_fixture( 42 );
 $cloud->lose_next = true;
-Maintenance::request_public_post_refresh( 42 );
+typed_historical_writer();
 $unknown = reset( typed_scope()['dispatches'] );
 maca_assert( 'uncertain' === $unknown['send_state'] && ! empty( $unknown['payload'] ), 'Fixture has a real lost response on a public producer.' );
 $run = $cloud->keys[ $unknown['key'] ];
@@ -156,7 +156,7 @@ foreach ( array( 'process_media_withdrawal', 'process_source_operations' ) as $s
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
 	$cloud->lose_next = true;
-	Maintenance::request_public_post_refresh( 42 );
+	typed_historical_writer();
 	$writer = reset( typed_scope()['dispatches'] );
 	$key = $writer['key'];
 	$run = $cloud->keys[ $key ];
@@ -179,7 +179,7 @@ foreach ( array( 'process_media_withdrawal', 'process_source_operations' ) as $s
 
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
-	Maintenance::request_public_post_refresh( 42 );
+	typed_historical_writer();
 	Maintenance::handle_deleted_attachment( 804, $removed );
 	Maintenance::$step();
 	Maintenance::$step();

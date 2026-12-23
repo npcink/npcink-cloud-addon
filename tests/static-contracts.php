@@ -318,7 +318,8 @@ maca_assert(
 	false !== $admin_actions_require_position
 	&& $admin_actions_require_position < $settings_page_require_position
 	&& false !== strpos( $site_knowledge_admin_actions, 'final class Npcink_Cloud_Site_Knowledge_Admin_Actions' )
-	&& false !== strpos( $site_knowledge_admin_actions, 'public static function request_public_refresh(): array' )
+	&& false === strpos( $site_knowledge_admin_actions, 'function request_public_refresh(' )
+	&& false === strpos( $site_knowledge_admin_actions, 'function request_article_refresh(' )
 	&& false !== strpos( $site_knowledge_admin_actions, 'public static function request_index_operation( string $operation, string $confirmation = \'\' ): array' )
 	&& ! $admin_actions_has_forbidden_call,
 	'Site Knowledge administrator actions load before the settings facade and remain request-, transport-, persistence-, hook-, and Runtime Client-free.'

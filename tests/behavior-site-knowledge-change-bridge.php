@@ -764,29 +764,10 @@ maca_assert(
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 maca_add_public_post_fixture( 706 );
-$GLOBALS['maca_http_response_queue'][] = array(
-	'response' => array( 'code' => 200 ),
-	'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array() ) ),
-);
-$single_refresh = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_public_post_refresh( 706 );
-$single_refresh_body = json_decode( (string) ( $GLOBALS['maca_http_requests'][0]['args']['body'] ?? '' ), true );
-maca_assert(
-	is_array( $single_refresh )
-	&& array( 706 ) === ( $single_refresh_body['input']['post_ids'] ?? array() )
-	&& 'article_refresh' === (string) ( $single_refresh_body['input']['operation_source'] ?? '' )
-	&& 1 === count( (array) ( $single_refresh_body['input']['documents'] ?? array() ) ),
-	'Behavior: single-article refresh sends exactly one currently public document through the existing transport.'
-);
-
+$source = array( 'source_type' => 'post', 'source_id' => 706 );
+maca_assert( ! method_exists( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'request_public_post_refresh' ) && 706 === Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( $source )['post_id'], 'Visitor projection remains available without the manual writer.' );
 $GLOBALS['maca_posts'][706]->post_status = 'draft';
-$request_count_before_draft = count( $GLOBALS['maca_http_requests'] );
-$draft_refresh = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_public_post_refresh( 706 );
-maca_assert(
-	is_wp_error( $draft_refresh )
-	&& 'cloud_site_knowledge_article_not_public' === $draft_refresh->get_error_code()
-	&& $request_count_before_draft === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: single-article refresh rejects non-public content without Cloud traffic.'
-);
+maca_assert( null === Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( $source ) && ! $GLOBALS['maca_http_requests'], 'Draft is neither projected nor sent.' );
 
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
@@ -1053,14 +1034,14 @@ for ( $post_id = 9001; $post_id <= 9201; $post_id++ ) {
 	$GLOBALS['maca_posts'][ $post_id ]->post_modified_gmt = '2020-01-01 00:00:00';
 }
 update_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::STATUS_OPTION, array( 'dropped_count' => 11, 'last_dropped_at' => gmdate( 'c' ) ), false );
-$recovery = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_public_refresh();
-$repeated_recovery = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_public_refresh();
+$recovery = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( 'start' );
+$repeated_recovery = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( 'start' );
 maca_assert(
-	'refresh_scheduled' === $recovery['code'] && 201 === $recovery['selected_count']
-	&& 'refresh_in_progress' === $repeated_recovery['code']
+	'indexing_scheduled' === $recovery['code'] && 201 === $recovery['selected_count']
+	&& ! $repeated_recovery['ok']
 	&& array() === $GLOBALS['maca_http_requests']
 	&& 11 === Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot()['dropped_count'],
-	'Behavior: the recovery button selects old public content across batches, retains dropped facts, and avoids duplicate requests.'
+	'Behavior: explicit start selects old public content across batches, retains dropped facts, and avoids duplicate requests.'
 );
 maca_queue_site_knowledge_inline_success( 51 );
 $first_recovery_batch = maca_run_site_knowledge_flush();
