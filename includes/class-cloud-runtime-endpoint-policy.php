@@ -62,6 +62,12 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Endpoint_Policy' ) ) {
 				return true;
 			}
 
+			if ( 'POST' === $method && '/v1/runtime/media/preview-batches' === $path ) {
+				return true;
+			}
+			if ( 'GET' === $method && 1 === preg_match( '#\A/v1/runtime/media/preview-batches/run_[0-9a-f]{32}\z#', $path ) ) {
+				return true;
+			}
 			if ( 'GET' === $method && $path === $path_only && 1 === preg_match( '#^/v1/runs/by-idempotency/[A-Za-z0-9._:-]{1,128}$#', $path_only ) ) {
 				return true;
 			}

@@ -91,6 +91,7 @@ Allowed runtime/read endpoints:
 - `POST /v1/runtime/execute`
 - `POST /v1/runtime/media/uploads` for bounded image source uploads only
 - `POST /v1/runtime/media/jobs`
+- Development preview only: `POST /v1/runtime/media/preview-batches` and `GET /v1/runtime/media/preview-batches/{run_id}` (signed, disabled by default).
 - `GET /v1/runs/by-idempotency/{key}` for read-only receipt recovery
 - `GET /v1/runs/{run_id}`
 - `GET /v1/runs/{run_id}/result`

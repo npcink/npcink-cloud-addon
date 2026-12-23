@@ -11,6 +11,8 @@ require_once __DIR__ . '/helpers.php';
 maca_load_addon_classes();
 
 $allowed_requests = array(
+	array( 'POST', '/v1/runtime/media/preview-batches' ),
+	array( 'GET', '/v1/runtime/media/preview-batches/run_0123456789abcdef0123456789abcdef' ),
 	array( 'POST', '/v1/runtime/execute' ),
 	array( 'POST', '/v1/runtime/media/uploads' ),
 	array( 'POST', '/v1/runtime/media/jobs' ),
@@ -35,6 +37,9 @@ foreach ( $allowed_requests as $request ) {
 }
 
 $denied_requests = array(
+	array( 'POST', '/v1/runtime/media/preview-batches?other=1' ),
+	array( 'GET', '/v1/runtime/media/preview-batches/run_1' ),
+	array( 'GET', '/v1/runtime/media/preview-batches' ),
 	array( 'POST', '/v1/customer-journey/events' ),
 	array( 'GET', '/v1/customer-journey/summary?window_hours=24&cohort_id=pilot_1' ),
 	array( 'POST', '/v1/runtime/media/batches' ),

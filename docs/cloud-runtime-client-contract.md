@@ -122,6 +122,8 @@ manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
 request_image_context_evidence(array $image_context_evidence_request, string $trace_id = '', string $idempotency_key = '')
+request_media_batch_admission(array $payload, string $key, string $trace_id)
+request_media_batch_status(string $run_id, string $trace_id)
 send_agent_feedback_event(array $payload, string $trace_id = '', string $idempotency_key = '')
 send_observability_events(array $events, string $trace_id = '', string $idempotency_key = '')
 upload_media_artifact(array $file, string $trace_id = '', string $idempotency_key = '')
@@ -820,23 +822,25 @@ Current budgets and layered evidence supersede the preceding 12k output-clipping
 checkpoint; see [Cloud's authoritative contract](https://github.com/npcink/npcink-ai-cloud/blob/master/docs/wordpress-text-budget-followthrough-2026-11-17.md)
 and compatibility matrix. Existing pauses and reviewed write ownership remain.
 
-## Smart Ask two-image Cloud batch pilot
+## Smart Ask WebP preview pilot (1–5 images)
 
 `Npcink_Cloud_Media_Batch_Transport` is a server-side PHP integration seam,
 not a REST endpoint or registry. It requires
-`NPCINK_CLOUD_ADDON_MEDIA_BATCH_PILOT === true` and a `local` or `development`
+`NPCINK_CLOUD_ADDON_MEDIA_PREVIEW_BATCH_PILOT === true` and a `local` or `development`
 WordPress environment, plus an existing verified connection. The matching
 Cloud development pilot must also be enabled. No setting or production
 support is introduced, and the older media execution pause stays in force.
 
 1. Call `upload_source($file, $upload_key, $trace_id)` for each previously
    authorized JPEG/PNG. This uses the existing signed upload and local checksum
-   verification, returning only `artifact_id` and `sha256`. Complete both
+   verification, returning only `artifact_id` and `sha256`. Complete all
    uploads before taking an activity slot. This PHP method is not an authority
    to choose or disclose a site's media; the host must enforce that boundary.
 2. Persist the site/operator/conversation binding, the ordered source manifest,
    and a stable key **before** calling `submit($sources, $key, $quality, $trace_id)`.
-   It sends one signed POST for exactly two distinct sources with one WebP
+   Use 1–128 ASCII letters, digits, dots, underscores or hyphens (except `.` and `..`).
+   Colons would be encoded outside the lookup allowlist and are rejected before POST.
+   It sends one signed POST for 1–5 distinct ordered sources with one WebP
    quality setting (default 82), and preserves the returned run identifier.
 3. `status($run_id, $trace_id)` reads that run; if its admission response is
    uncertain, `recover($key, $trace_id)` uses the same unmodified key on the
@@ -853,3 +857,15 @@ not parent `status`, to distinguish complete and partial processing. Match
 item positions to the persisted source order. A successful item can be
 unavailable after artifact expiry; nothing downloads, regenerates, or adopts
 artifacts on a status read. The receipt is not an approval or a write plan.
+
+## Smart Ask 双图预览（2026-12-21，开发候选）
+
+基线 `1c8bb43`。Toolbox `5950f6d6` 的 `Smart_Ask_Media_Batch_Preview` 仍需要双图提交和只读找回；旧 `23e9e43` 的 `/media/batches` 包含已退役的执行标识，保持拒绝。仅复用签名传输、按键找回及产物校验，绑定新 `/v1/runtime/media/preview-batches` 及其精确 run ID 查询，拒绝历史回执。仅显式开发试点，不触发规划、审批、写入、逐张回退或自动重发。验证默认关闭、签名、错误响应、跨任务混淆及恢复；回退关闭试点，保留记录。
+
+验证基线已快进至 `95f2ad4`，实现 `8e45c99`。独立开发常量 `NPCINK_CLOUD_ADDON_MEDIA_PREVIEW_BATCH_PILOT` 默认未开启，旧常量不能启用新请求。只接收 `media_preview_batch` 和 `media_preview_batch_result.v1`。`php tests/run.php` 与 PHPStan 通过；隔离 Cloud `5b8610a1` 真实双图 JSON 回放通过，HTTP 为替身，非共享站点或上线证明。未执行生产调用、站点写入或发包。
+
+复审 F1：仅首个按键查询的 `404 / runtime.run_not_found` 表示键未命中。已确认任务后状态读取 404 返回 `cloud_media_batch_status_unavailable`，不再返回可触发首次提交的错误组合。HTTP 替身回归先复现再通过：状态缺失仅两次 GET；全套 `tests/run.php` 和 PHPStan 通过。此修复不改变计费或站点授权。
+
+P14（基线 `93257f48`，Toolbox `0ec5c5f`）：同一签名试点由固定双图调整为 1～5 个唯一有序源。提交回执与原数量一致，查回由持有原始清单的 Toolbox 核对；保留逐项位置、状态合计、摘要和非生产开关。不拆批、不写站点。用本地 HTTP 替身验证尺寸边界与错单，回退时先停新增数量并查完在途任务。
+
+本地验证：批次 HTTP 替身用例、`php tests/run.php` 与 PHPStan 通过。未连接真实站点。
