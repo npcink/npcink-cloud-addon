@@ -485,14 +485,45 @@ $GLOBALS['maca_posts'][720] = (object) array(
 );
 maca_add_public_post_fixture( 721 );
 $GLOBALS['maca_posts'][721]->post_password = 'protected';
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_post( 720 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_post( 721 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_removed_post( 719 );
-$buffer = get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, array() );
-maca_assert(
-	array( 719 ) === array_map( 'absint', (array) ( $buffer['post_ids'] ?? array() ) ),
-	'Behavior: only previously public allowed posts emit removal hints; drafts and password-protected posts are ignored.'
-);
+$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+$bridge::register();
+$deleted = $GLOBALS['maca_actions']['after_delete_post'][10][0] ?? null;
+maca_assert( 2 === ( $deleted['accepted_args'] ?? 0 ), 'Deletion: listen after cache cleanup with the original snapshot.' );
+foreach ( array( 'before_delete_post', 'trashed_post' ) as $hook ) {
+	$callbacks = array_column( $GLOBALS['maca_actions'][ $hook ][10] ?? array(), 'callback' );
+	maca_assert( ! in_array( $bridge, array_column( $callbacks, 0 ), true ), 'Deletion: no duplicate bridge work at ' . $hook );
+}
+$removed = $deleted['callback'];
+maca_add_public_post_fixture( 727, 'page' );
+$locked = $GLOBALS['maca_posts'][727];
+unset( $GLOBALS['maca_posts'][727] );
+$scope = $bridge::lifecycle_scope();
+$history = array( '_lifecycle' => array( 'scopes' => array( $scope => array( 'dispatches' => array(), 'operations' => array(), 'sources' => array(
+	'page:727' => array( 'source_type' => 'page', 'source_id' => 727, 'state' => 'excluded' ),
+) ) ) ) );
+$GLOBALS['maca_options'][ $bridge::MAINTENANCE_OPTION ] = $history;
+$removed( 727, $locked );
+maca_assert( empty( get_option( $bridge::BUFFER_OPTION, array() ) ) && $history === get_option( $bridge::MAINTENANCE_OPTION ), 'Deletion: snapshot type preserves ordinary source protection after cache cleanup.' );
+$removed( 722, $GLOBALS['maca_posts'][719] );
+$removed( 723 );
+maca_add_public_post_fixture( 724, 'attachment' );
+maca_add_public_post_fixture( 725, 'page' );
+maca_add_public_post_fixture( 726 );
+$ids = array( 719, 725, 726 );
+foreach ( array( 720, 721, 724, 719, 725, 726 ) as $id ) {
+	$snapshot = $GLOBALS['maca_posts'][ $id ];
+	unset( $GLOBALS['maca_posts'][ $id ] );
+	$removed( $id, $snapshot );
+}
+$buffer = get_option( $bridge::BUFFER_OPTION, array() );
+maca_assert( $ids === $buffer['post_ids'], 'Deletion: only previously public posts and pages with matching snapshots enter the buffer.' );
+$bridge::flush_buffer( 'native_article_change.v1' );
+maca_assert( $buffer === get_option( $bridge::BUFFER_OPTION ) && empty( $GLOBALS['maca_http_requests'] ), 'Deletion: native wake cannot acknowledge ordinary removals.' );
+maca_queue_site_knowledge_inline_success();
+$bridge::flush_buffer();
+$input = json_decode( $GLOBALS['maca_http_requests'][0]['args']['body'], true )['input'];
+maca_assert( 1 === count( $GLOBALS['maca_http_requests'] ) && $ids === $input['withdrawn_post_ids'] && empty( $input['documents'] ) && empty( $input['media_items'] ) && empty( $input['comments'] ), 'Deletion: send only the three withdrawals without content.' );
+maca_assert( empty( get_option( $bridge::BUFFER_OPTION, array() )['post_ids'] ), 'Deletion: inline success drains the acknowledged batch.' );
 
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
@@ -2050,7 +2081,7 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	maca_assert( $article_marker()['withdraw'] && empty( $article_state()['dispatches'] ), 'Native: old acceptance cannot clear a concurrent draft withdrawal.' );
 	$article->post_status = 'publish';
 	unset( $GLOBALS['maca_posts'][81001] );
-	$bridge::handle_deleted_article( 81001, $article );
+	$GLOBALS['maca_actions']['after_delete_post'][10][0]['callback']( 81001, $article );
 	$queue( array( 'run_id' => 'article_deleted', 'status' => 'queued' ) );
 	$flush_article();
 	$gone['source_revision'] = $article_marker()['revision'];
@@ -2119,8 +2150,9 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	// Three persistent withdrawal failures cannot monopolize every batch.
 	foreach ( array( 81003, 81004, 81005 ) as $id ) {
 		maca_add_public_post_fixture( $id );
-		$bridge::handle_deleted_article( $id, $GLOBALS['maca_posts'][ $id ] );
+		$snapshot = $GLOBALS['maca_posts'][ $id ];
 		unset( $GLOBALS['maca_posts'][ $id ] );
+		$GLOBALS['maca_actions']['after_delete_post'][10][0]['callback']( $id, $snapshot );
 		$queue( array(), 429 );
 	}
 	$flush_article();
