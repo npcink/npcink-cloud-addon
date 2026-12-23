@@ -451,12 +451,32 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		/** Never fall back to post_content, even when loopback or TLS fails. */
 		private static function anonymous_article( int $id ): ?array {
 			$row = self::guest_request( rest_url( 'wp/v2/posts/' . $id ), '?context=view&_fields=id,type,status,title,content', $id );
-			if ( $id !== ( $row['id'] ?? null ) || 'post' !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
+			if ( ! $row || ! isset( self::current_guest_ids( array( $id ), 'post' )[ $id ] ) ) { return null; }
+			$text = self::guest_post_text( get_post( $id ), $row, $id, 'post', true );
+			if ( null === $text ) { return null; }
+			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $text[0], 'content_excerpt' => $text[1] );
+		}
+
+		/** An earlier get_post() can remain cached across the visitor request. Query only IDs, once per group. */
+		private static function current_guest_ids( array $ids, string $type ): array {
+			if ( ! $ids ) { return array(); }
+			return array_fill_keys( get_posts( array(
+				'post__in' => $ids, 'posts_per_page' => count( $ids ), 'fields' => 'ids', 'orderby' => 'none',
+				'post_type' => $type, 'post_status' => 'publish', 'has_password' => false,
+				'cache_results' => false, 'suppress_filters' => true,
+			) ), true );
+		}
+
+		/** Recheck the requested identity after guest I/O. Keep each wire format's own text limits. */
+		private static function guest_post_text( $post, ?array $row, int $id, string $type, bool $native ): ?array {
+			if ( ! self::is_public_post( $post ) || $id !== (int) $post->ID || $type !== $post->post_type
+				|| $id !== ( $row['id'] ?? null ) || $type !== ( $row['type'] ?? null ) || 'publish' !== ( $row['status'] ?? null )
 				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
-			$title = self::article_text( $row['title']['rendered'] ?? null, 500 );
-			$body = self::article_text( $row['content']['rendered'] ?? null, self::MAX_ARTICLE_BODY_CHARS );
-			if ( null === $title || null === $body || '' === $title . $body ) { return null; }
-			return array( 'post_id' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'title' => $title, 'content_excerpt' => $body );
+			$title = $row['title']['rendered'] ?? null;
+			$body = $row['content']['rendered'] ?? null;
+			$title = $native ? self::article_text( $title, 500 ) : self::visible_text( $title );
+			$body = $native ? self::article_text( $body, self::MAX_ARTICLE_BODY_CHARS ) : self::visible_text( $body );
+			return null === $title || null === $body || '' === trim( $title . $body ) ? null : array( $title, $body );
 		}
 
 		/** Mark only what WordPress prints in the anonymous singular main loop. */
@@ -1912,13 +1932,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			self::$guest_media = self::guest_rows( 'media', $attachments ) + self::$guest_media;
 			foreach ( $groups as $type => $group ) {
 				if ( $required && self::$single_page_window ) { break; }
-				foreach ( self::guest_rows( $type . 's', $group, $required ) as $id => $row ) {
+				$rows = self::guest_rows( $type . 's', $group, $required );
+				$current = self::current_guest_ids( array_keys( $rows ), $type );
+				foreach ( array_intersect_key( $rows, $current ) as $id => $row ) {
 					$post = get_post( $id );
-					if ( ! self::is_public_post( $post ) || $type !== $post->post_type || $type !== ( $row['type'] ?? null )
-						|| 'publish' !== ( $row['status'] ?? null ) || false !== ( $row['content']['protected'] ?? null ) ) { continue; }
-					$body = self::visible_text( $row['content']['rendered'] ?? null );
-					$title = self::visible_text( $row['title']['rendered'] ?? null );
-					if ( null === $body || null === $title || '' === trim( $title . $body ) ) { continue; }
+					$text = self::guest_post_text( $post, $row, $id, $type, false );
+					if ( null === $text ) { continue; }
+					list( $title, $body ) = $text;
 					$delivery_evidence = array();
 					$content = self::bounded_text( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
 					$terms = array( 'category' => array(), 'post_tag' => array() );
