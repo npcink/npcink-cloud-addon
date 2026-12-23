@@ -1994,7 +1994,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 	background: #fff;
 	border: 1px solid #dcdcde;
 	box-sizing: border-box;
-	padding: 24px;
+	padding: 20px;
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {
@@ -2003,11 +2003,11 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
-	padding-top: 24px;
+	padding-top: 20px;
 }
 
 .npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary {
-	margin-top: 20px;
+	margin-top: 12px;
 }
 
 @media screen and (max-width: 600px) {
