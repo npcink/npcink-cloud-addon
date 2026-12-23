@@ -56,3 +56,7 @@ Addon `02db8be` 的 `anonymous_article` 和 `collect_documents` 使用同一组�
 **离线回填**：旧原生路径在模拟访客读取期间本地 post 变 page 时仍发旧正文；普通路径本已有类型复核。共用 `guest_post_text` 后两条投递行为回归均拦截，在途密码、转草稿和撤回保护仍通过。七组输入的双路输出与修改前逐字节一致（不是两路彼此一致）。`composer test:all`、PHPStan、WordPress.org guard 与 diff 检查通过。仅覆盖本地 WordPress 对象已体现变更的情况，不保证外部对象缓存即时失效；未迁移版本、未部署或重建。
 
 **独立审查 F1 及修复**：在 `ee7b5a33` 上复核时，分离存储与请求内对象缓存后，第一版仍会读取旧 post。两条路径现均在匿名读取后只对本次返回的 ID 按类型执行 `get_posts(fields=ids, cache_results=false, post_status=publish, has_password=false)`，空集合不查询，查不到不发送。缓存仍为 post、存储已为 page 的两路回归通过，原生失败保留同一意向、普通失败保留缓冲。七组对照输出仍逐字节不变，完整本地快速测试、PHPStan 和 WordPress.org 检查通过。不能消除查询完成之后的并发变化，未在真实数据库或第三方查询过滤器下验收。
+
+### 2026-12-23｜正文投影与版本收敛（实施前）
+
+基线 Addon `af9e2e13`、Cloud `ca4670d5`。`guest_post_text` 后普通正文再走 `bounded_text`，原生走 `article_text`；Cloud `_normalize_public_document` 对普通文本再次解码去标签，`_build_chunks` 重复拼入自动摘要，旧 hash 还含分类。对照短文、转义教程、长中文和仅改链接/分类。计划共用访客清洗和 UTF-8 安全截断，按已有授权保留普通 48,000 字节和原生 49,500 字符上限，计数在裁切前生成。只对新版可识别的投影改用服务端标题和正文版本，元数据仍独立发布，复用 `_embed_remote_refresh` 的同站同文章同空间同位置同文本判断；旧请求、撤回与在途回执保持可读。不得靠已有 hash 或长度相等证明正文相同。普通页面不继承后台检索授权。验证实际 PHP 输出、同文异元数据、长文截断、保护、教程、伪造证据和版本回归。先验证 Cloud 读取再考虑发送端；若不兼容停止切换，先回退发送端并保留读取直到在途结清。不改模型、授权、调度或存量索引，不自动首扫。只有双端验证与部署协调完成后才允许切换。
