@@ -47,8 +47,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private const MAX_DELIVERY_SCOPES = 8;
 		/** @var array<int,array{post_id:int,approved:bool}> */
 		private static array $removed_comment_context = array();
-		/** @var array<int,bool> */
-		private static array $public_posts_pending_removal = array();
 		/**
 		 * Post documents memoized for the duration of one delivery run, so the
 		 * pre-send fingerprint and the sent payload share one build. Cleared at
@@ -71,9 +69,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			add_action( 'transition_post_status', array( __CLASS__, 'handle_post_status_transition' ), 10, 3 );
 			add_action( 'post_updated', array( __CLASS__, 'handle_password_added' ), 10, 3 );
 			add_action( 'save_post', array( __CLASS__, 'handle_saved_post' ), 20, 2 );
-			add_action( 'trashed_post', array( __CLASS__, 'handle_removed_post' ), 10, 1 );
-			add_action( 'before_delete_post', array( __CLASS__, 'handle_removed_post' ), 10, 1 );
-			add_action( 'deleted_post', array( __CLASS__, 'handle_deleted_article' ), 10, 2 );
+			add_action( 'after_delete_post', array( __CLASS__, 'handle_deleted_post' ), 10, 2 );
 			add_action( 'deleted_post', array( __CLASS__, 'handle_deleted_attachment' ), 10, 2 );
 			add_action( 'transition_comment_status', array( __CLASS__, 'handle_comment_status_transition' ), 10, 3 );
 			add_action( 'comment_post', array( __CLASS__, 'handle_comment_posted' ), 20, 3 );
@@ -263,7 +259,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$was_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $old_status, 'post_password' => $post_password ) );
 			$is_public = self::is_public_post( (object) array( 'ID' => $post_id, 'post_type' => $post_type, 'post_status' => $new_status, 'post_password' => $post_password ) );
 			if ( $was_public && ! $is_public ) {
-				self::$public_posts_pending_removal[ $post_id ] = true;
 				self::mark_article( $post_id, $post, true );
 			}
 			if ( $post_id <= 0 ) {
@@ -313,9 +308,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				&& self::is_enabled() && in_array( 'post', self::post_types(), true );
 		}
 
-		public static function handle_deleted_article( int $id, $post ): void {
-			if ( self::is_public_post( $post ) ) {
-				self::mark_article( $id, $post, true );
+		/** Wait for core to clear the post cache before either channel can consume the removal. */
+		public static function handle_deleted_post( int $id, $post = null ): void {
+			if ( $id !== self::post_id_from_value( $post ) || ! self::is_public_post( $post ) ) {
+				return;
+			}
+			self::mark_article( $id, $post, true );
+			// get_post() no longer supplies the type for the ordinary source guard.
+			if ( ! isset( self::source_lifecycle_summary()['items'][ $post->post_type . ':' . $id ] ) ) {
+				self::buffer_post_ids( array( $id ) );
 			}
 		}
 
@@ -645,20 +646,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null === $plain ) { return null; }
 			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
 			return mb_substr( $plain, 0, $limit, 'UTF-8' );
-		}
-
-		/**
-		 * Handles removed public posts and pages.
-		 *
-		 * @param int $post_id Post id.
-		 * @return void
-		 */
-		public static function handle_removed_post( int $post_id ): void {
-			$post = function_exists( 'get_post' ) ? get_post( $post_id ) : null;
-			if ( self::is_public_post( $post ) || ! empty( self::$public_posts_pending_removal[ $post_id ] ) ) {
-				self::buffer_post_ids( array( $post_id ) );
-			}
-			unset( self::$public_posts_pending_removal[ $post_id ] );
 		}
 
 		/**
