@@ -102,3 +102,9 @@ Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media
 ### 3eab020 复核：退出评论事件捕获（实施前）
 
 `transition_comment_status/comment_post/edit_comment/trash_comment/delete_comment/trashed_comment/deleted_comment → buffer_comment_change → buffer_post_ids` 把评论变更扩成父文重传。Toolbox 手工入口已删除；普通检索默认只请求 post/page，Toolbox 的 comment 结果审核不是新写入需求。退出七个钩子、父文重发和评论专用缓冲生产者，保留 WordPress 评论与审核、旧凭据下在途回执、已记录的删除意向及其恢复测试。不把历史评论授权扩大到新索引。回退到前一提交；仅有明确评论检索需求、独立隐私同意及撤回验证后才重开。
+
+**结果**：`0ac3d88` 删除七个钩子、父文重发及专用上下文，PHPStan 基线减少两次抑制；历史删除回执、静态和行为测试、PHPStan 通过。
+
+### 0ac3d88 复核：取消无授权时的第二条自动文章通道（实施前）
+
+保存、转非公开、加密码及删除在没有站点文章授权时仍写 `BUFFER_OPTION`，小时游标也会重新发现所有文章，导致绕过授权和历史内容补扫。改为只有绑定的修订标记；保留原 WP-Cron 名及参数、状态读取、媒体对账与附件游标、在途回执。已绑定的站点不新开附件扫描；无授权不得为文章自动建立任务。原批处理的重试、溢出、读失败及未决写入通过历史夹具保留；MySQL/Playground 游标验证改用附件并包含公开文章与页面反例。处理类型变更同时转非公开和密码、未授权页面、删除快照、状态计数、失败及单次调度。若误投或漏撤回则停发、回退该组代码；只在有已验证的漏变更时考虑同一路修复，不恢复旧库扫描。
