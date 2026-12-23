@@ -31,9 +31,7 @@ The Addon remains a transport bridge:
 - Cursor advancement and deletion are conditional on the exact version read by
   the Cron callback, preventing an older overlapping callback from mutating a
   newer administrator request.
-- Post/page bodies use `wordpress_public_text_bytes.v2`, capped at 48,000 UTF-8 bytes after sanitization. Comments and image descriptions retain the 1,800-byte limit. Delivery evidence records exact sanitized source/delivered byte and character counts and explicit truncation. Incidental embedded
-  URLs, email addresses, and phone-like sequences are removed before delivery;
-  the canonical public permalink remains a separate allowlisted field.
+- Post/page bodies use `wordpress_public_text_bytes.v3`, capped at 48,000 UTF-8 bytes after anonymous visibility filtering. Evidence records projected byte/character counts and truncation, not fidelity to source formatting. Public links, contacts, numbers and tutorial assignments in visitor-visible text are not masked. The canonical permalink remains a separate field. Comments and image descriptions retain their existing minimization and 1,800-byte limit. No access to author profile fields or hidden content is granted. See [decision and rollback](native-article-incremental-delivery.md).
 
 Cloud continues to own queued execution, index lifecycle, vector storage,
 embedding execution, freshness, and diagnostics. Every request remains
