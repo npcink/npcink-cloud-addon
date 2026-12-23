@@ -838,6 +838,8 @@ support is introduced, and the older media execution pause stays in force.
    to choose or disclose a site's media; the host must enforce that boundary.
 2. Persist the site/operator/conversation binding, the ordered source manifest,
    and a stable key **before** calling `submit($sources, $key, $quality, $trace_id)`.
+   Use 1–128 ASCII letters, digits, dots, underscores or hyphens (except `.` and `..`).
+   Colons would be encoded outside the lookup allowlist and are rejected before POST.
    It sends one signed POST for 1–5 distinct ordered sources with one WebP
    quality setting (default 82), and preserves the returned run identifier.
 3. `status($run_id, $trace_id)` reads that run; if its admission response is

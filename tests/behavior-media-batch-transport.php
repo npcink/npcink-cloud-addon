@@ -68,6 +68,8 @@ foreach ( array(
 	Npcink_Cloud_Media_Batch_Transport::submit( array( $batch_sources[0], array( 'artifact_id' => $batch_sources[1]['artifact_id'], 'sha256' => array() ) ), $batch_key ),
 	Npcink_Cloud_Media_Batch_Transport::status( $batch_run . '?x=1' ),
 	Npcink_Cloud_Media_Batch_Transport::recover( '..' ),
+	Npcink_Cloud_Media_Batch_Transport::submit( $batch_sources, 'preview:001' ),
+	Npcink_Cloud_Media_Batch_Transport::recover( 'preview:001' ),
 ) as $batch_error ) {
 	maca_assert( is_wp_error( $batch_error ) && 'cloud_media_batch_request_invalid' === $batch_error->get_error_code(), 'Invalid bounded batch input fails closed.' );
 }

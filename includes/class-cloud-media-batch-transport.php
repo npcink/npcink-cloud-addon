@@ -121,7 +121,7 @@ final class Npcink_Cloud_Media_Batch_Transport {
 	}
 
 	private static function valid_key( string $key ): bool {
-		return 1 === preg_match( '/\A[A-Za-z0-9._:-]{1,128}\z/', $key ) && ! in_array( $key, array( '.', '..' ), true );
+		return 1 === preg_match( '/\A[A-Za-z0-9._-]{1,128}\z/', $key ) && ! in_array( $key, array( '.', '..' ), true );
 	}
 
 	/**
