@@ -157,6 +157,7 @@ Navigation for `docs/`. Two conventions keep this directory findable:
 - `next-session-handoff-2026-10-16.md` — 引用会话的历史归纳、当前落点与下一阶段交接。
 - `cloud-preflight-and-release-readiness-2026-10-16.md` — live M4 quota, historical-record reconciliation, status-projection interpretation and 0.4.1 preparation gate.
 
+- [夜间巡检额度与周扫候选桥退役](inspection-retirement-2026-12-23.md)
 - [插件事件精简：保留异常与授权状态](plugin-event-retirement.md)
 
 - [知识库按站保护与主动补录](knowledge-index-budget.md)

@@ -47,7 +47,7 @@ msgstr "Npcink"
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:871
 #: includes/class-cloud-runtime-client.php:989
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:144
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:115
 msgid "Npcink Cloud is not configured."
 msgstr "Npcink Cloud 尚未配置。"
 
@@ -123,7 +123,7 @@ msgstr "暂时无法获取套餐与权益。"
 msgid "Plan and entitlement are already being refreshed."
 msgstr "正在刷新套餐与权益。"
 
-#: includes/class-cloud-entitlement-summary.php:357
+#: includes/class-cloud-entitlement-summary.php:358
 msgid "Entitlement summary synced."
 msgstr "权益摘要已同步。"
 
@@ -1065,9 +1065,9 @@ msgstr "检查"
 
 #: includes/class-cloud-settings-page.php:1436
 #: includes/class-cloud-settings-page.php:1437
-#: includes/class-cloud-settings-page.php:1745
-#: includes/class-cloud-settings-page.php:1808
-#: includes/class-cloud-settings-page.php:1840
+#: includes/class-cloud-settings-page.php:1721
+#: includes/class-cloud-settings-page.php:1784
+#: includes/class-cloud-settings-page.php:1816
 msgid "unavailable"
 msgstr "不可用"
 
@@ -1097,7 +1097,7 @@ msgstr "连接器成功验证后才会开始站点知识库投递。"
 msgid "Updates waiting: %d"
 msgstr "待处理更新：%d"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:989
+#: includes/class-cloud-site-knowledge-change-bridge.php:976
 msgid "Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index."
 msgstr "站点知识库投递已在本地关闭。开始索引或重建索引前，请先启用投递。"
 
@@ -1141,12 +1141,6 @@ msgstr "已用 %1$s AI 积分；剩余 %2$s AI 积分；上限 %3$s AI 积分。
 msgid "%s remaining"
 msgstr "剩余 %s"
 
-#. translators: 1: remaining runtime runs, 2: runtime run limit.
-#: includes/class-cloud-settings-page.php:1670
-#, php-format
-msgid "%1$d of %2$d runs remaining"
-msgstr "剩余 %1$d / %2$d 次"
-
 #: includes/class-cloud-site-knowledge-admin-actions.php:78
 msgid "Site Knowledge refresh request failed."
 msgstr "站点知识库刷新请求失败。"
@@ -1166,7 +1160,7 @@ msgid "Article refresh requested. Check its index status again after Cloud finis
 msgstr "已请求刷新文章。Cloud 处理完成后，请再次检查其索引状态。"
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:149
-#: includes/class-cloud-site-knowledge-change-bridge.php:981
+#: includes/class-cloud-site-knowledge-change-bridge.php:968
 msgid "The requested Site Knowledge index action is not supported."
 msgstr "请求的站点知识库索引操作不受支持。"
 
@@ -1253,76 +1247,76 @@ msgid "Last verified: %s"
 msgstr "最近验收：%s"
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:29
-#: includes/class-cloud-site-knowledge-change-bridge.php:865
-#: includes/class-cloud-site-knowledge-change-bridge.php:901
+#: includes/class-cloud-site-knowledge-change-bridge.php:852
+#: includes/class-cloud-site-knowledge-change-bridge.php:888
 msgid "Site Knowledge delivery is disabled locally."
 msgstr "站点知识库投递已在本地关闭。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:870
+#: includes/class-cloud-site-knowledge-change-bridge.php:857
 msgid "Only published posts and pages can be refreshed in Site Knowledge."
 msgstr "只有已发布的文章和页面可以在 Site Knowledge 中刷新。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:998
-#: includes/class-cloud-site-knowledge-change-bridge.php:1033
-#: includes/class-cloud-site-knowledge-change-bridge.php:1079
+#: includes/class-cloud-site-knowledge-change-bridge.php:985
+#: includes/class-cloud-site-knowledge-change-bridge.php:1020
+#: includes/class-cloud-site-knowledge-change-bridge.php:1066
 msgid "A Site Knowledge full-index delivery is already in progress."
 msgstr "已有一个 Site Knowledge 全量索引投递正在进行。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1055
+#: includes/class-cloud-site-knowledge-change-bridge.php:1042
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr "没有找到可用于站点知识库索引的公开文章或页面。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:124
-#: includes/class-cloud-site-knowledge-change-bridge.php:1191
+#: includes/class-cloud-site-knowledge-change-bridge.php:120
+#: includes/class-cloud-site-knowledge-change-bridge.php:1178
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr "Site Knowledge 删除清理正在等待本地重试。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1200
+#: includes/class-cloud-site-knowledge-change-bridge.php:1187
 msgid "Site Knowledge full-index delivery is blocked after bounded retries."
 msgstr "Site Knowledge 全量索引投递已达到重试上限并暂停。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1249
-#: includes/class-cloud-site-knowledge-change-bridge.php:1330
+#: includes/class-cloud-site-knowledge-change-bridge.php:1236
+#: includes/class-cloud-site-knowledge-change-bridge.php:1317
 msgid "Cloud Site Knowledge run identifier is invalid."
 msgstr "Cloud 站点知识库运行标识符无效。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1264
+#: includes/class-cloud-site-knowledge-change-bridge.php:1251
 msgid "Cloud Site Knowledge run did not finish within the bounded polling window."
 msgstr "Cloud Site Knowledge 运行未能在有限轮询窗口内完成。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1290
+#: includes/class-cloud-site-knowledge-change-bridge.php:1277
 msgid "Cloud Site Knowledge maintenance run failed."
 msgstr "Cloud Site Knowledge 维护运行失败。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1690
+#: includes/class-cloud-site-knowledge-change-bridge.php:1677
 msgid "Site Knowledge sync mode must be refresh, rebuild, or delete."
 msgstr "站点知识库同步模式必须是 refresh、rebuild 或 delete。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:710
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:625
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
 msgstr "站点知识库运行时请求需要受支持的 ability 与 contract 组合。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:719
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:634
 msgid "Site Knowledge runtime requests require the expected execution pattern."
 msgstr "站点知识库运行时请求需要符合预期的执行模式。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:732
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:647
 msgid "Site Knowledge runtime requests must be suggestion-only and no-write."
 msgstr "站点知识库运行时请求必须是 suggestion-only 且不写入。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:743
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:658
 msgid "Site Knowledge sync transport only accepts public refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr "站点知识库同步传输只接受公开刷新请求。重建、删除和集合生命周期操作属于 Cloud 站点知识库。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:752
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:667
 msgid "Site Knowledge runtime requests must not include credentials or signing fields."
 msgstr "站点知识库运行时请求不得包含凭据或签名字段。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:770
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:685
 msgid "Site Knowledge runtime payload could not be encoded."
 msgstr "无法编码站点知识库运行时 payload。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:777
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:692
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr "站点知识库运行时 payload 超过传输大小限制。"
 
@@ -1813,8 +1807,8 @@ msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新�
 #: includes/class-cloud-site-knowledge-admin-actions.php:26
 #: includes/class-cloud-site-knowledge-admin-actions.php:117
 #: includes/class-cloud-site-knowledge-admin-actions.php:146
-#: includes/class-cloud-site-knowledge-change-bridge.php:889
-#: includes/class-cloud-site-knowledge-change-bridge.php:972
+#: includes/class-cloud-site-knowledge-change-bridge.php:876
+#: includes/class-cloud-site-knowledge-change-bridge.php:959
 msgid "Connect this site first."
 msgstr "请先连接此站点。"
 
@@ -2058,16 +2052,16 @@ msgstr "已连接。请先在「设置 → AI」启用所需功能，再打开�
 msgid "You will go to Npcink Cloud to confirm, then come back here automatically."
 msgstr "将前往 Npcink Cloud 确认，完成后会自动回到这里。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2395
+#: includes/class-cloud-site-knowledge-change-bridge.php:2382
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr "站点知识库需要核对后才能继续此请求。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1714
-#: includes/class-cloud-site-knowledge-change-bridge.php:2390
+#: includes/class-cloud-site-knowledge-change-bridge.php:1701
+#: includes/class-cloud-site-knowledge-change-bridge.php:2377
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr "公开内容采集不完整，请重试；现有索引将保留。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1753
+#: includes/class-cloud-site-knowledge-change-bridge.php:1740
 msgid "Comment parent changed during collection; retry delivery."
 msgstr "采集期间评论所属文章发生变化，请重试投递。"
 
@@ -2209,13 +2203,13 @@ msgid "Last sent to Cloud: %s"
 msgstr "最近发送到 Cloud：%s"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1788
+#: includes/class-cloud-settings-page.php:1764
 #, php-format
 msgid "Today %s"
 msgstr "今天 %s"
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1791
+#: includes/class-cloud-settings-page.php:1767
 #, php-format
 msgid "Yesterday %s"
 msgstr "昨天 %s"
@@ -2229,7 +2223,7 @@ msgstr "检查连接（新标签页）"
 msgid "Open plans and credits (new tab)"
 msgstr "查看套餐与积分（新标签页）"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2393
+#: includes/class-cloud-site-knowledge-change-bridge.php:2380
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr "本次 AI 输入超过大小限制（含格式和提示词）。请使用精简内容或分段处理后重试，无需删除原文。"
@@ -2460,11 +2454,11 @@ msgstr "无需操作。如果 AI 功能仍然失败，请反馈你当时想完�
 #: includes/class-cloud-settings-page.php:1358
 #: includes/class-cloud-settings-page.php:1361
 #: includes/class-cloud-settings-page.php:1364
-#: includes/class-cloud-settings-page.php:1706
+#: includes/class-cloud-settings-page.php:1682
 msgid "Send feedback to support"
 msgstr "向支持团队反馈"
 
-#: includes/class-cloud-settings-page.php:1705
+#: includes/class-cloud-settings-page.php:1681
 msgid "The knowledge base image update needs support review. Send feedback with the affected task or page; no manual recovery is required."
 msgstr "知识库图片更新需要支持团队检查。请反馈受影响的任务或页面；无需手动恢复。"
 
@@ -2524,7 +2518,7 @@ msgstr "继续补录"
 msgid "Limited per site"
 msgstr "按站点限制"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1012
+#: includes/class-cloud-site-knowledge-change-bridge.php:999
 msgid "Refresh the page to check indexing status."
 msgstr "请刷新页面查看建库状态。"
 

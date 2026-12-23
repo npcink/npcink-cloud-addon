@@ -305,6 +305,8 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 		 * @return array<string,mixed>
 		 */
 		private static function decorate_cached_summary( array $cached ): array {
+			// Older transients may outlive the inspection projection.
+			unset( $cached['pro_cloud_runtime'] );
 			$fresh_until = strtotime( (string) ( $cached['fresh_until'] ?? '' ) );
 			$is_stale = false === $fresh_until || $fresh_until <= time();
 			$cached['state'] = $is_stale ? 'stale' : 'cached';
@@ -345,7 +347,6 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 			$period = is_array( $data['period'] ?? null ) ? $data['period'] : array();
 			$quota = is_array( $entitlement['hosted_runtime_quota'] ?? null ) ? $entitlement['hosted_runtime_quota'] : array();
 			$usage_limits = is_array( $entitlement['usage_limits'] ?? null ) ? $entitlement['usage_limits'] : array();
-			$pro_cloud_runtime = is_array( $entitlement['pro_cloud_runtime'] ?? null ) ? $entitlement['pro_cloud_runtime'] : array();
 			$quota_summary = is_array( $data['quota_summary'] ?? null ) ? $data['quota_summary'] : array();
 			$ai_credit_usage_detail = self::normalize_ai_credit_usage_detail( $quota_summary['ai_credit_usage_detail'] ?? array() );
 			$media_image_capacity = self::normalize_media_image_capacity( $quota_summary['resource_limits'] ?? array() );
@@ -366,7 +367,6 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 					'max_batch_items' => absint( $quota['max_batch_items'] ?? 0 ),
 					'execution_tiers' => self::sanitize_string_list( $quota['execution_tiers'] ?? array() ),
 				),
-				'pro_cloud_runtime' => self::normalize_pro_cloud_runtime( $pro_cloud_runtime ),
 				'wordpress_ai_capabilities' => self::normalize_wordpress_ai_capabilities( $entitlement['wordpress_ai_capabilities'] ?? null ),
 				'ai_credit_usage_detail' => $ai_credit_usage_detail,
 				'media_image_capacity' => $media_image_capacity,
@@ -476,100 +476,6 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 				'status' => '',
 				'unit' => '',
 			);
-		}
-
-		/**
-		 * Normalizes Pro Cloud Runtime entitlement detail for local display.
-		 *
-		 * This is a read-only projection. It must not become a local billing ledger,
-		 * quota engine, scheduler truth, or WordPress write owner.
-		 *
-		 * @param mixed $runtime Raw Pro Cloud Runtime payload.
-		 * @return array<string,mixed>
-		 */
-		private static function normalize_pro_cloud_runtime( $runtime ): array {
-			$runtime = is_array( $runtime ) ? $runtime : array();
-			$reported = ! empty( $runtime );
-			$local_truth = is_array( $runtime['local_truth'] ?? null ) ? $runtime['local_truth'] : array();
-			$max_runs = absint( $runtime['max_nightly_inspection_runs_per_period'] ?? 0 );
-			$used_runs = absint( $runtime['used_nightly_inspection_runs'] ?? 0 );
-			$remaining_runs = array_key_exists( 'remaining_nightly_inspection_runs', $runtime )
-				? absint( $runtime['remaining_nightly_inspection_runs'] )
-				: ( $max_runs > 0 ? max( 0, $max_runs - $used_runs ) : 0 );
-
-			return array(
-				'reported' => $reported,
-				'contract_version' => sanitize_text_field( (string) ( $runtime['contract_version'] ?? 'pro-cloud-runtime-entitlement-v1' ) ),
-				'feature_id' => sanitize_key( (string) ( $runtime['feature_id'] ?? 'nightly_site_inspection' ) ),
-				'available' => ! is_wp_error( Npcink_Cloud_Discoverability_Pause::feature_error( 'cloud_inspection' ) ) && ! empty( $runtime['available'] ),
-				'availability_state' => is_wp_error( Npcink_Cloud_Discoverability_Pause::feature_error( 'cloud_inspection' ) ) ? 'paused' : sanitize_key( (string) ( $runtime['availability_state'] ?? 'unknown' ) ),
-				'execution_pattern' => sanitize_key( (string) ( $runtime['execution_pattern'] ?? 'whole_run_offload' ) ),
-				'meter_key' => sanitize_key( (string) ( $runtime['meter_key'] ?? 'nightly_site_inspection_runs' ) ),
-				'limit_enforced' => ! empty( $runtime['limit_enforced'] ),
-				'max_nightly_inspection_runs_per_period' => $max_runs,
-				'used_nightly_inspection_runs' => $used_runs,
-				'remaining_nightly_inspection_runs' => $remaining_runs,
-				'quota_exhausted' => self::normalize_runtime_boolean( $runtime['quota_exhausted'] ?? false ) || ( $max_runs > 0 && $used_runs >= $max_runs ),
-				'max_batch_items' => self::normalize_optional_absint( $runtime, 'max_batch_items' ),
-				'result_retention_days' => self::normalize_optional_absint( $runtime, 'result_retention_days' ),
-				'payload_modes' => self::sanitize_string_list( $runtime['payload_modes'] ?? array() ),
-				'cloud_role' => sanitize_key( (string) ( $runtime['cloud_role'] ?? 'runtime_detail' ) ),
-				'local_truth' => array(
-					'schedule_owner' => sanitize_text_field( (string) ( $local_truth['schedule_owner'] ?? 'npcink-local-automation-runtime' ) ),
-					'runtime_owner' => sanitize_text_field( (string) ( $local_truth['runtime_owner'] ?? 'npcink-local-automation-runtime' ) ),
-					'final_write_path' => sanitize_key( (string) ( $local_truth['final_write_path'] ?? 'core_proposal_required' ) ),
-					'direct_wordpress_write' => false,
-				),
-				'contract_reuse' => array(
-					'cloud_role' => 'runtime_detail',
-					'toolbox_role' => 'product_surface',
-					'core_role' => 'proposal_handoff',
-					'adapter_role' => 'execution_profiles',
-					'toolkit_role' => 'ability_contracts',
-					'addon_role' => 'signed_transport',
-					'adds_registry' => false,
-					'adds_scheduler_truth' => false,
-					'adds_approval_store' => false,
-					'adds_queue' => false,
-					'adds_write_executor' => false,
-				),
-				'local_billing_truth' => false,
-			);
-		}
-
-		/**
-		 * Normalizes an optional positive integer projection.
-		 *
-		 * @param array<string,mixed> $source Source payload.
-		 * @param string              $key Field key.
-		 * @return int|null
-		 */
-		private static function normalize_optional_absint( array $source, string $key ): ?int {
-			if ( ! array_key_exists( $key, $source ) || ! is_numeric( $source[ $key ] ) ) {
-				return null;
-			}
-
-			return absint( $source[ $key ] );
-		}
-
-		/**
-		 * Normalizes explicit boolean-like Cloud fields without treating "false" as true.
-		 *
-		 * @param mixed $value Raw boolean projection.
-		 * @return bool
-		 */
-		private static function normalize_runtime_boolean( $value ): bool {
-			if ( is_bool( $value ) ) {
-				return $value;
-			}
-			if ( is_int( $value ) || is_float( $value ) ) {
-				return 1 === (int) $value;
-			}
-			if ( is_string( $value ) ) {
-				return in_array( strtolower( trim( $value ) ), array( '1', 'true', 'yes', 'on' ), true );
-			}
-
-			return false;
 		}
 
 		/**
@@ -683,7 +589,6 @@ if ( ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 				'renews_at' => '',
 				'usage_limits' => array(),
 				'hosted_runtime_quota' => array(),
-				'pro_cloud_runtime' => self::normalize_pro_cloud_runtime( array() ),
 				'ai_credit_usage_detail' => self::normalize_ai_credit_usage_detail( array() ),
 				'media_image_capacity' => self::normalize_media_image_capacity( array() ),
 				'links' => array(),

@@ -435,9 +435,7 @@ With valid Cloud credentials:
 - `get_run()` calls `/v1/runs/{run_id}`.
 - `get_run_result()` calls `/v1/runs/{run_id}/result`.
 - `get_current_entitlement()` only reads `/v1/entitlements/current`.
-- When the Cloud response includes `entitlement.pro_cloud_runtime`, the local
-  entitlement summary preserves the Pro Cloud Runtime quota detail as read-only
-  display data.
+- Legacy `entitlement.pro_cloud_runtime` is ignored, even when marked available.
 - `send_observability_events()` only writes metadata-only events to
   `/v1/observability/plugin-events`.
 - `get_observability_summary()` only reads `/v1/observability/plugin-summary`.
