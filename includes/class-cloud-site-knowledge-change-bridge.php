@@ -2453,70 +2453,28 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return array( 'operation_id' => $id, 'status' => 'pending', 'selected_count' => count( $items ) );
 		}
 
-		/** Toolbox supplies the selection, not the public text or its hash. */
+		/** Toolbox owns visual evidence only. Public text comes exclusively from site changes. */
 		public static function dispatch_toolbox_refresh( array $payload ) {
 			if ( ! self::is_enabled() ) { return self::lifecycle_error( 'not_verified' ); }
+			$allowed = array( 'contract_version', 'sync_mode', 'post_ids', 'media_items', 'write_posture', 'direct_wordpress_write' );
+			if ( array_diff( array_keys( $payload['input'] ), $allowed ) ) { return self::lifecycle_error( 'payload_invalid' ); }
 			$payload = self::suppress_payload( $payload, self::source_lifecycle_summary()['items'] );
 			if ( is_wp_error( $payload ) ) { return $payload; }
 			$input = $payload['input'];
-			$documents = $input['documents'] ?? array();
-			$comments = $input['comments'] ?? array();
-			if ( ! is_array( $documents ) || ! is_array( $comments ) || count( $documents ) + count( $comments ) > 150 ) {
-				return self::lifecycle_error( 'payload_invalid' );
+			$items = $input['media_items'] ?? array();
+			if ( ! is_array( $items ) || ! $items || count( $items ) > self::MANUAL_INDEX_POSTS ) { return self::lifecycle_error( 'payload_invalid' ); }
+			$ids = array_column( $items, 'attachment_id' );
+			if ( count( array_filter( $ids, 'is_int' ) ) !== count( $items ) || $ids !== ( $input['post_ids'] ?? null ) || min( $ids ) < 1 ) {
+				return self::lifecycle_error( 'source_not_public' );
 			}
-			$posts = $parents = array();
-			foreach ( $documents as $document ) {
-				if ( isset( $document['comment_id'] ) ) { $comments[] = $document; continue; }
-				$id = $document['post_id'] ?? null;
-				if ( ! is_int( $id ) || $id < 1 ) { return self::lifecycle_error( 'source_not_public' ); }
-				$posts[ $id ] = $id;
-			}
-			foreach ( $comments as $comment ) {
-				$id = $comment['comment_id'] ?? null;
-				$parent = $comment['post_id'] ?? null;
-				if ( ! is_int( $id ) || $id < 1 || ! is_int( $parent ) || ! isset( $posts[ $parent ] ) ) { return self::lifecycle_error( 'source_not_public' ); }
-				$parents[ $id ] = $parent;
-			}
-			if ( count( $posts ) > 50 || count( $parents ) > 100 ) { return self::lifecycle_error( 'payload_invalid' ); }
 			self::$post_document_memo = self::$guest_media = array();
-			self::prime_documents( $posts );
-			if ( ! empty( $input['media_items'] ) ) {
-				if ( ! is_array( $input['media_items'] ) || count( $input['media_items'] ) > self::MANUAL_INDEX_POSTS ) { return self::lifecycle_error( 'payload_invalid' ); }
-				$ids = array_column( $input['media_items'], 'attachment_id' );
-				if ( count( array_filter( $ids, 'is_int' ) ) !== count( $input['media_items'] ) ) { return self::lifecycle_error( 'source_not_public' ); }
-				self::prime_documents( $ids );
-				foreach ( $input['media_items'] as $offset => $media ) {
-					$current = self::media_document( $media['attachment_id'] );
-					if ( ! $current ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
-					// Preserve separately authorized visual evidence, never caller-supplied WP text.
-					$evidence = array( 'visual_summary', 'visible_text', 'subject_tags', 'alt_text_basis', 'vision_contract_version', 'vision_source', 'vision_model_id', 'vision_run_id', 'confidence', 'uncertainty_flags' );
-					$input['media_items'][ $offset ] = $current + array_intersect_key( $media, array_flip( $evidence ) );
-				}
-				$payload['input'] = $input;
-			}
-			if ( ! $documents && ! $comments ) { return self::dispatch_mutation( $payload ); }
-			$input['documents'] = array();
-			unset( $input['comments'] );
-			$limits = $input['payload_limits'] ?? array();
-			if ( ! is_array( $limits ) || count( $posts ) > (int) ( $input['max_posts'] ?? 50 ) || count( $parents ) > (int) ( $limits['max_comment_documents'] ?? 100 ) ) { return self::lifecycle_error( 'payload_invalid' ); }
-			$limit = min( 30000, max( 1, (int) ( $limits['content_excerpt_chars'] ?? 30000 ) ) );
-			foreach ( $posts as $id ) {
-				$doc = self::$post_document_memo[ $id ] ?? array();
-				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
-				// Keep the original caller's smaller field set and text ceiling.
-				unset( $doc['delivery_evidence'], $doc['taxonomies'], $doc['source'], $doc['kind'], $doc['id'] );
-				$doc['content_excerpt'] = mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' );
-				$doc['excerpt'] = self::byte_limit( $doc['content_excerpt'], 300 );
-				$input['documents'][] = $doc;
-			}
-			$rows = self::guest_rows( 'comments', array_keys( $parents ) );
-			foreach ( $parents as $id => $parent ) {
-				$doc = self::guest_comment( $rows[ $id ] ?? array(), $parent );
-				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
-				$input['documents'][] = $doc;
-			}
-			if ( strlen( (string) wp_json_encode( $input['documents'] ) ) > min( 750000, (int) ( $limits['max_payload_bytes'] ?? 750000 ) ) ) {
-				return self::lifecycle_error( 'payload_invalid' );
+			self::prime_documents( $ids );
+			foreach ( $input['media_items'] as $offset => $media ) {
+				$current = self::media_document( $media['attachment_id'] );
+				if ( ! $current ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
+				// Preserve separately authorized visual evidence, never caller-supplied WP text.
+				$evidence = array( 'visual_summary', 'visible_text', 'subject_tags', 'alt_text_basis', 'vision_contract_version', 'vision_source', 'vision_model_id', 'vision_run_id', 'confidence', 'uncertainty_flags' );
+				$input['media_items'][ $offset ] = $current + array_intersect_key( $media, array_flip( $evidence ) );
 			}
 			$payload['input'] = $input;
 			return self::dispatch_mutation( $payload );

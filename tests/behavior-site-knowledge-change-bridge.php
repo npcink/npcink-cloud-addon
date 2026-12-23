@@ -2324,13 +2324,11 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 		$row['content']['rendered'] = 'Visitor projection';
 		return $row;
 	};
-	maca_queue_site_knowledge_inline_success();
 	$payload = array( 'ability_name' => 'npcink-cloud/site-knowledge-sync', 'contract_version' => 'site_knowledge_sync.v1', 'execution_pattern' => 'whole_run_offload',
 		'input' => array( 'contract_version' => 'site_knowledge_sync.v1', 'sync_mode' => 'refresh', 'write_posture' => 'suggestion_only', 'post_ids' => array( 601 ),
 			'documents' => array( array( 'post_id' => 601, 'content_excerpt' => 'MEMBER_ONLY', 'content_hash' => 'STORED_HASH' ) ) ) );
-	Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
-	$wire = $GLOBALS['maca_http_requests'][1]['args']['body'] ?? '';
-	maca_assert( str_contains( $wire, 'Visitor projection' ) && ! str_contains( $wire, 'MEMBER_ONLY' ) && ! str_contains( $wire, 'STORED_HASH' ), 'Toolbox: ignore supplied raw body and stored hash.' );
+	$result = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
+	maca_assert( is_wp_error( $result ) && 1 === count( $GLOBALS['maca_http_requests'] ), 'Toolbox: reject the retired text writer before reading or transmitting supplied content.' );
 	$stale = $b::public_source( array( 'source_type' => 'post', 'source_id' => 601 ) );
 	$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( 'content' => array( 'protected' => false, 'rendered' => 'Now restricted' ) ) );
 	$check = new ReflectionMethod( $b, 'replay_still_public' );
@@ -2339,7 +2337,7 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( 'id' => 999 ) );
 	$b::request_manual_index_operation( 'rebuild' );
 	$b::flush_buffer();
-	maca_assert( 2 === count( $GLOBALS['maca_http_requests'] ), 'Guest view: never dispatch the destructive first batch after an incomplete anonymous read.' );
+	maca_assert( 1 === count( $GLOBALS['maca_http_requests'] ), 'Guest view: never dispatch the destructive first batch after an incomplete anonymous read.' );
 	unset( $GLOBALS['guest_filter'] );
 	// A REST denial may use only the target's actual anonymous main-loop output.
 	$GLOBALS['guest_permalink'] = home_url( '/?p=601' );

@@ -359,14 +359,25 @@ maca_assert( is_wp_error( $result ) && ! $cloud->mutations && 'pending_delete' =
 typed_tick( 5 );
 maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'], 'ST-02 positively unsent producer is not replayed as a new writer.' );
 
+// Only the two real Toolbox media projections remain. Never trust supplied WP fields.
+$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
+$builder = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'operation_payload' ); $builder->setAccessible( true );
+$media = $builder->invoke( null, array( 'sync_mode' => 'refresh', 'post_ids' => array( 501 ), 'media_items' => array( array( 'attachment_id' => 501, 'title' => 'PRIVATE_TITLE', 'visual_summary' => 'Landscape' ) ) ) );
+foreach ( array( 'post_ids' => array( 42 ), 'documents' => array( array( 'post_id' => 42 ) ), 'comments' => array(), 'withdrawn_post_ids' => array( 42 ) ) as $field => $value ) {
+	$bad = $media; $bad['input'][ $field ] = $value;
+	maca_assert( is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $bad ) ) && ! $cloud->mutations, 'Toolbox rejects mixed or mismatched media: ' . $field );
+}
+Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $media );
+$item = $cloud->mutations[0]['input']['media_items'][0] ?? array();
+maca_assert( 'Landscape' === ( $item['visual_summary'] ?? '' ) && 501 === $item['attachment_id'] && ! str_contains( wp_json_encode( $item ), 'PRIVATE_TITLE' ), 'Toolbox keeps visual evidence with guest-only attachment metadata.' );
+
 // Toolbox/public facade and alternate document spellings share the final suppression guard.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
 typed_legacy_intent( 'exclude', array_merge( typed_selection(), typed_selection( 'media', 501 ) ) );
 $payload_builder = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'operation_payload' ); $payload_builder->setAccessible( true );
 $payload = $payload_builder->invoke( null, array( 'sync_mode' => 'refresh', 'post_ids' => array( '42', '501' ), 'documents' => array( array( 'post_id' => 501, 'source_type' => 'media', 'title' => 'Excluded image' ), array( 'post_id' => 42, 'comment_id' => 3, 'comment_status' => 'approved', 'content_excerpt' => 'Excluded parent comment' ), array( 'post_id' => 42, 'post_type' => 'post', 'content_excerpt' => 'Excluded post' ) ) ) );
-Npcink_Cloud_Site_Knowledge_Runtime_Bridge::handle_toolbox_request( null, $payload, 'npcink-cloud/site-knowledge-sync', 'site_knowledge_sync.v1' );
-$guarded = $cloud->mutations[0]['input'];
-maca_assert( empty( $guarded['documents'] ) && empty( $guarded['post_ids'] ), 'K02-01 public Toolbox facade suppresses misplaced image/comment documents and numeric-string selectors before dispatch.' );
+$refused = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::handle_toolbox_request( null, $payload, 'npcink-cloud/site-knowledge-sync', 'site_knowledge_sync.v1' );
+maca_assert( is_wp_error( $refused ) && ! $cloud->mutations, 'K02-01 public Toolbox facade refuses misplaced image/comment documents and numeric-string selectors before dispatch.' );
 
 // Credential namespace switch neither transfers suppression nor erases old writer records.
 $old_scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
