@@ -1914,7 +1914,7 @@ foreach ( array( 'post' => 71002, 'page' => 71003 ) as $kind => $fixture_id ) {
 	maca_reset_site_knowledge_bridge_state();
 	maca_seed_settings( true );
 	maca_add_public_post_fixture( $fixture_id, $kind );
-	$GLOBALS['maca_posts'][ $fixture_id ]->post_content = '<p>示例 &lt;div&gt;教程&lt;/div&gt;</p><p>token=PRIVATE</p><p>结束 https://example.org/private 138 0013 8000 editor@example.org</p>';
+	$GLOBALS['maca_posts'][ $fixture_id ]->post_content = '<p>示例 &lt;div&gt;教程&lt;/div&gt;</p><p>token=PRIVATE</p><p>结束 https://example.org/private 138 0013 8000 editor@example.org</p><textarea form="contact">NOT_BODY</textarea><datalist><option>NOT_BODY</option></datalist>';
 	$projected = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => $kind, 'source_id' => $fixture_id ) );
 	maca_assert( '示例 &lt;div&gt;教程&lt;/div&gt; token=PRIVATE 结束 https://example.org/private 138 0013 8000 editor@example.org' === $projected['content_excerpt'], 'Projected ' . $kind . ': preserve escaped tutorials including example assignments, links and phone numbers.' );
 	maca_assert( strlen( $projected['content_excerpt'] ) === $projected['delivery_evidence']['source_bytes'], 'Projection counts only sanitized UTF-8 text.' );
@@ -2135,7 +2135,7 @@ maca_assert( 48000 === strlen( $long_source['content_excerpt'] ) && true === $lo
 	$sample = '<p>网页上的小人</p><pre><code>&lt;div&gt;示例&lt;/div&gt;</code></pre><script>not text</script><p>安装说明</p>';
 	maca_assert( '网页上的小人 &lt;div&gt;示例&lt;/div&gt; 安装说明' === $project->invoke( null, $sample, 500 ), 'Native: a literal HTML example is text, not a reason to drop the article.' );
 	maca_assert( 'a < b > c' === $project->invoke( null, 'a &lt; b &gt; c', 500 ), 'Native: retain comparison operands.' );
-	maca_assert( 'before after' === $project->invoke( null, 'before <input value="not-visible" type="password"> after', 500 ), 'Do not read actual input values.' );
+	maca_assert( 'before after' === $project->invoke( null, 'before <input value="not-visible" type="password"><textarea form="other">NO</textarea><select><option>NO</option></select><datalist><option>NO</option></datalist> after', 500 ), 'Do not read actual input values.' );
 	maca_assert( 'a&lt;b&&c&gt;d 后文' === $project->invoke( null, '<pre>a&lt;b&amp;&amp;c&gt;d</pre><p>后文</p>', 49500 ), 'Native: escape a comparison that would otherwise trip the wire HTML guard.' );
 	maca_assert( '模板 &lt;a href="&lt;?php echo 1; ?&gt;"> 后文' === $project->invoke( null, '<pre>模板 &lt;a href="&lt;?php echo 1; ?&gt;"&gt;</pre><p>后文</p>', 49500 ), 'Native: a quoted template expression does not suppress later paragraphs.' );
 	maca_assert( 'a<b 时，计算 token 数量。后文应当保留。' === $project->invoke( null, 'a&lt;b 时，计算 token 数量。后文应当保留。', 500 ), 'Native: a comparison is not a literal credential tag.' );

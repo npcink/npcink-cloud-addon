@@ -583,9 +583,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$dom = new DOMDocument();
 			if ( ! $dom->loadHTML( '<meta charset="utf-8"><body>' . $html . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) { return null; }
 			$xpath = new DOMXPath( $dom );
-			foreach ( $xpath->query( '//script|//style|//template|//noscript|//iframe|//form|//object|//*[@hidden or @aria-hidden="true" or @style or @class]' ) as $node ) {
+			foreach ( $xpath->query( '//script|//style|//template|//noscript|//iframe|//form|//textarea|//select|//datalist|//option|//object|//*[@hidden or @aria-hidden="true" or @style or @class]' ) as $node ) {
 				if ( $node instanceof DOMElement && ! $node->hasAttribute( 'hidden' ) && 'true' !== $node->getAttribute( 'aria-hidden' )
-					&& ! in_array( $node->tagName, array( 'script', 'style', 'template', 'noscript', 'iframe', 'form', 'object' ), true )
+					&& ! in_array( $node->tagName, array( 'script', 'style', 'template', 'noscript', 'iframe', 'form', 'textarea', 'select', 'datalist', 'option', 'object' ), true )
 					&& ! preg_match( '/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0\b/i', $node->getAttribute( 'style' ) )
 					&& ! preg_match( '/\b(hidden|hide|content_hide|screen-reader-text|d-none)\b/i', $node->getAttribute( 'class' ) ) ) { continue; }
 				$node->parentNode?->removeChild( $node );
