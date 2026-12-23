@@ -474,8 +474,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				|| false !== ( $row['content']['protected'] ?? null ) ) { return null; }
 			$title = $row['title']['rendered'] ?? null;
 			$body = $row['content']['rendered'] ?? null;
-			$title = $native ? self::article_text( $title, 500 ) : self::visible_text( $title );
-			$body = $native ? self::article_text( $body, self::MAX_ARTICLE_BODY_CHARS ) : self::visible_text( $body );
+			$title = self::article_text( $title, $native ? 500 : null );
+			$body = self::article_text( $body, $native ? self::MAX_ARTICLE_BODY_CHARS : null );
 			return null === $title || null === $body || '' === trim( $title . $body ) ? null : array( $title, $body );
 		}
 
@@ -578,27 +578,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $bytes;
 		}
 
-		private static function visible_text( $html, bool $article_blocks = false ): ?string {
+		private static function visible_text( $html ): ?string {
 			if ( ! is_string( $html ) || str_contains( $html, "\0" ) ) { return null; }
 			$dom = new DOMDocument();
 			if ( ! $dom->loadHTML( '<meta charset="utf-8"><body>' . $html . '</body>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) { return null; }
 			$xpath = new DOMXPath( $dom );
-			foreach ( $xpath->query( '//script|//style|//template|//noscript|//iframe|//form|//object|//*[@hidden or @aria-hidden="true" or @style or @class]' ) as $node ) {
+			foreach ( $xpath->query( '//script|//style|//template|//noscript|//iframe|//form|//textarea|//select|//datalist|//option|//object|//*[@hidden or @aria-hidden="true" or @style or @class]' ) as $node ) {
 				if ( $node instanceof DOMElement && ! $node->hasAttribute( 'hidden' ) && 'true' !== $node->getAttribute( 'aria-hidden' )
-					&& ! in_array( $node->tagName, array( 'script', 'style', 'template', 'noscript', 'iframe', 'form', 'object' ), true )
+					&& ! in_array( $node->tagName, array( 'script', 'style', 'template', 'noscript', 'iframe', 'form', 'textarea', 'select', 'datalist', 'option', 'object' ), true )
 					&& ! preg_match( '/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0\b/i', $node->getAttribute( 'style' ) )
 					&& ! preg_match( '/\b(hidden|hide|content_hide|screen-reader-text|d-none)\b/i', $node->getAttribute( 'class' ) ) ) { continue; }
 				$node->parentNode?->removeChild( $node );
 			}
-			// Only DOM paragraphs can end an assignment, never source newlines or <br>.
-			if ( $article_blocks ) {
-				foreach ( $xpath->query( '//text()' ) as $node ) {
-					$node->nodeValue = str_replace( "\n", ' ', (string) $node->nodeValue );
-				}
-			}
 			foreach ( $xpath->query( '//br|//p|//div|//li|//td|//tr|//pre|//h1|//h2|//h3|//h4|//figcaption' ) as $node ) {
-				$boundary = $article_blocks && in_array( $node->nodeName, array( 'p', 'pre' ), true );
-				$node->appendChild( $dom->createTextNode( $boundary ? "\n" : ' ' ) );
+				$node->appendChild( $dom->createTextNode( ' ' ) );
 			}
 			// Some guest responses still contain unexpanded visibility shortcodes.
 			$text = $dom->textContent;
@@ -624,48 +617,23 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $visible;
 		}
 
-		private static function article_text( $html, int $limit ): ?string {
-			$visible = self::visible_text( $html, true );
-			if ( null === $visible ) { return null; }
-			$plain = preg_replace( '/[^\S\n]+/u', ' ', $visible );
-			if ( null === $plain || 0 !== preg_match( '~-----BEGIN\s+[A-Z\s]*PRIVATE\s+KEY~iu', $plain ) ) { return null; }
-			// Match a whole literal tag, including quoted '>' characters. A comparison
-			// without a tag boundary must not eat the following tutorial text.
-			$plain = preg_replace_callback(
-				'~</?([a-z][\w:.-]*)(?=[\s/>])(?:[^<>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>~i',
-				static function ( array $tag ): string {
-					if ( 'input' === strtolower( $tag[1] ) ) { return '[已省略]'; }
-					if ( preg_match( '~password|passwd|authorization|api(?:[_-]|\s+)?key|secret|token|密码|密钥~iu', $tag[0] ) ) { return $tag[0]; }
-					return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $tag[0] );
-				},
-				$plain
-			);
+		private static function article_text( $html, ?int $limit ): ?string {
+			$plain = self::visible_text( $html );
 			if ( null === $plain ) { return null; }
-			// A stray comparison or template fragment can match the wire HTML guard.
-			// Escape the delimiter, but never reinterpret a credential tag as public code.
-			$plain = preg_replace( '~(?:<input\b|</?[a-z][\w:.-]*(?=[\s/>])[^>]*>).*\z~isu', '[已省略]', $plain );
-			if ( null === $plain ) { return null; }
-			$plain = preg_replace( '~<(?=/?[a-z][^>]*>)~i', '&lt;', $plain );
-			if ( null === $plain ) { return null; }
-			// Resume only after a complete value. Quoted values can span blocks;
-			// ambiguous syntax and unterminated quotes retain the conservative tail mask.
-			$field = '(?:password|(authorization)|api(?:[_-]|\s+)?key|secret|token|密码|密钥)[\x22\x27\s]*[:=：]';
-			$quoted = '(?:"[^"\x5c]*"|\x27[^\x27\x5c]*\x27)[;,]?';
-			// Do not consume a second assignment inside a bare value. An unquoted
-			// Authorization header requires both a scheme and data in the same block.
-			$bare = '(?![^\n]*(?:Bearer[ ]*\n|' . $field . '))[^\s"\x27\x5c“‘`\[{|>:=：][^\n"\x27\x5c“‘`:=：]*';
-			$complete = '(?:' . $quoted . '|(?(1)[a-z][a-z0-9._-]*[ ]+)' . $bare . ')[ ]*(?=\n|$)';
-			$plain = preg_replace( '~' . $field . '\s*+(?:' . $complete . '|.*$)~isu', '[已省略]', $plain );
+			// The DOM already decoded entities. Pass text, never live markup, to the optional AI helper.
+			if ( function_exists( 'WordPress\\AI\\normalize_content' )
+				&& ! has_filter( 'wpai_pre_normalize_content' ) && ! has_filter( 'wpai_normalize_content' ) ) {
+				$plain = \WordPress\AI\normalize_content( htmlspecialchars( $plain, ENT_NOQUOTES, 'UTF-8' ) );
+			}
+			// Literal comparisons/templates must not become HTML on the wire, even without AI.
+			$plain = preg_replace_callback( '~</?[a-z!?][^>]*>~i', static function ( array $match ): string {
+				return str_replace( array( '<', '>' ), array( '&lt;', '&gt;' ), $match[0] );
+			}, $plain );
 			if ( null === $plain ) { return null; }
 			$plain = preg_replace( '/\s+/u', ' ', $plain );
 			if ( null === $plain ) { return null; }
-			// Keep the surrounding public text; never ship credential assignments.
-			$plain = preg_replace( '~Bearer\s+\S+|(?:sk-|pk-|AKIA|xox[baprs]-|ghp_|github_pat_|mak1_)[a-z0-9_-]{12,}|' . $field . '.*$~iu', '[已省略]', $plain );
-			if ( null === $plain ) { return null; }
-			$plain = preg_replace( array( '/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i', '/(?<!\d)\d{17}[\dXx](?!\d)/', '/(?<!\d)(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/' ), '[已省略]', trim( $plain ) );
-			if ( null === $plain ) { return null; }
-			// WordPress supplies the UTF-8 compatibility implementation without mbstring.
-			return mb_substr( $plain, 0, $limit, 'UTF-8' );
+			$plain = trim( $plain );
+			return null === $limit ? $plain : mb_substr( $plain, 0, $limit, 'UTF-8' );
 		}
 
 		/**
@@ -1940,7 +1908,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( null === $text ) { continue; }
 					list( $title, $body ) = $text;
 					$delivery_evidence = array();
-					$content = self::bounded_text( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
+					$content = self::byte_limit( $body, self::MAX_POST_TEXT_BYTES, $delivery_evidence );
 					$terms = array( 'category' => array(), 'post_tag' => array() );
 					foreach ( (array) ( $row['_embedded']['wp:term'] ?? array() ) as $taxonomy ) {
 						foreach ( (array) $taxonomy as $term ) {
@@ -1952,9 +1920,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					}
 					self::$post_document_memo[ $id ] = array(
 						'id' => 'wp_post_' . $id, 'source' => 'wordpress', 'kind' => 'post', 'post_id' => $id,
-						'post_type' => $type, 'post_status' => 'publish', 'title' => self::bounded_text( $title, 200 ),
+						'post_type' => $type, 'post_status' => 'publish', 'title' => self::byte_limit( $title, 200 ),
 						'url' => self::guest_link( $row ), 'modified_gmt' => sanitize_text_field( (string) ( $post->post_modified_gmt ?? '' ) ),
-						'excerpt' => self::bounded_text( $content, 300 ),
+						'excerpt' => self::byte_limit( $content, 300 ),
 						'content_excerpt' => $content, 'delivery_evidence' => $delivery_evidence, 'taxonomies' => $terms,
 					);
 				}
@@ -2526,8 +2494,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $doc ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
 				// Keep the original caller's smaller field set and text ceiling.
 				unset( $doc['delivery_evidence'], $doc['taxonomies'], $doc['source'], $doc['kind'], $doc['id'] );
-				$doc['content_excerpt'] = function_exists( 'mb_substr' ) ? mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' ) : self::bounded_text( $doc['content_excerpt'], $limit );
-				$doc['excerpt'] = self::bounded_text( $doc['content_excerpt'], 300 );
+				$doc['content_excerpt'] = mb_substr( $doc['content_excerpt'], 0, $limit, 'UTF-8' );
+				$doc['excerpt'] = self::byte_limit( $doc['content_excerpt'], 300 );
 				$input['documents'][] = $doc;
 			}
 			$rows = self::guest_rows( 'comments', array_keys( $parents ) );
@@ -3689,8 +3657,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/(?:\+?\d[\s().-]*){7,}/u', ' ', is_string( $value ) ? $value : '' );
 			$value = preg_replace( '/\s+/u', ' ', is_string( $value ) ? $value : '' );
-			$value = trim( is_string( $value ) ? $value : '' );
+			return self::byte_limit( trim( is_string( $value ) ? $value : '' ), $limit, $delivery_evidence );
+		}
 
+		private static function byte_limit( string $value, int $limit, ?array &$delivery_evidence = null ): string {
 			$source_bytes = strlen( $value );
 			$source_chars = null !== $delivery_evidence ? preg_match_all( '/./us', $value ) : 0;
 			if ( $source_bytes > $limit ) {
@@ -3702,7 +3672,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( null !== $delivery_evidence ) {
 				$delivery_evidence = array(
 					'contract_version' => 'site_knowledge_delivery_evidence.v1',
-					'projection_version' => self::MAX_POST_TEXT_BYTES === $limit ? 'wordpress_public_text_bytes.v2' : 'wordpress_public_text_bytes.v1',
+					'projection_version' => self::MAX_POST_TEXT_BYTES === $limit ? 'wordpress_public_text_bytes.v3' : 'wordpress_public_text_bytes.v1',
 					'length_basis' => 'sanitized_public_text_before_byte_limit',
 					'source_bytes' => $source_bytes,
 					'source_chars' => (int) $source_chars,
