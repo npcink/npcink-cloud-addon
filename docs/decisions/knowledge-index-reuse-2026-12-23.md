@@ -96,3 +96,9 @@ Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media
 ### a668efa 复核：移除无人调用的后台刷新（实施前）
 
 `request_public_refresh → buffer_recent_public_content/flush_buffer` 以及 `request_article_refresh → request_public_post_refresh` 无生产调用，后者绕开单 ID 版本栅栏；`reschedule_active_full_index_delivery` 仅前者使用。删除这组入口、专用翻译及旧断言。移除并不代表清空历史：并发/回执测试从真实的持久化发送入口传入模拟旧请求，继续验证 CAS、凭据隔离、未决写入与撤回；验证访客读取及草稿不得出站。`settings-actions → request_index_operation` 仍有真实的开始/继续调用，分开处理。若有在途丢失则回退该组提交；无实际调用方不重开手工刷新。
+
+**结果**：`3eab020` 移除两项管理员刷新、单篇刷新与专用重排方法，更新翻译，保留历史写入的 CAS、回执、撤回保护及草稿拒绝；本地 test:all、PHPStan、i18n:refresh 通过。
+
+### 3eab020 复核：退出评论事件捕获（实施前）
+
+`transition_comment_status/comment_post/edit_comment/trash_comment/delete_comment/trashed_comment/deleted_comment → buffer_comment_change → buffer_post_ids` 把评论变更扩成父文重传。Toolbox 手工入口已删除；普通检索默认只请求 post/page，Toolbox 的 comment 结果审核不是新写入需求。退出七个钩子、父文重发和评论专用缓冲生产者，保留 WordPress 评论与审核、旧凭据下在途回执、已记录的删除意向及其恢复测试。不把历史评论授权扩大到新索引。回退到前一提交；仅有明确评论检索需求、独立隐私同意及撤回验证后才重开。
