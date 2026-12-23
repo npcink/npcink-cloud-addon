@@ -1216,21 +1216,9 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $entitlement_summary, 'normalize_pro_cloud_runtime' )
+	false === strpos( $entitlement_summary, 'normalize_pro_cloud_runtime' )
 	&& false !== strpos( $entitlement_summary, 'get_cached_summary' )
-	&& false !== strpos( $entitlement_summary, "'pro_cloud_runtime'" )
-	&& false !== strpos( $entitlement_summary, "'nightly_site_inspection_runs'" )
-	&& false !== strpos( $entitlement_summary, "'local_billing_truth' => false" )
-	&& false !== strpos( $entitlement_summary, "'contract_reuse'" )
-	&& false !== strpos( $entitlement_summary, "'toolbox_role' => 'product_surface'" )
-	&& false !== strpos( $entitlement_summary, "'core_role' => 'proposal_handoff'" )
-	&& false !== strpos( $entitlement_summary, "'adapter_role' => 'execution_profiles'" )
-	&& false !== strpos( $entitlement_summary, "'toolkit_role' => 'ability_contracts'" )
-	&& false !== strpos( $entitlement_summary, "'adds_registry' => false" )
-	&& false !== strpos( $entitlement_summary, "'adds_scheduler_truth' => false" )
-	&& false !== strpos( $entitlement_summary, "'adds_approval_store' => false" )
-	&& false !== strpos( $entitlement_summary, "'adds_queue' => false" )
-	&& false !== strpos( $entitlement_summary, "'adds_write_executor' => false" )
+	&& false === strpos( $settings_page, 'pro_cloud_runtime' )
 	&& false !== strpos( $settings_page, 'Npcink_Cloud_Entitlement_Summary::get_cached_summary()' )
 	&& false === strpos( $settings_page, 'render_pro_cloud_runtime_summary' )
 	&& false === strpos( $settings_page, 'render_runtime_runs' )
@@ -1246,9 +1234,6 @@ maca_assert(
 	&& false !== strpos( $runtime_client, 'public function get_run(' )
 	&& false !== strpos( $runtime_client, 'public function get_run_result(' )
 	&& false === strpos( $runtime_client, 'public function retry_run(' )
-	&& false !== strpos( $entitlement_summary, "'reported' => \$reported" )
-	&& false !== strpos( $entitlement_summary, 'normalize_optional_absint' )
-	&& false !== strpos( $entitlement_summary, 'normalize_runtime_boolean' )
 	&& false === strpos( $admin_css, '.npcink-cloud-run-detail-actions' )
 	&& false === strpos( $settings_page, 'This addon does not own billing truth, scheduling, queues, or WordPress writes.' ),
 	'Entitlement projection and runtime transport remain available to integrations while WordPress exposes no Runtime Runs operations or local runtime truth.'
@@ -1471,9 +1456,8 @@ maca_assert(
 	&& false !== strpos( $site_knowledge_runtime_bridge, 'STATUS_FRESHNESS_TTL_SECONDS' )
 	&& false !== strpos( $site_knowledge_runtime_bridge, 'get_transient' )
 	&& false !== strpos( $site_knowledge_runtime_bridge, 'set_transient' )
-	&& false !== strpos( $site_knowledge_runtime_bridge, 'npcink_toolbox_media_fingerprint_scan_evidence_attachment_ids' )
-	&& false !== strpos( $site_knowledge_runtime_bridge, 'MAX_MEDIA_EVIDENCE_IDS' )
-	&& false !== strpos( $site_knowledge_runtime_bridge, 'media_evidence_ids_cache_key' )
+	&& false === strpos( $site_knowledge_runtime_bridge, 'media_fingerprint_scan' )
+	&& false === strpos( $site_knowledge_runtime_bridge, 'media_evidence_ids' )
 	&& false === strpos( $site_knowledge_runtime_bridge, '/v1/site-knowledge' ),
 	'Site Knowledge usage reuses the existing status contract and retains only a bounded read-only cache without adding an addon-owned API.'
 );
@@ -1716,7 +1700,6 @@ maca_assert(
 	&& false !== strpos( $boundary_doc, 'connected or Cloud-owned rather than simulated locally' )
 	&& false !== strpos( $runtime_contract, 'The Cloud Addon `Checks` section reuses the existing connection state' )
 	&& false !== strpos( $runtime_contract, 'The Cloud Addon does not expose a WordPress runtime-runs UI.' )
-	&& false !== strpos( $runtime_contract, 'Nightly Site Inspection run quota, remaining runs, batch limits' )
 	&& false !== strpos( $runtime_contract, 'remain bounded transport' )
 	&& false !== strpos( $boundary_doc, 'No inspection history list or inspection retry transport.' )
 	&& false !== strpos( $boundary_doc, 'runtime history and operations remain Cloud-only' )
@@ -1727,14 +1710,12 @@ maca_assert(
 	&& false !== strpos( $readme, 'replacement for the old Toolbox Cloud Checks / Troubleshooting Checks entry' )
 	&& false !== strpos( $readme, 'does not expose Nightly Inspection run history' )
 	&& false !== strpos( $readme, 'Cloud owns that technical runtime surface' )
-	&& false !== strpos( $readme, 'contract reuse detail' )
+	&& false !== strpos( $readme, 'inspection-retirement-2026-12-23.md' )
 	&& false !== strpos( $readme, 'Toolbox owns product buttons' )
 	&& false !== strpos( $readme, 'Core owns proposal handoff' )
 	&& false !== strpos( $readme, 'Adapter owns execution profiles' )
 	&& false !== strpos( $readme, 'Toolkit owns ability contracts' )
-	&& false !== strpos( $runtime_contract, 'The normalized projection includes `contract_reuse`' )
-	&& false !== strpos( $runtime_contract, '`adds_registry`, `adds_scheduler_truth`, `adds_approval_store`, `adds_queue`' )
-	&& false !== strpos( $runtime_contract, 'and `adds_write_executor` false' )
+	&& false !== strpos( $runtime_contract, 'ignores legacy `pro_cloud_runtime`' )
 	&& false === strpos( $settings_page, 'register_rest_route' )
 	&& false === strpos( $settings_page, 'developer-readonly' )
 	&& false === strpos( $settings_page, 'Developer diagnostics route' ),

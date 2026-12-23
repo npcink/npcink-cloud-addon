@@ -149,10 +149,12 @@ maca_assert(
 
 $entitlement_cache_key = (string) array_key_first( $GLOBALS['maca_transients'] );
 $GLOBALS['maca_transients'][ $entitlement_cache_key ]['fresh_until'] = '2000-01-01 00:00:00 UTC';
+$GLOBALS['maca_transients'][ $entitlement_cache_key ]['pro_cloud_runtime'] = array( 'available' => true );
 $stale_summary = Npcink_Cloud_Entitlement_Summary::get_cached_summary();
 
 maca_assert(
 	'stale' === (string) ( $stale_summary['state'] ?? '' )
+	&& ! array_key_exists( 'pro_cloud_runtime', $stale_summary )
 	&& ! empty( $stale_summary['available'] )
 	&& ! empty( $stale_summary['stale'] )
 	&& 'Pro' === (string) ( $stale_summary['package_label'] ?? '' ),
@@ -254,9 +256,9 @@ maca_assert(
 	&& 'Passed automatically' === (string) ( $site_knowledge_direct['retrieval_acceptance']['label'] ?? '' )
 	&& 'Last verified: 2026-07-15 01:30:00' === (string) ( $site_knowledge_direct['retrieval_acceptance']['verified_label'] ?? '' )
 	&& $site_knowledge_direct === $site_knowledge_usage
-	&& empty( $overview_metrics['runtime']['available'] )
+	&& ! array_key_exists( 'runtime', $overview_metrics )
 	&& empty( $missing_overview_metrics['credits']['available'] )
-	&& empty( $missing_overview_metrics['runtime']['available'] ),
+	&& ! array_key_exists( 'runtime', $missing_overview_metrics ),
 	'Behavior: direct Site Knowledge projection matches the settings facade while overview copy avoids duplicate fallbacks.'
 );
 
@@ -273,9 +275,8 @@ $unpaused_runtime_overview = $overview_metrics_method->invoke(
 	)
 );
 maca_assert(
-	! empty( $unpaused_runtime_overview['runtime']['available'] )
-	&& '8 of 10 runs remaining' === (string) ( $unpaused_runtime_overview['runtime']['label'] ?? '' ),
-	'Behavior: Overview Runtime allowance appears only when entitlement marks nightly inspection available.'
+	! array_key_exists( 'runtime', $unpaused_runtime_overview ) && ! array_key_exists( 'pro_cloud_runtime', $cached_summary ),
+	'Behavior: legacy inspection quotas are ignored even if marked available.'
 );
 
 $legacy_contract_data = $entitlement_response['data'];
@@ -367,49 +368,6 @@ maca_assert(
 	&& ! empty( $manual_retry['available'] )
 	&& 'Pro' === (string) ( $manual_retry['package_label'] ?? '' ),
 	'Behavior: automatic entitlement refresh backs off after failure while an explicit retry may recover immediately.'
-);
-
-$runtime_normalizer = maca_private_method( Npcink_Cloud_Entitlement_Summary::class, 'normalize_pro_cloud_runtime' );
-$runtime_not_reported = $runtime_normalizer->invoke( null, array() );
-$runtime_without_optional_fields = $runtime_normalizer->invoke(
-	null,
-	array(
-		'max_nightly_inspection_runs_per_period' => 10,
-		'used_nightly_inspection_runs'           => 2,
-		'quota_exhausted'                       => 'false',
-	)
-);
-$runtime_with_optional_fields = $runtime_normalizer->invoke(
-	null,
-	array(
-		'max_nightly_inspection_runs_per_period' => 10,
-		'used_nightly_inspection_runs'           => 10,
-		'max_batch_items'                       => '25',
-		'result_retention_days'                 => '14',
-	)
-);
-
-maca_assert(
-	is_array( $runtime_without_optional_fields )
-	&& empty( $runtime_not_reported['reported'] )
-	&& ! empty( $runtime_without_optional_fields['reported'] )
-	&& null === ( $runtime_without_optional_fields['max_batch_items'] ?? null )
-	&& null === ( $runtime_without_optional_fields['result_retention_days'] ?? null )
-	&& false === (bool) ( $runtime_without_optional_fields['quota_exhausted'] ?? true )
-	&& 'runtime_detail' === (string) ( $runtime_without_optional_fields['contract_reuse']['cloud_role'] ?? '' )
-	&& 'product_surface' === (string) ( $runtime_without_optional_fields['contract_reuse']['toolbox_role'] ?? '' )
-	&& 'proposal_handoff' === (string) ( $runtime_without_optional_fields['contract_reuse']['core_role'] ?? '' )
-	&& 'execution_profiles' === (string) ( $runtime_without_optional_fields['contract_reuse']['adapter_role'] ?? '' )
-	&& 'ability_contracts' === (string) ( $runtime_without_optional_fields['contract_reuse']['toolkit_role'] ?? '' )
-	&& false === (bool) ( $runtime_without_optional_fields['contract_reuse']['adds_registry'] ?? true )
-	&& false === (bool) ( $runtime_without_optional_fields['contract_reuse']['adds_scheduler_truth'] ?? true )
-	&& false === (bool) ( $runtime_without_optional_fields['contract_reuse']['adds_approval_store'] ?? true )
-	&& false === (bool) ( $runtime_without_optional_fields['contract_reuse']['adds_queue'] ?? true )
-	&& false === (bool) ( $runtime_without_optional_fields['contract_reuse']['adds_write_executor'] ?? true )
-	&& is_array( $runtime_with_optional_fields )
-	&& true === (bool) ( $runtime_with_optional_fields['quota_exhausted'] ?? false )
-	&& 14 === (int) ( $runtime_with_optional_fields['result_retention_days'] ?? 0 ),
-	'Behavior: Pro Cloud Runtime projection preserves unavailable optional fields, contract reuse boundaries, and quota exhaustion strictly.'
 );
 
 maca_reset_test_state();

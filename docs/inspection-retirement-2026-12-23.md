@@ -7,3 +7,9 @@
 - 不移除 cloud_inspection 拒绝、授权检查、共享 run/result（媒体续跑仍用）、状态缓存、索引归属或卸载清理。不改账户、账本或历史记录。
 
 验证计划：新旧权益、无缓存写入、过滤器透传、保留传输及拒绝、翻译与 PHP 契约。若出现真实依赖或回归，停止切换，按 Cloud → Addon → Toolbox 恢复配套版本，不解禁执行。只有真实漏检或重新批准无人值守任务且确认费用与权限后才重开。
+
+## 2026-12-23 本地结果（归档 `15bbb8e` 后的实现）
+
+已撤销投影、概览指标、专属翻译、候选过滤器与缓存读写。旧权益 transient 仅在返回时剔除 `pro_cloud_runtime`，不触发刷新。保留卸载清理及旧请求拒绝。`composer test:all`（含旧响应、旧缓存、状态查询不再写候选、共享运行读取及暂停契约）、Composer 校验、`i18n:check`、`msgfmt --check`、`git diff --check` 通过。严格 UI 审计在旧 1.0.1 夹具失败，按 119 安装版本改用 WordPress AI 1.6.0 官方包，`composer ai:i18n:check` 通过。
+
+119 只读核对：Toolbox 27 个目标文件中 `.po`、`.pot` 与 `e53869e` 不一致；Addon 7 个中 `.mo`、`.po`、`.pot` 与 `02db8be` 不一致。`npcink_toolbox_weekly_media_fingerprint_scan` 仍有回调和排程，旧每日预览未注册、无排程。未同步、未删事件。先确认翻译来源与可恢复版本、复核在途变更和互斥锁，按 Toolbox ADR-023 切换并确认回调消失后再清精确事件。未跑共享站浏览器、跨仓矩阵、独立审查、CI 或生产发布。

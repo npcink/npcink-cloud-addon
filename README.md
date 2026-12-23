@@ -134,12 +134,7 @@ is a fast addon compatibility gate only; it does not replace the Local
 MySQL/Cloud media E2E, Portal authorization, browser acceptance, or production
 network verification.
 
-The entitlement summary preserves Cloud `pro_cloud_runtime` detail such as
-Nightly Site Inspection run limits, used and remaining runs, batch limits,
-retention, payload modes, and quota-exhausted state. These fields are read-only
-display projections for local plugins such as Toolbox; the addon does not turn
-them into local billing truth, a local quota engine, scheduler truth, or a
-WordPress write path.
+Legacy inspection quota and weekly scan projections are retired. See the [decision and recovery criteria](docs/inspection-retirement-2026-12-23.md).
 
 ## Public PHP Interface
 
@@ -643,7 +638,7 @@ operations, or task execution.
 
 The WordPress settings page does not expose Nightly Inspection run history, run-ID lookup, status/result reads, retention, or retry controls. Cloud owns that technical runtime surface. The addon's existing run read methods remain bounded transport contracts for maintained integrations; they do not create local run truth, queues, proposals, approvals, or WordPress writes.
 
-The Pro Cloud Runtime projection also exposes contract reuse detail: Cloud owns
+Cloud owns
 runtime/detail, Toolbox owns product buttons, Core owns proposal handoff,
 Adapter owns execution profiles, and Toolkit owns ability contracts. The addon
 is signed transport and read-only detail only; it adds no registry, scheduler

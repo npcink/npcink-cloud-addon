@@ -303,32 +303,10 @@ submit scheduled reviews, rebuild Toolbox local snapshots, create Core
 proposals, approve changes, create a local retry queue, or write WordPress
 data.
 
-## Signing
-
 ## Entitlement Projection
 
 `get_current_entitlement()` returns Cloud entitlement detail for local display.
-When Cloud includes `entitlement.pro_cloud_runtime`, the addon summary preserves
-that read-only detail for local plugins that need Pro Cloud Runtime status, such
-as Nightly Site Inspection run quota, remaining runs, batch limits, result
-retention, payload modes, and quota exhaustion. These are historical fields;
-`available: false` is authoritative regardless of any remaining quota.
-
-The normalized projection includes `contract_reuse` so local displays can show
-that Cloud owns runtime/detail, Toolbox owns product buttons, Core owns proposal
-handoff, Adapter owns execution profiles, and Toolkit owns ability contracts.
-The addon role is signed transport only; the projection must keep
-`adds_registry`, `adds_scheduler_truth`, `adds_approval_store`, `adds_queue`,
-and `adds_write_executor` false.
-
-Runtime projection field types:
-
-- `max_nightly_inspection_runs_per_period`, `used_nightly_inspection_runs`, and
-  `remaining_nightly_inspection_runs` are numeric quota fields.
-- `max_batch_items` and `result_retention_days` are optional numeric fields; if
-  Cloud omits them, the addon must render them as unavailable rather than `0`.
-- `quota_exhausted` is a boolean projection. False-like strings such as
-  `"false"` must not render as exhausted.
+The summary ignores legacy `pro_cloud_runtime` even if marked available. See [retirement decision](inspection-retirement-2026-12-23.md).
 
 This projection must not be treated as local billing truth, a local quota
 engine, scheduler truth, queue state, retry ownership, or WordPress write

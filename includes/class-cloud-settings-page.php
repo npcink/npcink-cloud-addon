@@ -1650,33 +1650,9 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				}
 			}
 
-			$runtime = array(
-				'available' => false,
-				'label' => '',
-			);
-			$runtime_detail = is_array( $summary['pro_cloud_runtime'] ?? null ) ? $summary['pro_cloud_runtime'] : array();
-			$runtime_limit = absint( $runtime_detail['max_nightly_inspection_runs_per_period'] ?? 0 );
-			// Align with entitlement pause/available: hide Nightly quota on Overview when paused.
-			if (
-				! empty( $runtime_detail['available'] )
-				&& ! empty( $runtime_detail['reported'] )
-				&& $runtime_limit > 0
-				&& is_numeric( $runtime_detail['remaining_nightly_inspection_runs'] ?? null )
-			) {
-				$runtime_remaining = min( $runtime_limit, absint( $runtime_detail['remaining_nightly_inspection_runs'] ) );
-				$runtime['available'] = true;
-				$runtime['label'] = sprintf(
-					/* translators: 1: remaining runtime runs, 2: runtime run limit. */
-					__( '%1$d of %2$d runs remaining', 'npcink-cloud-addon' ),
-					$runtime_remaining,
-					$runtime_limit
-				);
-			}
-
 			return array(
 				'usage' => $usage,
 				'credits' => $credits,
-				'runtime' => $runtime,
 			);
 		}
 

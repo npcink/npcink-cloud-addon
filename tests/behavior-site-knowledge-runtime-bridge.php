@@ -490,15 +490,12 @@ $media_cache_keys = array_values(
 		static fn( $key ): bool => false !== strpos( (string) $key, '_media_evidence_ids' )
 	)
 );
-$media_cache = ! empty( $media_cache_keys ) ? $GLOBALS['maca_transients'][ $media_cache_keys[0] ] : array();
 maca_assert(
 	is_array( $media_status_result )
-	&& array( 503, 501, 502 ) === $projected_media_ids
-	&& 1 === count( $media_cache_keys )
-	&& array( 501, 502 ) === (array) $media_cache
-	&& false === in_array( 'must not be cached', (array) $media_cache, true )
+	&& array( 503, 501 ) === $projected_media_ids
+	&& empty( $media_cache_keys )
 	&& 1 === count( $GLOBALS['maca_http_requests'] ),
-	'Behavior: Site Knowledge status responses retain only bounded, credential-scoped media evidence attachment IDs for Toolbox scans without caching visual evidence or issuing a read request.'
+	'Behavior: status no longer populates the weekly scan cache or augments candidates.'
 );
 
 

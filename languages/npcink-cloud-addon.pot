@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T06:35:17+00:00\n"
+"POT-Creation-Date: 2026-12-23T07:03:23+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -58,7 +58,7 @@ msgstr ""
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:871
 #: includes/class-cloud-runtime-client.php:989
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:144
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:115
 msgid "Npcink Cloud is not configured."
 msgstr ""
 
@@ -391,7 +391,7 @@ msgstr ""
 msgid "Plan and entitlement are already being refreshed."
 msgstr ""
 
-#: includes/class-cloud-entitlement-summary.php:357
+#: includes/class-cloud-entitlement-summary.php:358
 msgid "Entitlement summary synced."
 msgstr ""
 
@@ -1818,7 +1818,7 @@ msgstr ""
 #: includes/class-cloud-settings-page.php:1358
 #: includes/class-cloud-settings-page.php:1361
 #: includes/class-cloud-settings-page.php:1364
-#: includes/class-cloud-settings-page.php:1706
+#: includes/class-cloud-settings-page.php:1682
 msgid "Send feedback to support"
 msgstr ""
 
@@ -1979,9 +1979,9 @@ msgstr ""
 
 #: includes/class-cloud-settings-page.php:1436
 #: includes/class-cloud-settings-page.php:1437
-#: includes/class-cloud-settings-page.php:1745
-#: includes/class-cloud-settings-page.php:1808
-#: includes/class-cloud-settings-page.php:1840
+#: includes/class-cloud-settings-page.php:1721
+#: includes/class-cloud-settings-page.php:1784
+#: includes/class-cloud-settings-page.php:1816
 msgid "unavailable"
 msgstr ""
 
@@ -2065,24 +2065,18 @@ msgstr ""
 msgid "%s remaining"
 msgstr ""
 
-#. translators: 1: remaining runtime runs, 2: runtime run limit.
-#: includes/class-cloud-settings-page.php:1670
-#, php-format
-msgid "%1$d of %2$d runs remaining"
-msgstr ""
-
-#: includes/class-cloud-settings-page.php:1705
+#: includes/class-cloud-settings-page.php:1681
 msgid "The knowledge base image update needs support review. Send feedback with the affected task or page; no manual recovery is required."
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1788
+#: includes/class-cloud-settings-page.php:1764
 #, php-format
 msgid "Today %s"
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1791
+#: includes/class-cloud-settings-page.php:1767
 #, php-format
 msgid "Yesterday %s"
 msgstr ""
@@ -2337,31 +2331,31 @@ msgstr ""
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:710
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:625
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:719
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:634
 msgid "Site Knowledge runtime requests require the expected execution pattern."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:732
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:647
 msgid "Site Knowledge runtime requests must be suggestion-only and no-write."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:743
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:658
 msgid "Site Knowledge sync transport only accepts public refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:752
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:667
 msgid "Site Knowledge runtime requests must not include credentials or signing fields."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:770
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:685
 msgid "Site Knowledge runtime payload could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:777
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:692
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr ""
 
