@@ -3695,9 +3695,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private static function remove_contact_details( string $value, bool $keep_dates = false ): string {
 			$value = preg_replace( '~(?:https?://|www\.)\S+~iu', ' ', $value );
 			$value = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', ' ', is_string( $value ) ? $value : '' );
-			$value = preg_replace_callback( '/(?:\+?\d[\s().-]*){7,}/u', static function ( array $match ) use ( $keep_dates ): string {
+			$value = preg_replace_callback( '/(?:\+?\d[\s().-]*){7,}(?=(:[0-5][0-9](?!\d))?)/u', static function ( array $match ) use ( $keep_dates ): string {
 				// Preserve only an entire calendar date, never a date-shaped substring of a contact number.
-				if ( $keep_dates && preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})\s*$/D', $match[0], $date )
+				$suffix = isset( $match[1] ) ? '\s+(?:[01]?\d|2[0-3])' : '[.)\s]*';
+				if ( $keep_dates && preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})' . $suffix . '$/D', $match[0], $date )
 					&& checkdate( (int) $date[2], (int) $date[3], (int) $date[1] ) ) { return $match[0]; }
 				return ' ';
 			}, is_string( $value ) ? $value : '' );

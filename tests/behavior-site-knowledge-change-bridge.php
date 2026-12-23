@@ -1933,6 +1933,12 @@ foreach ( array( '2026-12-23', '2026-12-24' ) as $date ) {
 	maca_assert( '活动日期 ' . $date . ' 联系 或 无效 编号' === $ordinary['content_excerpt'] && $native_text === $ordinary['content_excerpt'], 'Both projections retain distinct calendar dates without exposing numbers.' );
 }
 
+foreach ( array( 'Date: 2026-12-23.', 'Date (2026-12-23)', '2026-12-23 10:30 开始' ) as $dated_text ) {
+	$GLOBALS['maca_posts'][71004]->post_content = $dated_text;
+	$ordinary = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( array( 'source_type' => 'post', 'source_id' => 71004 ) );
+	maca_assert( $dated_text === $ordinary['content_excerpt'] && $dated_text === $date_projection->invoke( null, $dated_text, 49500 ), 'Calendar punctuation and time survive both projections.' );
+}
+
 // The expanded post projection retains a fact at the end and reports its own cap.
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
