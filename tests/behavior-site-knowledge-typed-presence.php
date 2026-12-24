@@ -644,6 +644,42 @@ foreach ( array( 'media', 'operation', 'dispatch', 'multiple', 'oversized', 'dur
 	}
 }
 
+// Exercise the actual hourly callback; a standalone media check is not a cron receipt.
+( static function (): void {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$args = array( 'native_article_change.v1' );
+	foreach ( array( 'healthy', 'page_error', 'coverage_error', 'schedule_error', 'scope_changed' ) as $case ) {
+		$cloud = media_reset();
+		update_option( 'npcink_cloud_native_article_scope', $b::lifecycle_scope() );
+		maca_add_public_post_fixture( 42 );
+		$b::handle_saved_post( 42, get_post( 42 ) );
+		wp_clear_scheduled_hook( $b::FLUSH_HOOK, $args );
+		$old = '2000-01-01T00:00:00+00:00';
+		update_option( $b::STATUS_OPTION, array( 'last_reconciled_at' => $old ) );
+		if ( 'coverage_error' === $case ) {
+			array_unshift( $GLOBALS['maca_http_response_queue'], new WP_Error( 'unavailable' ) );
+		} else {
+			maca_index_status();
+		}
+		if ( 'page_error' === $case ) { $cloud->status_result_filter = static fn() => array(); }
+		if ( 'scope_changed' === $case ) {
+			$cloud->during_send = static function () { update_option( 'npcink_cloud_native_article_scope', 'other' ); };
+		}
+		wp_schedule_single_event( time() + 600, $b::FLUSH_HOOK );
+		if ( 'schedule_error' === $case ) { $GLOBALS['maca_schedule_single_failures_remaining'] = 1; }
+		$b::buffer_recent_public_content();
+		if ( 'scope_changed' === $case ) { update_option( 'npcink_cloud_native_article_scope', $b::lifecycle_scope() ); }
+		$health = $b::health_snapshot();
+		maca_assert( ( 'healthy' === $case ) === ( $old !== $health['last_reconciled_at'] ), 'Only completed hourly work advances the receipt: ' . $case );
+		maca_assert( ! $cloud->mutations && 1 === $health['buffer_count'], 'Reconciliation never sends or discards an article: ' . $case );
+		if ( 'schedule_error' === $case ) {
+			maca_assert( '' === $health['next_flush_at'], 'Generic wakeup is not evidence of article delivery.' );
+		} else {
+			maca_assert( wp_next_scheduled( $b::FLUSH_HOOK, $args ) === strtotime( $health['next_flush_at'] ), 'Article-only health reads the argument-specific event.' );
+		}
+	}
+} )();
+
 $cloud=media_reset(); maca_add_public_post_fixture(42); typed_image(); $cloud->sources=array('media:501'=>true);
 Npcink_Cloud_Site_Knowledge_Change_Bridge::reconcile_media_sources();
 $unchanged_state=typed_state(); $writes_before=$GLOBALS['wpdb']->writes;

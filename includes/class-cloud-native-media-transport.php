@@ -1,5 +1,5 @@
 <?php
-/** Signed transport for an explicitly pinned development media set. */
+/** Signed media transport for site-bound changes and the isolated host pilot. */
 declare(strict_types=1);
 
 defined( 'ABSPATH' ) || exit;
@@ -35,8 +35,76 @@ final class Npcink_Cloud_Native_Media_Transport {
 		return $grant['items'];
 	}
 
-	/** Local readiness only; no provider request or disclosure of pins. */
+	/** Local routing only. A Cloud-issued generation is required for each change. */
+	public static function managed(): bool {
+		return 'production' === wp_get_environment_type()
+			&& Npcink_Cloud_Addon_Settings::is_verified()
+			&& Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() === ( get_option( 'npcink_cloud_native_media_scope', array() )['production_scope'] ?? null );
+	}
+
+	/** An unprivileged cron request may only send a verified public attachment. */
+	private static function customer_thumbnail( int $id ): string {
+		require_once __DIR__ . '/class-cloud-media-inventory.php';
+		if ( ! self::managed() || true !== Npcink_Cloud_Media_Inventory::public_eligibility( $id ) ) { return ''; }
+		$bytes = self::pinned_file( $id, null, $file, $source, $normalized, true );
+		$root = realpath( wp_get_upload_dir()['basedir'] ?? '' );
+		$path = $file ? realpath( $file ) : false;
+		if ( ! $bytes || ! $root || ! $path || ! self::matches_attachment( $id, $path, $root, wp_get_attachment_metadata( $id, true ) ) ) { return ''; }
+		return $normalized ?? self::thumbnail( $id, $bytes );
+	}
+
+	/** @phpstan-impure */
+	private static function still_connected( array $settings ): bool {
+		global $wpdb;
+		$name = Npcink_Cloud_Addon_Settings::option_name();
+		$connection = get_option( $name );
+		$binding = get_option( 'npcink_cloud_native_media_scope' );
+		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
+		if ( ! self::managed() || $settings !== Npcink_Cloud_Addon_Settings::get_settings() ) { return false; }
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name IN (%s, %s)", $name, 'npcink_cloud_native_media_scope' ) );
+		$stored = array_column( $rows ?? array(), 'option_value', 'option_name' );
+		return empty( $wpdb->last_error ) && 2 === count( $stored ) && ( $stored[ $name ] ?? null ) === maybe_serialize( $connection )
+			&& ( $stored['npcink_cloud_native_media_scope'] ?? null ) === maybe_serialize( $binding );
+	}
+
+	/** Re-read one signed item even after a lost response. No client-provided pins. */
+	public static function deliver_change( int $id ) {
+		require_once __DIR__ . '/class-cloud-media-inventory.php';
+		$error = new WP_Error( 'cloud_media_change_unconfirmed' );
+		if ( ! self::managed() || $id < 1 || $id > 2147483647 ) { return $error; }
+		$settings = Npcink_Cloud_Addon_Settings::get_settings();
+		$state = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_media_change( $id );
+		if ( ! $state || ! self::still_connected( $settings ) ) { return $error; }
+		$item = $state['items'][0];
+		$generation = $state['generation'];
+		$eligible = Npcink_Cloud_Media_Inventory::public_eligibility( $id );
+		if ( null === $eligible ) { return $error; }
+		if ( ! $eligible ) {
+			if ( null === $item['sha256'] ) { return true; }
+			$rows = self::send( 'withdraw', array( 'items' => array( $id => $item['sha256'] ), 'generation' => $generation ), wp_generate_uuid4(), $settings );
+			return is_wp_error( $rows ) ? $rows : true;
+		}
+		if ( ! $state['enabled'] || ! Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array( $id ) ) ) { return $error; }
+		$jpeg = self::customer_thumbnail( $id );
+		if ( ! $jpeg ) { return $error; }
+		$digest = hash( 'sha256', $jpeg );
+		if ( $digest === $item['sha256'] ) { return $item['indexed'] ? true : $error; }
+		if ( ! self::still_connected( $settings ) || true !== Npcink_Cloud_Media_Inventory::public_eligibility( $id ) ) { return $error; }
+		$key = wp_generate_uuid4();
+		$client = new Npcink_Cloud_Runtime_Client( $settings );
+		$artifact = $client->upload_media_artifact( array( 'contents' => $jpeg, 'filename' => 'thumbnail.jpg', 'mime_type' => 'image/jpeg' ), '', 'pixels_upload_' . $key );
+		if ( is_wp_error( $artifact ) || ! Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array( $id ) ) || $jpeg !== self::customer_thumbnail( $id ) || ! self::still_connected( $settings ) ) { return $error; }
+		$rows = self::send( 'index', array( 'attachment_id' => $id, 'sha256' => $digest, 'source_artifact_id' => $artifact['artifact_id'], 'generation' => $generation ), $key, $settings );
+		return is_wp_error( $rows ) ? $rows : true;
+	}
+
+	/** @phpstan-impure */
 	public static function available(): bool {
+		if ( self::managed() ) {
+			return current_user_can( 'manage_options' ) && current_user_can( 'upload_files' )
+				&& true === ( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()['media_search'] ?? false );
+		}
 		return ! empty( self::pins() );
 	}
 
@@ -379,18 +447,24 @@ final class Npcink_Cloud_Native_Media_Transport {
 	/** @return int[]|WP_Error Ordered, currently readable attachments only. */
 	public static function search( string $query ) {
 		$query = trim( $query );
-		if ( ! self::pins() || ! preg_match( '/^.{1,500}$/uD', $query ) ) {
+		if ( ! self::available() || ! preg_match( '/^.{1,500}$/uD', $query ) ) {
 			return new WP_Error( 'cloud_media_search_unavailable' );
 		}
+		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
 		$rows = self::send( 'search', array( 'query' => $query ), wp_generate_uuid4() );
 		if ( is_wp_error( $rows ) ) {
 			return $rows;
 		}
+		if ( ! self::available() || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
+		$visible = self::managed() ? Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array_column( $rows, 'attachment_id' ) ) : array();
 		$pins = self::pins();
 		$ids = array();
 		foreach ( $rows as $row ) {
 			$id = $row['attachment_id'];
-			if ( isset( $pins[ $id ] ) && $pins[ $id ]['sha256'] === $row['sha256'] && '' !== self::source( $id, $pins[ $id ] ) ) {
+			if ( self::managed() ) {
+				if ( in_array( $id, $visible, true ) && current_user_can( 'read_post', $id ) && current_user_can( 'edit_post', $id )
+					&& ( $jpeg = self::customer_thumbnail( $id ) ) && hash( 'sha256', $jpeg ) === $row['sha256'] ) { $ids[] = $id; }
+			} elseif ( isset( $pins[ $id ] ) && $pins[ $id ]['sha256'] === $row['sha256'] && '' !== self::source( $id, $pins[ $id ] ) ) {
 				$ids[] = $id;
 			}
 		}
@@ -522,6 +596,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 		global $wpdb;
 		$name = Npcink_Cloud_Addon_Settings::option_name();
 		$manifest = 'npcink_cloud_native_media_scope';
+		require_once __DIR__ . '/class-cloud-media-inventory.php';
+		if ( ! Npcink_Cloud_Media_Inventory::eligible_for_upload( $id ) ) {
+			return false;
+		}
 		$connection = get_option( $name );
 		$grant = get_option( $manifest );
 		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();
