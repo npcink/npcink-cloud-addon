@@ -154,3 +154,5 @@ Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media
 - WordPress 决定匿名可见性、变更标记和撤回。`articles_enabled` 仍依赖开发环境和手工 `npcink_cloud_native_article_scope`；Toolbox `Plugin.php` 仍依赖两个 PILOT 常量。Cloud `article_embedding` 的受管 reader、incremental、账户归属与报价是服务端事实，覆盖率或连接成功不等于授权。需先提供可核验的当前站点能力证明及失效/换站处理，再接入原入口，不能用本地开关给自己授权。
 - Cloud 负责索引、配额、计费与回执。`article_projection.native_backend` 的专用挂载、`vector_profile` 的配置限制及 `native_media` 受信宿主清单仍属试点。正式媒体增删必须验证站点、代次、清单完整性、图片资格及预算，断页或读取失败不能转为删除。不得把站点自报清单当宿主授权，不自动重建历史索引。
 - 先验证同一任务零重复调用、撤回优先、丢失回执只查不重发、禁用访客 cron 时由现有服务器运行 WP 到期任务、断网和权限撤销，再在独占窗口替换旧执行器。119 仍有真实依赖，在途未核实前不删。网关由独立会话单写，媒体分页夹具已交接，禁止直接替换 articles.js 或上线旧专项候选。正式环境不能靠复制 119 的宿主脚本交付。
+
+**首段本地验证**：归档 `1b562f7` 后先在原实现复现 `Only completed hourly work advances the receipt: healthy` 失败。现有授权文章模式的 hourly 回调在同一连接、文章授权未漂移、覆盖率 fresh、媒体页已核对且就绪文章有专属事件时才写成功时间。仅有文章待办时只读取文章事件；媒体待办仍依赖无参事件。覆盖率错误、媒体页错误、排期失败及媒体读取中撤销文章 scope 均不得前移时间；五例均保留原标记且 Cloud 模拟写入为零。`composer run test:all`、`composer run stan`、`git diff --check` 通过。仅修正回执和事件识别，不会唤醒无人消费的 cron，不证明文章漏捕获可回填。未上线，未改 Cloud、生产授权、网关或调度。未做跨仓矩阵、真实付费或客户环境验收。

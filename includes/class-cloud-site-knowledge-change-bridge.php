@@ -79,6 +79,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		/**
 		 * Returns whether the bridge can deliver through verified Cloud settings.
 		 *
+		 * @phpstan-impure Consent may change during a Cloud request.
+		 *
 		 * @return bool
 		 */
 		public static function is_enabled(): bool {
@@ -127,6 +129,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$verified = Npcink_Cloud_Addon_Settings::is_verified();
 			$delivery_enabled = self::is_enabled();
 			$markers = self::articles_enabled() ? ( self::article_scope()['articles'] ?? array() ) : array();
+			// A generic wakeup cannot deliver article markers, or vice versa.
+			if ( $markers && ! $media_pending && ! $buffer['post_ids'] && function_exists( 'wp_next_scheduled' ) ) {
+				$next_flush = wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) );
+			}
 			$buffer_count = count( $buffer['post_ids'] ) + count( $markers );
 			if ( $markers && empty( $status['last_error_code'] ) && count( self::ready_articles() ) < count( $markers ) ) {
 				$status['last_delivery_ok'] = false;
@@ -296,6 +302,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** A separate cron argument never drains the legacy post/comment buffer. */
+		/** @phpstan-impure */
 		private static function articles_enabled(): bool {
 			return in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
 				&& self::lifecycle_scope() === get_option( 'npcink_cloud_native_article_scope', '' )
@@ -666,13 +673,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( ! self::is_enabled() ) {
 				return;
 			}
-			if ( class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
-				Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
-			}
-
+			$scope = self::lifecycle_scope();
+			$articles = self::articles_enabled();
+			$summary = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
+			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() || $articles !== self::articles_enabled() ) { return; }
 			self::schedule_articles();
-			self::reconcile_media_sources();
-			if ( self::articles_enabled() ) { return; }
+			$checked = self::reconcile_media_page();
+			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() || $articles !== self::articles_enabled() ) { return; }
+			if ( $articles ) {
+				if ( $checked && 'fresh' === ( $summary['state'] ?? '' )
+					&& ( ! self::ready_articles() || wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) ) {
+					update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'last_reconciled_at' => gmdate( 'c' ) ) ), false );
+				}
+				return;
+			}
 			$cursor = self::get_reconciliation_cursor();
 			$posts = self::query_reconciliation_posts( $cursor );
 			if ( null === $posts ) {
@@ -1459,6 +1473,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return is_array( $value ) ? $value : array();
 		}
 
+		/** @phpstan-impure */
 		public static function lifecycle_scope(): string {
 			$settings = Npcink_Cloud_Addon_Settings::get_settings();
 			return hash( 'sha256', implode( '|', array( (string) ( $settings['base_url'] ?? '' ), (string) ( $settings['site_id'] ?? '' ), (string) ( $settings['key_id'] ?? '' ) ) ) );
@@ -2189,29 +2204,35 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Check one Cloud ID page per hourly callback, never a whole-site absence diff. */
 		public static function reconcile_media_sources(): void {
+			self::reconcile_media_page();
+		}
+
+		private static function reconcile_media_page(): bool {
 			global $wpdb;
-			if ( ! self::is_enabled() || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_col' ) ) { return; }
+			if ( ! self::is_enabled() || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_col' ) ) { return false; }
 			$before = self::delivery_state();
 			$namespace = self::lifecycle_scope();
 			if ( ! self::can_write_scope( $before, $namespace ) ) {
 				self::record_media_reconciliation( 'durability_full' );
-				return;
+				return false;
 			}
 			$after = (int) ( $before['_lifecycle']['scopes'][ $namespace ]['media_reconcile_after'] ?? 0 );
 			$page = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_media_source_page( $after );
-			if ( is_wp_error( $page ) ) { self::record_media_reconciliation( $page->get_error_code() ); return; }
-			if ( self::lifecycle_scope() !== $namespace ) { return; }
+			if ( is_wp_error( $page ) ) { self::record_media_reconciliation( $page->get_error_code() ); return false; }
+			if ( self::lifecycle_scope() !== $namespace ) { return false; }
 			$result = self::queue_missing_media( $page['source_ids'] );
-			if ( is_wp_error( $result ) ) { self::record_media_reconciliation( $result->get_error_code() ); return; }
+			if ( is_wp_error( $result ) ) { self::record_media_reconciliation( $result->get_error_code() ); return false; }
 			$current = self::delivery_state();
-			if ( self::lifecycle_scope() !== $namespace || $after !== (int) ( $current['_lifecycle']['scopes'][ $namespace ]['media_reconcile_after'] ?? 0 ) ) { return; }
+			if ( self::lifecycle_scope() !== $namespace || $after !== (int) ( $current['_lifecycle']['scopes'][ $namespace ]['media_reconcile_after'] ?? 0 ) ) { return false; }
 			$next = self::make_room_for_scope( $current, $namespace );
 			if ( null === $next ) {
 				self::record_media_reconciliation( 'durability_full' );
-				return;
+				return false;
 			}
 			$next['_lifecycle']['scopes'][ $namespace ] = array_merge( array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $current['_lifecycle']['coverage_started_without_credentials'] ) ), $current['_lifecycle']['scopes'][ $namespace ] ?? array(), array( 'media_reconcile_after' => $page['next_after_source_id'] ) );
-			if ( $next === $current || self::compare_and_swap_delivery_state( $current, $next ) ) { self::record_media_reconciliation( '' ); }
+			if ( $next !== $current && ! self::compare_and_swap_delivery_state( $current, $next ) ) { return false; }
+			self::record_media_reconciliation( '' );
+			return true;
 		}
 
 		private static function record_media_reconciliation( string $error ): void {
