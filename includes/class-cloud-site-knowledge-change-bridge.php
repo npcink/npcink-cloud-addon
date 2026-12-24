@@ -154,7 +154,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'health_detail_version' => self::HEALTH_DETAIL_CONTRACT,
 				'enabled' => $delivery_enabled,
 				'article_delivery_enabled' => self::article_dispatch_allowed(),
-				'article_search_enabled' => 'cached' === ( $access['state'] ?? '' ) && true === ( $access['article_search'] ?? false ),
+				// Entry hint only. Cloud rechecks the grant before any paid search.
+				'article_search_enabled' => true === ( $access['article_search'] ?? false ),
 				'delivery_enabled' => $delivery_enabled,
 				'configured' => $configured,
 				'verified' => $verified,

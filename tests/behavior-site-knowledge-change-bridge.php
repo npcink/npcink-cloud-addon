@@ -699,6 +699,15 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	}
 	$refresh( array( 'native_search' => true, 'enabled' => false ) + $grant );
 	maca_assert( $b::health_snapshot()['article_search_enabled'] && ! $b::health_snapshot()['article_delivery_enabled'], 'Search permission does not grant delivery.' );
+	$refresh( array( 'native_search' => true ) + $grant );
+	foreach ( $GLOBALS['maca_transients'] as $key => $cached ) {
+		if ( ! empty( $cached['article_search'] ) ) {
+			$GLOBALS['maca_transients'][ $key ]['fresh_until'] = '2000-01-01 00:00:00 UTC';
+		}
+	}
+	$before = count( $GLOBALS['maca_http_requests'] );
+	$hint = $b::health_snapshot();
+	maca_assert( $hint['article_search_enabled'] && ! $hint['article_delivery_enabled'] && $before === count( $GLOBALS['maca_http_requests'] ), 'The cached search hint does not authorize stale delivery or cause HTTP.' );
 	$refresh( $grant );
 	maca_assert( ! $b::health_snapshot()['article_search_enabled'], 'Delivery permission does not grant search.' );
 	maca_assert( $b::health_snapshot()['article_delivery_enabled'], 'Same-site production grant needs no manual option.' );
