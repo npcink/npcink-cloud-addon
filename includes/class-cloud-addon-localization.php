@@ -346,7 +346,6 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Cloud API Key wrapper is missing required signing data.' => 'Cloud API 密钥封装缺少必需的签名数据。',
 				'Site Knowledge delivery is disabled locally.' => '站点知识库投递已在本地关闭。',
 				'Site Knowledge delete cleanup is waiting for a local retry.' => 'Site Knowledge 删除清理正在等待本地重试。',
-				'Site Knowledge sync mode must be refresh, rebuild, or delete.' => '站点知识库同步模式必须是 refresh、rebuild 或 delete。',
 				'Cloud did not accept the monitoring state projection.' => 'Cloud 未接受监控状态投影。',
 				'Core' => '治理核心',
 				'Abilities' => '原子能力',

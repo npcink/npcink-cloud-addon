@@ -1524,7 +1524,8 @@ maca_assert(
 );
 
 maca_assert(
-	false !== strpos( $site_knowledge_bridge, 'request_site_knowledge_sync' )
+	false === strpos( $site_knowledge_bridge, 'request_site_knowledge_sync' )
+	&& false !== strpos( $site_knowledge_bridge, 'send_buffered_attachment' )
 	&& false !== strpos( $site_knowledge_bridge, 'request_manual_index_operation' )
 	&& false !== strpos( $site_knowledge_bridge, "'site_knowledge_sync.v1'" )
 	&& false !== strpos( $site_knowledge_bridge, 'MAINTENANCE_OPTION' )

@@ -505,8 +505,7 @@ $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_attachment_change( 501 );
 $GLOBALS['maca_posts'][501]->post_status = 'trash';
 maca_run_site_knowledge_flush();
-$input = end( $cloud->mutations )['input'];
-maca_assert( empty( $input['media_items'] ) && ! in_array( 501, $input['post_ids'] ?? array(), true ), 'K01-05 image losing public eligibility before dispatch never falls back to legacy numeric post_ids.' );
+maca_assert( ! $cloud->mutations, 'K01-05 image losing public eligibility before dispatch never falls back to legacy numeric post_ids.' );
 unset( $GLOBALS['wpdb'] );
 
 
@@ -990,8 +989,9 @@ maca_assert(is_wp_error($result)&&!$cloud->mutations,'A late producer cannot new
 
 $cloud=media_reset();maca_add_public_post_fixture(42);$cloud->sources=array('media:501'=>true);
 Npcink_Cloud_Site_Knowledge_Change_Bridge::reconcile_media_sources();typed_image();typed_tick(121);
-maca_prior_delivery( 42 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();
+update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_saved_post( 42, get_post( 42 ) );
+Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer( 'native_article_change.v1' );
 maca_assert(isset($cloud->sources['post:42'])&&isset($cloud->sources['media:501']),'Blocked media withdrawal leaves unrelated article delivery operational.');
 Npcink_Cloud_Site_Knowledge_Change_Bridge::flush_buffer();$health=Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 maca_assert('error'===$health['status']&&'media_withdrawal_blocked'===$health['last_error_code'],'Article success and an empty flush cannot hide blocked media withdrawal.');

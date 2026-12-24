@@ -1138,7 +1138,7 @@ msgid "%s remaining"
 msgstr "剩余 %s"
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:30
-#: includes/class-cloud-site-knowledge-change-bridge.php:798
+#: includes/class-cloud-site-knowledge-change-bridge.php:770
 msgid "The requested Site Knowledge index action is not supported."
 msgstr "请求的站点知识库索引操作不受支持。"
 
@@ -1206,21 +1206,17 @@ msgstr "等待平台自动验收"
 msgid "Last verified: %s"
 msgstr "最近验收：%s"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:736
+#: includes/class-cloud-site-knowledge-change-bridge.php:728
 msgid "Site Knowledge delivery is disabled locally."
 msgstr "站点知识库投递已在本地关闭。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:814
+#: includes/class-cloud-site-knowledge-change-bridge.php:786
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr "没有找到可用于站点知识库索引的公开文章或页面。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:107
+#: includes/class-cloud-site-knowledge-change-bridge.php:106
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr "Site Knowledge 删除清理正在等待本地重试。"
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1076
-msgid "Site Knowledge sync mode must be refresh, rebuild, or delete."
-msgstr "站点知识库同步模式必须是 refresh、rebuild 或 delete。"
 
 #: includes/class-cloud-site-knowledge-runtime-bridge.php:625
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
@@ -1704,8 +1700,8 @@ msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新�
 #: includes/class-cloud-observability-collector.php:283
 #: includes/class-cloud-settings-actions.php:420
 #: includes/class-cloud-site-knowledge-admin-actions.php:27
-#: includes/class-cloud-site-knowledge-change-bridge.php:724
-#: includes/class-cloud-site-knowledge-change-bridge.php:795
+#: includes/class-cloud-site-knowledge-change-bridge.php:716
+#: includes/class-cloud-site-knowledge-change-bridge.php:767
 msgid "Connect this site first."
 msgstr "请先连接此站点。"
 
@@ -1949,18 +1945,13 @@ msgstr "已连接。请先在「设置 → AI」启用所需功能，再打开�
 msgid "You will go to Npcink Cloud to confirm, then come back here automatically."
 msgstr "将前往 Npcink Cloud 确认，完成后会自动回到这里。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1652
+#: includes/class-cloud-site-knowledge-change-bridge.php:1464
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr "站点知识库需要核对后才能继续此请求。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1100
-#: includes/class-cloud-site-knowledge-change-bridge.php:1647
+#: includes/class-cloud-site-knowledge-change-bridge.php:1459
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr "公开内容采集不完整，请重试；现有索引将保留。"
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1139
-msgid "Comment parent changed during collection; retry delivery."
-msgstr "采集期间评论所属文章发生变化，请重试投递。"
 
 #: includes/class-cloud-runtime-request-guards.php:914
 msgid "Article review requests must use the fixed read-only contract."
@@ -2120,7 +2111,7 @@ msgstr "检查连接（新标签页）"
 msgid "Open plans and credits (new tab)"
 msgstr "查看套餐与积分（新标签页）"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1650
+#: includes/class-cloud-site-knowledge-change-bridge.php:1462
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr "本次 AI 输入超过大小限制（含格式和提示词）。请使用精简内容或分段处理后重试，无需删除原文。"
@@ -2415,7 +2406,7 @@ msgstr "继续补录"
 msgid "Limited per site"
 msgstr "按站点限制"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:804
+#: includes/class-cloud-site-knowledge-change-bridge.php:776
 msgid "Refresh the page to check indexing status."
 msgstr "请刷新页面查看建库状态。"
 
