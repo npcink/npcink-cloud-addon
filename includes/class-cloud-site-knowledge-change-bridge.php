@@ -1738,8 +1738,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( 'preparing' === ( $owner['phase'] ?? '' ) ) {
 				return self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'not_sent' ) ? true : self::lifecycle_error( 'receipt_not_saved' );
 			}
-			$initial = 'article' === ( $entry['purpose'] ?? '' ) && in_array( $entry['payload']['input']['operation_source'] ?? '', array( 'admin_start', 'admin_continue' ), true );
-			$run_id = self::terminal_receipt_id( $key, $namespace, false, $initial );
+			$article = 'article' === ( $entry['purpose'] ?? '' ) && self::ARTICLE_CHANGE === ( $entry['payload']['input']['contract_version'] ?? '' );
+			$run_id = self::terminal_receipt_id( $key, $namespace, false, $article );
 			if ( '' === $run_id ) { return self::lifecycle_error( 'dispatch_owned' ); }
 			if ( ! self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'accepted', $run_id ) ) {
 				return self::lifecycle_error( 'receipt_not_saved' );
@@ -1754,9 +1754,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return is_array( $run ) ? self::cloud_run_id( $run ) : '';
 		}
 
-		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false, bool $initial = false ): string {
+		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false, bool $article = false ): string {
 			$run_id = self::lookup_run_id( $key );
-			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit, $initial ) ) || self::lifecycle_scope() !== $namespace ) {
+			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit, $article ) ) || self::lifecycle_scope() !== $namespace ) {
 				return '';
 			}
 			return $run_id;

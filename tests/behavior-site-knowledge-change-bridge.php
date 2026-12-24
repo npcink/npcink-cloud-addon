@@ -1043,6 +1043,28 @@ foreach ( array(
 	$flush_article();
 	maca_assert( ! empty( $article_marker()['failed'] ) && $requests === count( $GLOBALS['maca_http_requests'] ), 'Native: failed paid refresh is retained, not retried.' );
 	$bridge::handle_saved_post( 81001, $article );
+	$auto_key = $article_marker()['key'];
+	$crash();
+	maca_add_public_post_fixture( 81003 );
+	get_post( 81003 )->post_status = 'private';
+	$bridge::handle_post_status_transition( 'private', 'publish', get_post( 81003 ) );
+	$remove_key = $article_state()['articles'][81003]['key'];
+	$queue( array( 'run_id' => 'auto_limit' ) );
+	$terminal( 'auto_limit', $auto_key, 'failed', 'site_knowledge.index_budget_exhausted' );
+	$queue( array( 'run_id' => 'urgent_removal', 'status' => 'queued' ) );
+	$terminal( 'auto_limit', $auto_key, 'failed', 'site_knowledge.index_budget_exhausted' );
+	$prior_calls = count( $GLOBALS['maca_http_requests'] );
+	$flush_article();
+	$writes = array_filter( array_slice( $GLOBALS['maca_http_requests'], $prior_calls ), static fn( $request ) => str_ends_with( $request['url'], '/runtime/execute' ) );
+	maca_assert( 1 === count( $writes ) && array( 81003 ) === json_decode( reset( $writes )['args']['body'], true )['input']['withdrawn_post_ids']
+		&& ! empty( $article_marker()['failed'] ) && empty( get_option( $bridge::MAINTENANCE_OPTION )['_lifecycle']['owner'] ), 'Native: automatic budget failure after crash releases the sender for a withdrawal only.' );
+	$terminal( 'urgent_removal', $remove_key );
+	$completion( 'urgent_removal', 0 );
+	$flush_article();
+	maca_assert( ! isset( $article_state()['articles'][81003] ), 'Native: interrupted automatic edit does not strand the withdrawal.' );
+	unset( $GLOBALS['maca_posts'][81003] );
+	$requests = count( $GLOBALS['maca_http_requests'] );
+	$bridge::handle_saved_post( 81001, $article );
 	$GLOBALS['maca_article_reply'] = static function () use ( $article, $bridge, $reply, $row ) {
 		$before = clone $article;
 		$article->post_password = 'protected';
