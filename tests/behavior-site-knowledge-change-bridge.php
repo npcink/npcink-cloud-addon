@@ -828,10 +828,10 @@ foreach ( array(
 			'provider_id' => 'site_knowledge', 'model_id' => 'site-knowledge-managed', 'instance_id' => 'cloud-runtime',
 			'finished_at' => gmdate( 'c' ), 'error_code' => 'failed' === $status ? $error : '' ) );
 	};
-	$completion = static function ( $run, $count, $skipped = 0 ) use ( $queue ) {
+	$completion = static function ( $run, $count, $skipped = 0, $cut = 0 ) use ( $queue ) {
 		$queue( array( 'run_id' => $run, 'status' => 'succeeded', 'result' => array( 'run_id' => $run, 'contract_version' => 'site_knowledge_sync.v1', 'status' => 'completed',
 			'sync' => array( 'sync_mode' => 'refresh', 'accepted_documents' => $count, 'indexed_documents' => 0, 'unchanged_documents' => $count,
-				'failed_documents' => 0, 'skipped_documents' => $skipped, 'skipped_due_to_quota' => 0, 'truncated_documents' => 0, 'deleted_entries' => 0 ) ) ) );
+				'failed_documents' => 0, 'skipped_documents' => $skipped, 'skipped_due_to_quota' => 0, 'truncated_documents' => $cut, 'deleted_entries' => 0 ) ) ) );
 	};
 	$GLOBALS['maca_article_reads'] = array();
 	maca_add_public_post_fixture( 81001 );
@@ -912,7 +912,8 @@ foreach ( array(
 	for ( $attempt = 0; $attempt < 120; ++$attempt ) { $flush_article(); }
 	maca_assert( 'delivery_failed' === $bridge::health_snapshot()['index_pause'] && ! $article_marker() && $before_reads === count( $GLOBALS['maca_http_requests'] ), 'Initial: guest read exhaustion visibly pauses without uploading.' );
 	$GLOBALS['maca_article_reply'] = $visitor;
-	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ), 'Initial: retry a known unsent item explicitly without switching budget.' );
+	$ordinary_pause = $article_state()['initial']['pause_id'];
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'resume', $article_state()['initial']['pause_id'] ) ), 'Initial: retry a known unsent item explicitly without switching budget.' );
 	$unknown_key = $article_marker()['key'];
 	$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'lost' );
 	$flush_article();
@@ -923,22 +924,32 @@ foreach ( array(
 	$flush_article();
 	$last = end( $GLOBALS['maca_http_requests'] );
 	maca_assert( str_ends_with( $last['url'], '/by-idempotency/' . $unknown_key ) && 'receipt_pending' === $bridge::health_snapshot()['index_pause'], 'Initial: lost response only reads original receipt, exhaustion pauses.' );
-	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && $unknown_key === $article_marker()['key'], 'Initial: resume receipt lookup without changing identity.' );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'resume', $article_state()['initial']['pause_id'] ) ) && $unknown_key === $article_marker()['key'], 'Initial: resume receipt lookup without changing identity.' );
 	$queue( array( 'run_id' => 'lost_run' ) );
 	$terminal( 'lost_run', $unknown_key, 'failed', 'site_knowledge.embedding_invalid' );
 	$requests = count( $GLOBALS['maca_http_requests'] );
 	$flush_article();
 	maca_assert( $requests + 2 === count( $GLOBALS['maca_http_requests'] ) && 'delivery_failed' === $bridge::health_snapshot()['index_pause'] && ! $article_marker(), 'Initial: lookup and verified terminal failure do not resubmit.' );
-	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && $unknown_key !== $article_marker()['key'], 'Initial: known terminal failure allows an explicit new attempt.' );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'resume', $article_state()['initial']['pause_id'] ) ) && $unknown_key !== $article_marker()['key'], 'Initial: known terminal failure allows an explicit new attempt.' );
 	$capacity_key = $article_marker()['key'];
-	$queue( array( 'run_id' => 'full_run', 'status' => 'queued' ) );
-	$flush_article();
+	$crash = static function () use ( $flush_article, $bridge ) {
+		$GLOBALS['maca_http_response_queue'][] = static function () { throw new RuntimeException( 'interrupted' ); };
+		try { $flush_article(); } catch ( RuntimeException $e ) {
+			maca_assert( 'interrupted' === $e->getMessage() && 'sending' === get_option( $bridge::MAINTENANCE_OPTION )['_lifecycle']['owner']['phase'], 'Initial: interrupted after dispatch, before saving receipt.' );
+			return;
+		}
+		throw new RuntimeException( 'Missing interruption' );
+	};
+	$crash();
+	$queue( array( 'run_id' => 'full_run' ) );
+	$terminal( 'full_run', $capacity_key, 'failed', 'site_knowledge.capacity_exhausted' );
 	$terminal( 'full_run', $capacity_key, 'failed', 'site_knowledge.capacity_exhausted' );
 	$flush_article();
+	maca_assert( 'capacity_exhausted' === $bridge::health_snapshot()['index_pause'] && empty( get_option( $bridge::MAINTENANCE_OPTION )['_lifecycle']['owner'] ), 'Initial: confirmed capacity failure releases interrupted owner.' );
 	maca_index_status( 10, 0, 10 );
-	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && ! $article_marker(), 'Initial: capacity still full, no restart.' );
+	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'resume', $article_state()['initial']['pause_id'] ) ) && ! $article_marker(), 'Initial: capacity still full, no restart.' );
 	maca_index_status( 9, 0, 10 );
-	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && 'admin_start' === $article_marker()['operation_source'], 'Initial: capacity restored, resume original allowance only.' );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'resume', $article_state()['initial']['pause_id'] ) ) && 'admin_start' === $article_marker()['operation_source'], 'Initial: capacity restored, resume original allowance only.' );
 	$initial_key = $article_marker()['key'];
 	$queue( array( 'run_id' => 'initial_run', 'status' => 'queued' ) );
 	$flush_article();
@@ -963,15 +974,28 @@ foreach ( array(
 	maca_assert( 2 === $GLOBALS['wpdb']->calls && 0 === ( $article_state()['initial']['sent'] ?? -1 ) && isset( $article_state()['initial']['ids'][81001] ), 'Initial: CAS conflict cannot convert budget failure into a confirmed delivery.' );
 	unset( $GLOBALS['wpdb'] );
 	maca_assert( 'index_budget_exhausted' === $bridge::health_snapshot()['index_pause'] && ! $article_marker() && is_wp_error( $bridge::request_manual_index_operation( 'start' ) ), 'Initial: insufficient budget stops the plan without retrying.' );
-	$resumed = $bridge::request_manual_index_operation( 'continue' );
+	$budget_pause = $bridge::health_snapshot()['index_pause_id'];
+	foreach ( array( array( 'continue', '' ), array( 'resume', $ordinary_pause ), array( 'resume', $budget_pause ), array( 'continue_budget', $ordinary_pause ) ) as $old_form ) {
+		maca_assert( is_wp_error( $bridge::request_manual_index_operation( ...$old_form ) ) && ! $article_marker(), 'Initial: a stale or ordinary form cannot authorize monthly indexing.' );
+	}
+	$resumed = $bridge::request_manual_index_operation( 'continue_budget', $budget_pause );
 	$new_key = $article_marker()['key'];
-	maca_assert( ! is_wp_error( $resumed ) && $new_key !== $initial_key && is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ), 'Initial: one explicit continuation, new revision only after terminal failure.' );
-	$queue( array( 'run_id' => 'continued_run', 'status' => 'queued' ) );
-	$flush_article();
-	maca_assert( 'admin_continue' === $last_payload()['input']['operation_source'], 'Initial: explicit continuation is signed.' );
+	maca_assert( ! is_wp_error( $resumed ) && $new_key !== $initial_key && is_wp_error( $bridge::request_manual_index_operation( 'continue_budget', $budget_pause ) ), 'Initial: one explicit continuation, new revision only after terminal failure.' );
+	$long_row = $row;
+	$long_row['content']['rendered'] = str_repeat( 'x', 55000 );
+	$GLOBALS['maca_article_reply'] = $reply( $long_row );
+	$crash();
+	maca_assert( 'admin_continue' === $last_payload()['input']['operation_source'] && $article_state()['dispatches'][ $new_key ]['truncated'], 'Initial: signed continuation binds truncation before HTTP.' );
+	$queue( array( 'run_id' => 'continued_run' ) );
+	$terminal( 'continued_run', $new_key );
 	$terminal( 'continued_run', $new_key );
 	$completion( 'continued_run', 1 );
 	$flush_article();
+	maca_assert( $new_key === $article_marker()['key'], 'Initial: incorrect truncation count cannot release the plan.' );
+	$terminal( 'continued_run', $new_key );
+	$completion( 'continued_run', 1, 0, 1 );
+	$flush_article();
+	$GLOBALS['maca_article_reply'] = $visitor;
 	maca_assert( ! $article_marker() && empty( $article_state()['initial'] ), 'Initial: exact receipt releases the plan.' );
 
 	$reads = count( $GLOBALS['maca_article_reads'] );

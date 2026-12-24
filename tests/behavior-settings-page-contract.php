@@ -1120,9 +1120,16 @@ foreach ( array( 'delivery_failed', 'receipt_pending', 'capacity_exhausted', 'in
 		$GLOBALS['maca_transients'][ $status_cache_key ]['capacity_available'] = $room;
 		$paused = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
 		$paused['index_pause'] = $reason;
+		$paused['index_pause_id'] = wp_generate_uuid4();
 		ob_start();
 		$site_knowledge_renderer->invoke( null, $paused, Npcink_Cloud_Addon_Settings::get_settings(), true );
 		$rendered_pause = (string) ob_get_clean();
+		if ( $room ) {
+			$intent = 'index_budget_exhausted' === $reason ? 'continue_budget' : 'resume';
+			$nonce = Npcink_Cloud_Settings_Actions::index_nonce_action( $intent, $paused['index_pause_id'] );
+			maca_assert( str_contains( $rendered_pause, 'nonce-' . $nonce ) && str_contains( $rendered_pause, 'name="site_knowledge_index_action" value="' . $intent . '"' )
+				&& str_contains( $rendered_pause, 'name="index_pause_id" value="' . $paused['index_pause_id'] . '"' ), 'Resume nonce binds site, allowance intent and exact pause.' );
+		}
 		maca_assert( ( $room || 'capacity_exhausted' !== $reason ) === str_contains( $rendered_pause, 'Continue indexing' )
 			&& ! str_contains( $rendered_pause, 'Start indexing' )
 			&& ( 'index_budget_exhausted' === $reason ) === str_contains( $rendered_pause, 'remaining indexing allowance' ), 'Only budget continuation warns about switching allowance: ' . $reason );

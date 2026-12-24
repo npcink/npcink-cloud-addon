@@ -177,6 +177,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'last_index_action_selected_count' => absint( $status['last_index_action_selected_count'] ?? 0 ),
 				'last_index_action_sent_count' => absint( $status['last_index_action_sent_count'] ?? 0 ),
 				'last_index_action_batch_count' => absint( $status['last_index_action_batch_count'] ?? 0 ),
+				'index_pause_id' => $initial['pause_id'] ?? '',
 				'index_pause' => sanitize_key( (string) ( $maintenance['pause_reason'] ?? '' ) ),
 				'maintenance_status' => sanitize_key( (string) ( $maintenance['status'] ?? 'idle' ) ),
 				'maintenance_operation' => sanitize_key( (string) ( $maintenance['operation'] ?? '' ) ),
@@ -353,13 +354,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( null === $expected || ! empty( $marker['withdraw'] ) ) {
 						// A real edit supersedes this planned snapshot, never its budget intent.
 						if ( $id === array_key_first( $scope['initial']['ids'] ) && in_array( $scope['initial']['pause_reason'] ?? '', array( 'delivery_failed', 'receipt_pending' ), true ) ) {
-							unset( $scope['initial']['pause_reason'] );
+							unset( $scope['initial']['pause_reason'], $scope['initial']['pause_id'] );
 						}
 						unset( $scope['initial']['ids'][ $id ] );
 					} elseif ( null === $marker ) {
 						unset( $scope['initial']['ids'][ $id ] );
 						++$scope['initial']['sent'];
 					} elseif ( ! empty( $marker['failed'] ) || $marker['polls'] >= self::MAX_RUN_POLLS ) {
+						$scope['initial']['pause_id'] = wp_generate_uuid4();
 						$entry = $scope['dispatches'][ $marker['key'] ] ?? array();
 						if ( empty( $marker['failed'] ) && $entry && 'not_sent' !== ( $entry['send_state'] ?? '' ) ) {
 							$scope['initial']['pause_reason'] = 'receipt_pending';
@@ -454,7 +456,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				) );
 				$payload['input']['contract_version'] = self::ARTICLE_CHANGE;
 				if ( isset( $marker['operation_source'] ) ) { $payload['input']['operation_source'] = $marker['operation_source']; }
-				$marker['truncated'] = ! empty( $document['delivery_evidence']['truncated'] );
 				$payload['policy']['allow_fallback'] = false;
 				self::dispatch_owned( $payload, $key, 'article', '' );
 				return $marker;
@@ -477,7 +478,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				return $marker;
 			}
-			$confirmed = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_article_result( $entry['run_id'], $withdraw, ! empty( $marker['truncated'] ) );
+			$truncated = $entry['truncated'] ?? $marker['truncated'] ?? null;
+			if ( ! $withdraw && ! is_bool( $truncated ) ) { return $marker; }
+			$confirmed = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_article_result( $entry['run_id'], $withdraw, true === $truncated );
 			if ( true === $confirmed ) { return null; }
 			if ( $withdraw && $marker['polls'] >= self::MAX_RUN_POLLS ) {
 				// Terminal success but no usable result (e.g. expired): repeat only an ID withdrawal.
@@ -779,11 +782,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Explicit initial delivery uses exactly the edit writer and its receipt. */
-		public static function request_manual_index_operation( string $operation ) {
+		public static function request_manual_index_operation( string $operation, string $pause_id = '' ) {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return new WP_Error( 'cloud_site_knowledge_unverified', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
 			}
-			if ( ! in_array( $operation, array( 'start', 'continue' ), true ) || ! self::articles_enabled() ) {
+			if ( ! in_array( $operation, array( 'start', 'resume', 'continue_budget' ), true ) || ! self::articles_enabled() ) {
 				return new WP_Error( 'cloud_site_knowledge_index_action_not_allowed', __( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ) );
 			}
 			$namespace = self::lifecycle_scope();
@@ -806,6 +809,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$scope['initial'] = array( 'ids' => $ids, 'sent' => 0, 'source' => 'admin_start' );
 			} else {
 				$reason = $scope['initial']['pause_reason'] ?? '';
+				if ( '' === $pause_id || $pause_id !== ( $scope['initial']['pause_id'] ?? '' )
+					|| ( 'continue_budget' === $operation ) !== ( 'index_budget_exhausted' === $reason ) ) { return $busy; }
 				if ( 'index_budget_exhausted' === $reason ) {
 					$scope['initial']['source'] = 'admin_continue';
 				} elseif ( 'capacity_exhausted' === $reason ) {
@@ -816,7 +821,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					if ( ! isset( $scope['dispatches'][ $key ] ) ) { return $busy; }
 					$scope['articles'][ $id ]['polls'] = 0;
 				} elseif ( 'delivery_failed' !== $reason ) { return $busy; }
-				unset( $scope['initial']['pause_reason'] );
+				unset( $scope['initial']['pause_reason'], $scope['initial']['pause_id'] );
 			}
 			self::advance_initial( $scope );
 			$next['_lifecycle']['scopes'][ $namespace ] = $scope;
@@ -1675,6 +1680,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$fingerprint = hash( 'sha256', $encoded );
 			$token = wp_generate_uuid4();
 			$scope['dispatches'][ $key ] = array_merge( $entry, array( 'source_fingerprint' => $source_fingerprint, 'payload' => $payload, 'fingerprint' => $fingerprint, 'key' => $key, 'purpose' => $entry['purpose'] ?? $purpose, 'operation' => $entry['operation'] ?? $operation, 'send_state' => 'sending' ) );
+			if ( $native ) {
+				// Persist the expected result in the same CAS that precedes HTTP.
+				$scope['dispatches'][ $key ]['truncated'] = ! empty( $payload['input']['documents'][0]['delivery_evidence']['truncated'] );
+			}
 			$next['_lifecycle']['scopes'][ $namespace ] = $scope;
 			$next['_lifecycle']['owner'] = array( 'token' => $token, 'scope' => $namespace, 'key' => $key, 'phase' => 'preparing' );
 			if ( strlen( serialize( $next ) ) > 4194304 ) { return self::lifecycle_error( 'durability_full' ); }
@@ -1729,7 +1738,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( 'preparing' === ( $owner['phase'] ?? '' ) ) {
 				return self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'not_sent' ) ? true : self::lifecycle_error( 'receipt_not_saved' );
 			}
-			$run_id = self::terminal_receipt_id( $key, $namespace );
+			$initial = 'article' === ( $entry['purpose'] ?? '' ) && in_array( $entry['payload']['input']['operation_source'] ?? '', array( 'admin_start', 'admin_continue' ), true );
+			$run_id = self::terminal_receipt_id( $key, $namespace, false, $initial );
 			if ( '' === $run_id ) { return self::lifecycle_error( 'dispatch_owned' ); }
 			if ( ! self::finish_dispatch_owner( $owner, $entry['fingerprint'], 'accepted', $run_id ) ) {
 				return self::lifecycle_error( 'receipt_not_saved' );
@@ -1744,9 +1754,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return is_array( $run ) ? self::cloud_run_id( $run ) : '';
 		}
 
-		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false ): string {
+		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false, bool $initial = false ): string {
 			$run_id = self::lookup_run_id( $key );
-			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit ) ) || self::lifecycle_scope() !== $namespace ) {
+			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit, $initial ) ) || self::lifecycle_scope() !== $namespace ) {
 				return '';
 			}
 			return $run_id;
@@ -1786,6 +1796,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				$after = $current;
 				$record = &$after['_lifecycle']['scopes'][ $owner['scope'] ]['dispatches'][ $owner['key'] ];
+				if ( 'article' === ( $record['purpose'] ?? '' ) && ! isset( $record['truncated'] ) ) {
+					$record['truncated'] = $record['payload']['input']['documents'][0]['delivery_evidence']['truncated'] ?? null;
+				}
 				$record['send_state'] = $send_state;
 				if ( '' !== $run_id ) {
 					$record['run_id'] = $run_id;

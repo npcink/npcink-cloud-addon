@@ -550,7 +550,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		}
 
 		/** Cloud66 executor markers plus exact identity and explicit failure provenance. */
-		public static function read_writer_witness( array $entry, bool $allow_unverified_exit = false ) {
+		public static function read_writer_witness( array $entry, bool $allow_unverified_exit = false, bool $initial = false ) {
 			$id = $entry['run_id'] ?? '';
 			if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9._:-]+\z/', $id ) ) {
 				return new WP_Error( 'cloud_site_knowledge_writer_identity_unknown' );
@@ -579,7 +579,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			if ( 'succeeded' === $status && '' === $error ) {
 				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => true );
 			}
-			if ( 'failed' === $status && $normal_failure ) {
+			if ( 'failed' === $status && ( $normal_failure || ( $initial && in_array( $error, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) ) ) {
 				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'error_code' => $error );
 			}
 			// Automatic absence repair can rescan after a late write. A failed

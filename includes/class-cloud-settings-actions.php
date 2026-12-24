@@ -439,15 +439,20 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Actions' ) ) {
 			self::redirect_to_local_permission( $permission );
 		}
 
+		public static function index_nonce_action( string $operation, string $pause_id ): string {
+			return self::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX . ':' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() . ':' . $operation . ':' . $pause_id;
+		}
+
 		/** Handles a bounded Cloud-owned Site Knowledge index operation. */
 		public static function handle_manage_site_knowledge_index(): void {
 			if ( ! current_user_can( 'manage_options' ) ) {
 				wp_die( esc_html__( 'You do not have permission to manage Npcink Cloud settings.', 'npcink-cloud-addon' ) );
 			}
 
-			check_admin_referer( self::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX );
 			$operation = isset( $_POST['site_knowledge_index_action'] ) && is_string( $_POST['site_knowledge_index_action'] ) ? sanitize_key( wp_unslash( $_POST['site_knowledge_index_action'] ) ) : '';
-			$result = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( $operation );
+			$pause_id = isset( $_POST['index_pause_id'] ) && is_string( $_POST['index_pause_id'] ) ? sanitize_key( wp_unslash( $_POST['index_pause_id'] ) ) : '';
+			check_admin_referer( self::index_nonce_action( $operation, $pause_id ) );
+			$result = Npcink_Cloud_Site_Knowledge_Admin_Actions::request_index_operation( $operation, $pause_id );
 			self::set_admin_notice( ! empty( $result['ok'] ) ? 'info' : 'error', (string) $result['message'] );
 			self::redirect_to_page( 'permissions' );
 		}

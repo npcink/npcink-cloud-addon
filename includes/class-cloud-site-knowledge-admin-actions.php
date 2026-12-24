@@ -22,14 +22,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Admin_Actions' ) ) {
 		 * @param string $operation Sanitized operation slug.
 		 * @return array<string,mixed>
 		 */
-		public static function request_index_operation( string $operation ): array {
+		public static function request_index_operation( string $operation, string $pause_id = '' ): array {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return self::result( false, 'not_verified', __( 'Connect this site first.', 'npcink-cloud-addon' ), $operation );
 			}
-			if ( ! in_array( $operation, array( 'start', 'continue' ), true ) ) {
+			if ( ! in_array( $operation, array( 'start', 'resume', 'continue_budget' ), true ) ) {
 				return self::result( false, 'unsupported_operation', __( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ), $operation );
 			}
-			$status = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( $operation );
+			$status = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( $operation, $pause_id );
 			if ( is_wp_error( $status ) ) {
 				return self::result( false, 'bridge_error', $status->get_error_message(), $operation, 0, 0, 0, sanitize_key( (string) $status->get_error_code() ) );
 			}
