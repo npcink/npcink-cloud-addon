@@ -155,7 +155,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'buffer_truth' => 'local_delivery_durability_only',
 				'delivery_attempts' => absint( $buffer['attempts'] ?? 0 ),
 				'max_buffer_items' => self::MAX_BUFFER_ITEMS,
-				'batch_size' => self::BACKGROUND_ITEMS,
+				'batch_size' => 1,
 				'max_delivery_attempts' => self::MAX_DELIVERY_ATTEMPTS,
 				'max_run_polls' => self::MAX_RUN_POLLS,
 				'last_delivery_ok' => ! empty( $status['last_delivery_ok'] ),
@@ -568,7 +568,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$args['headers'] += array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html' );
 			} elseif ( isset( $target['query'] ) ) {
 				// Core uses ?rest_route=... when pretty permalinks are disabled.
-				if ( ! preg_match( '~^rest_route=/wp/v2/(?:posts|pages|comments|media)(?:/[0-9]+)?/?$~D', rawurldecode( $target['query'] ) ) ) { return null; }
+				if ( ! preg_match( '~^rest_route=/wp/v2/(?:posts|pages|media)(?:/[0-9]+)?/?$~D', rawurldecode( $target['query'] ) ) ) { return null; }
 				$query = '&' . substr( $query, 1 );
 			}
 			$response = wp_safe_remote_get( $url . $query, $args );
@@ -1093,7 +1093,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$fields = array(
 				'posts' => 'id,type,status,title,content,link,_links,_embedded',
 				'pages' => 'id,type,status,title,content,link,_links,_embedded',
-				'comments' => 'id,post,status,content,link',
 				'media' => 'id,post,status,title,caption,description,alt_text,source_url',
 			);
 			$rows = array();
@@ -1458,7 +1457,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( 'anonymous_read_failed' === $code ) {
 				return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'Public source collection is incomplete; retry without withdrawing existing indexes.', 'npcink-cloud-addon' ) );
 			}
-			if ( 'payload_invalid' === $code || 'restore_payload_limit' === $code ) {
+			if ( 'payload_invalid' === $code ) {
 				return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article.', 'npcink-cloud-addon' ), array( 'status' => 413 ) );
 			}
 			return new WP_Error( 'cloud_site_knowledge_' . $code, __( 'Site Knowledge needs verification before this request can continue.', 'npcink-cloud-addon' ), array( 'status' => 409 ) );
@@ -1476,16 +1475,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Pending intent may coexist with an HTTP owner; it never steals that owner. */
-		private static function enqueue_source_operation( string $action, $selection ) {
+		private static function enqueue_media_withdrawal( $selection ) {
 			$items = self::normalize_source_selection( $selection );
-			if ( is_wp_error( $items ) || ! in_array( $action, array( 'exclude', 'restore', 'withdraw_media' ), true ) ) {
-				return is_wp_error( $items ) ? $items : self::lifecycle_error( 'action_invalid' );
-			}
-			if ( ! Npcink_Cloud_Addon_Settings::is_verified() || ( 'exclude' !== $action && ! self::is_enabled() ) ) {
+			if ( is_wp_error( $items ) ) { return $items; }
+			if ( ! self::is_enabled() ) {
 				return self::lifecycle_error( 'not_verified' );
 			}
 			foreach ( $items as $item ) {
-				if ( 'withdraw_media' === $action ? 'media' !== $item['source_type'] : ! self::eligible_source( $item ) ) {
+				if ( 'media' !== $item['source_type'] ) {
 					return self::lifecycle_error( 'source_not_public' );
 				}
 			}
@@ -1495,7 +1492,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$scope = $next['_lifecycle']['scopes'][ $namespace ] ?? array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
 			// Completed intents may retire; pending/blocked identities never age out.
 			foreach ( $scope['operations'] as $operation_id => $completed ) {
-				if ( 'completed' !== $completed['status'] ) { continue; }
+				if ( 'withdraw_media' !== $completed['action'] || 'completed' !== $completed['status'] ) { continue; }
 				unset( $scope['operations'][ $operation_id ] );
 				foreach ( $scope['dispatches'] as $dispatch_key => $entry ) {
 					if ( $operation_id === ( $entry['operation'] ?? '' ) && 'producer' !== $entry['purpose'] ) { unset( $scope['dispatches'][ $dispatch_key ] ); }
@@ -1507,24 +1504,22 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			foreach ( $items as $item ) {
 				$prior = $scope['sources'][ self::source_key( $item ) ]['state'] ?? '';
-				if ( ( 'restore' === $action && 'excluded' !== $prior ) || ( 'restore' !== $action && '' !== $prior ) ) {
+				if ( '' !== $prior ) {
 					return self::lifecycle_error( 'source_operation_overlap' );
 				}
 			}
 			$id = sanitize_key( wp_generate_uuid4() );
 			$set_hash = hash( 'sha256', (string) wp_json_encode( $items ) );
 			$legacy = self::get_maintenance_cursor();
-			if ( 'restore' === $action && ! empty( $legacy ) ) { return self::lifecycle_error( 'full_delivery_unresolved' ); }
 			$old = array_keys( array_filter( $scope['dispatches'], static function ( $entry ) { return 'producer' === ( $entry['purpose'] ?? '' ); } ) );
-			$op = array( 'id' => $id, 'action' => $action, 'items' => $items, 'set_hash' => $set_hash, 'status' => 'pending', 'polls' => 0, 'old' => $old, 'legacy_unknown' => ( ! empty( $legacy ) && ! isset( $legacy['typed_batches'] ) ) || ! empty( $scope['legacy_unknown'] ) );
+			$op = array( 'id' => $id, 'action' => 'withdraw_media', 'items' => $items, 'set_hash' => $set_hash, 'status' => 'pending', 'polls' => 0, 'old' => $old, 'legacy_unknown' => ( ! empty( $legacy ) && ! isset( $legacy['typed_batches'] ) ) || ! empty( $scope['legacy_unknown'] ) );
 			// Pre-upgrade cursor dispatches cannot be reconstructed from an empty buffer.
 			// Preserve the exact old cursor rather than asserting its worker is gone.
 			if ( ! empty( $legacy ) ) {
 				$op['legacy_cursor'] = $legacy;
 			}
-			$op['restores'] = 'restore' === $action ? array_values( array_unique( array_column( array_intersect_key( $scope['sources'], array_flip( array_map( array( self::class, 'source_key' ), $items ) ) ), 'operation' ) ) ) : array();
 			foreach ( $items as $item ) {
-				$scope['sources'][ self::source_key( $item ) ] = array( 'source_type' => $item['source_type'], 'source_id' => $item['source_id'], 'state' => 'restore' === $action ? 'restore_pending' : 'pending_delete', 'operation' => $id );
+				$scope['sources'][ self::source_key( $item ) ] = array( 'source_type' => $item['source_type'], 'source_id' => $item['source_id'], 'state' => 'pending_delete', 'operation' => $id );
 			}
 			$scope['operations'][ $id ] = $op;
 			$next['_lifecycle']['scopes'][ $namespace ] = $scope;
@@ -1563,35 +1558,17 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::dispatch_mutation( $payload );
 		}
 
-		/** A durable receipt can outlive guest visibility. A replay must never enlarge it. */
-		private static function replay_still_public( array $input ): bool {
-			$documents = $input['documents'] ?? array();
-			$comments = $input['comments'] ?? array();
-			$media = $input['media_items'] ?? array();
-			if ( ! $documents && ! $comments && ! $media ) { return true; }
-			if ( ! self::is_enabled() ) { return false; }
-			self::$post_document_memo = self::$guest_media = array();
-			self::prime_documents( array_merge( array_column( $documents, 'post_id' ), array_column( $media, 'attachment_id' ) ) );
-			foreach ( $documents as $doc ) {
-				if ( $doc !== ( self::$post_document_memo[ $doc['post_id'] ?? 0 ] ?? null ) ) { return false; }
+		/** Only the scoped writer may submit text; cleanup is private to persisted withdrawals. */
+		public static function dispatch_mutation( array $payload, string $key = '' ) {
+			$input = $payload['input'] ?? array();
+			if ( ! self::is_enabled() || ! is_array( $input ) || 'refresh' !== ( $input['sync_mode'] ?? '' ) || empty( $input['media_items'] )
+				|| 'site_knowledge_sync.v1' !== ( $input['contract_version'] ?? '' ) || 'change_bridge' !== ( $input['operation_source'] ?? 'change_bridge' )
+				|| ! is_array( $input['media_items'] ) || array_diff( array_keys( $input ), array( 'media_items', 'post_ids', 'contract_version', 'sync_mode', 'write_posture', 'direct_wordpress_write', 'operation_source', 'max_posts', 'withdrawn_post_ids', 'withdrawn_comment_ids' ) )
+				|| ! empty( $input['withdrawn_post_ids'] ) || ! empty( $input['withdrawn_comment_ids'] )
+				|| ( isset( $input['post_ids'] ) && $input['post_ids'] !== array_column( $input['media_items'], 'attachment_id' ) ) ) {
+				return self::lifecycle_error( 'payload_invalid' );
 			}
-			$rows = self::guest_rows( 'comments', array_column( $comments, 'comment_id' ) );
-			foreach ( $comments as $doc ) {
-				$current = self::guest_comment( $rows[ $doc['comment_id'] ?? 0 ] ?? array(), (int) ( $doc['post_id'] ?? 0 ) );
-				unset( $doc['created_gmt'] );
-				if ( $current !== $doc ) { return false; }
-			}
-			foreach ( $media as $doc ) {
-				unset( $doc['source_artifact_id'] );
-				if ( $doc !== self::media_document( (int) ( $doc['attachment_id'] ?? 0 ) ) ) { return false; }
-			}
-			return true;
-		}
-
-		/** Every mutation path registers immutable payload/key BEFORE HTTP. */
-		public static function dispatch_mutation( array $payload, string $key = '', string $purpose = 'producer', string $operation = '' ) {
-			if ( 'article' === $purpose || isset( $payload['input']['index_surface'] ) || self::ARTICLE_CHANGE === ( $payload['input']['contract_version'] ?? '' ) ) { return self::lifecycle_error( 'article_internal_only' ); }
-			return self::dispatch_owned( $payload, $key, $purpose, $operation );
+			return self::dispatch_owned( $payload, $key, 'producer', '' );
 		}
 
 		private static function dispatch_owned( array $payload, string $key, string $purpose, string $operation, ?array $host_cleanup = null ) {
@@ -1652,7 +1629,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::lifecycle_error( 'key_invalid' );
 			}
 			$entry = $scope['dispatches'][ $key ] ?? array();
-			if ( ! empty( $entry ) && ( $entry['source_fingerprint'] ?? $entry['fingerprint'] ) !== $fingerprint && ! ( 'old_replay' === $purpose && $entry['fingerprint'] === $fingerprint ) ) {
+			if ( ! empty( $entry ) && ( $entry['source_fingerprint'] ?? $entry['fingerprint'] ) !== $fingerprint ) {
 				return self::lifecycle_error( 'payload_changed' );
 			}
 			if ( empty( $entry ) && count( $scope['dispatches'] ) >= 500 ) {
@@ -1660,9 +1637,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			if ( ! empty( $entry['run_id'] ) ) {
 				return array( 'data' => array( 'run_id' => $entry['run_id'], 'status' => 'accepted' ) );
-			}
-			if ( 'old_replay' === $purpose && ! self::replay_still_public( $payload['input'] ?? array() ) ) {
-				return self::lifecycle_error( 'anonymous_read_failed' );
 			}
 			$source_fingerprint = $entry['source_fingerprint'] ?? $fingerprint;
 			// A lost acceptance response must replay the exact durable body, even
@@ -1891,59 +1865,22 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		private static function suppress_payload( array $payload, array $sources ) {
 			$input = $payload['input'] ?? array();
-			if ( empty( $sources ) ) {
-				return $payload;
+			$media = $input['media_items'] ?? array();
+			if ( ! is_array( $media ) || ! $media || count( $media ) !== count( array_column( $media, 'attachment_id' ) ) || ( isset( $input['post_ids'] ) && $input['post_ids'] !== array_column( $media, 'attachment_id' ) ) ) {
+				return self::lifecycle_error( 'payload_invalid' );
 			}
-			if ( 'refresh' !== ( $input['sync_mode'] ?? '' ) ) {
-				// A broad delete/rebuild must not race a bounded pending operation.
-				foreach ( $sources as $source ) {
-					if ( 'excluded' !== $source['state'] ) {
-						return self::lifecycle_error( 'pending_sources' );
-					}
-				}
-			}
-			foreach ( array( 'documents', 'media_items', 'comments' ) as $field ) {
-				if ( ! isset( $input[ $field ] ) || ! is_array( $input[ $field ] ) ) {
-					continue;
-				}
-				$input[ $field ] = array_values( array_filter( $input[ $field ], static function ( $item ) use ( $field, $sources ) {
-					if ( ! is_array( $item ) ) {
-						return false;
-					}
-					$media = 'media_items' === $field || isset( $item['attachment_id'] ) || 'media' === strtolower( trim( (string) ( $item['source_type'] ?? '' ) ) ) || 'attachment' === strtolower( trim( (string) ( $item['post_type'] ?? '' ) ) );
-					if ( $media ) {
-						return ! isset( $sources[ 'media:' . (int) ( $item['attachment_id'] ?? $item['post_id'] ?? 0 ) ] );
-					}
-					$id = (int) ( $item['post_id'] ?? 0 );
-					$comment = 'comments' === $field || isset( $item['comment_id'] ) || isset( $item['comment_status'] );
-					if ( $comment ) {
-						return ! isset( $sources[ 'post:' . $id ] ) && ! isset( $sources[ 'page:' . $id ] );
-					}
-					$type = strtolower( trim( (string) ( $item['post_type'] ?? 'post' ) ) );
-					return ! isset( $sources[ $type . ':' . $id ] );
-				} ) );
-			}
-			if ( isset( $input['post_ids'] ) && is_array( $input['post_ids'] ) ) {
-				$input['post_ids'] = array_values( array_filter( $input['post_ids'], static function ( $id ) use ( $sources ) {
-					// Legacy numeric cleanup is broad: don't let it erase protected media.
-					foreach ( $sources as $source ) {
-						if ( $source['source_id'] === (int) $id ) {
-							return false;
-						}
-					}
-					return true;
-				} ) );
-			}
-			if ( 'delete' === ( $input['sync_mode'] ?? '' ) && ! empty( $payload['input']['post_ids'] ) && empty( $input['post_ids'] ) ) { return self::lifecycle_error( 'empty_delete_after_suppression' ); }
+			$input['media_items'] = array_values( array_filter( $media, static fn( $item ) => ! isset( $sources[ 'media:' . (int) ( $item['attachment_id'] ?? 0 ) ] ) ) );
+			if ( ! $input['media_items'] ) { return self::lifecycle_error( 'pending_sources' ); }
+			if ( isset( $input['post_ids'] ) ) { $input['post_ids'] = array_column( $input['media_items'], 'attachment_id' ); }
 			$payload['input'] = $input;
 			return $payload;
 		}
 
-		/** Cleanup outlives delivery consent; restores wait without consuming polls. */
+		/** Only automatic media cleanup outlives delivery consent. Historical intents stay frozen. */
 		private static function can_advance_source_operation( array $operation ): bool {
 			return Npcink_Cloud_Addon_Settings::is_verified()
 				&& 'pending' === $operation['status']
-				&& ( 'restore' !== $operation['action'] || self::is_enabled() );
+				&& 'withdraw_media' === $operation['action'];
 		}
 
 		private static function has_pending_source_operations(): bool {
@@ -2031,7 +1968,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			$after = $before;
 			if ( 'completed' === $next['status'] ) {
-				unset( $next['restore_payloads'], $next['legacy_cursor'] );
+				unset( $next['legacy_cursor'] );
 				foreach ( $after['_lifecycle']['scopes'][ $namespace ]['dispatches'] as &$entry ) {
 					if ( $expected['id'] === ( $entry['operation'] ?? '' ) || isset( $next['old_terminal'][ $entry['key'] ] ) ) { unset( $entry['payload'] ); }
 				}
@@ -2048,14 +1985,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ( $source['operation'] ?? '' ) !== $expected['id'] ) {
 					return false;
 				}
-				if ( 'completed' === $next['status'] && in_array( $next['action'], array( 'restore', 'withdraw_media' ), true ) ) {
+				if ( 'completed' === $next['status'] ) {
 					unset( $after['_lifecycle']['scopes'][ $namespace ]['sources'][ $key ] );
-				} elseif ( 'completed' === $next['status'] ) {
-					$source['state'] = 'excluded';
 				}
 				unset( $source );
 			}
-			if ( 'completed' === $next['status'] && in_array( $next['action'], array( 'restore', 'withdraw_media' ), true ) ) {
+			if ( 'completed' === $next['status'] ) {
 				$after['_lifecycle']['scopes'][ $namespace ]['producer_generation'] = $expected['id'];
 			}
 			return self::compare_and_swap_delivery_state( $before, $after );
@@ -2076,17 +2011,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( empty( $entry['run_id'] ) ) {
 				$result = $cleanup_only
 					? self::dispatch_owned( $payload, $key, $op['action'], $op['id'], $op )
-					: self::dispatch_mutation( $payload, $key, $op['action'], $op['id'] );
+					: self::dispatch_owned( $payload, $key, $op['action'], $op['id'] );
 				return is_wp_error( $result ) ? $result : self::lifecycle_error( 'awaiting_run' );
 			}
 			return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry );
 		}
 
 		private static function advance_source_operation( array $op, array $scope, bool $cleanup_only ) {
-			if ( 'restore' === $op['action'] ) {
-				return self::advance_source_restore( $op, $scope );
-			}
-			if ( 'withdraw_media' === $op['action'] && ! self::media_still_missing( $op['items'] ) ) {
+			if ( 'withdraw_media' !== $op['action'] || ! self::media_still_missing( $op['items'] ) ) {
 				return self::lifecycle_error( 'media_source_read_changed' );
 			}
 			$payload = self::operation_payload( array( 'sync_mode' => 'delete', 'source_items' => $op['items'] ) );
@@ -2094,12 +2026,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( is_wp_error( $d0 ) || ! $d0['succeeded'] ) {
 				return is_wp_error( $d0 ) ? $d0 : self::lifecycle_error( 'delete_failed' );
 			}
-			// Automatic absence repair is eventual: keep legacy uncertainty recorded,
-			// fence known writers and rescan later. Explicit exclusion keeps its stronger gate.
-			if ( ! empty( $op['legacy_unknown'] ) && 'withdraw_media' !== $op['action'] ) {
-				return self::lifecycle_error( 'legacy_writer_identity_unknown' );
-			}
-			$automatic = 'withdraw_media' === $op['action'];
 			$known = $op['old_terminal'] ?? array();
 			$unverified = $op['unverified_writers'] ?? array();
 			$progress = static function ( string $reason ) use ( &$known, &$unverified ): array {
@@ -2107,7 +2033,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			};
 			$checked = 0;
 			foreach ( $op['old'] as $key ) {
-				if ( isset( $known[ $key ] ) || ( $automatic && isset( $unverified[ $key ] ) ) ) { continue; }
+				if ( isset( $known[ $key ] ) || isset( $unverified[ $key ] ) ) { continue; }
 				if ( $checked++ >= 4 ) { return $progress( 'checking_old_writers' ); }
 				$entry = $scope['dispatches'][ $key ] ?? array();
 				if ( 'not_sent' === ( $entry['send_state'] ?? '' ) ) {
@@ -2115,11 +2041,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					continue;
 				}
 				if ( empty( $entry['run_id'] ) ) {
-					if ( $automatic ) { return $progress( self::recover_old_producer( $key, $entry ) ? 'checking_old_writers' : 'old_writer_identity_unknown' ); }
-					if ( ! empty( $entry['payload'] ) ) { self::dispatch_mutation( $entry['payload'], $key, 'old_replay', $op['id'] ); }
-					return $progress( 'old_writer_identity_unknown' );
+					return $progress( self::recover_old_producer( $key, $entry ) ? 'checking_old_writers' : 'old_writer_identity_unknown' );
 				}
-				$witness = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry, $automatic );
+				$witness = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry, true );
 				if ( is_wp_error( $witness ) ) { return $progress( $witness->get_error_code() ); }
 				if ( ! empty( $witness['exit_unverified'] ) ) {
 					$unverified[ $key ] = $witness['run_id'];
@@ -2150,7 +2074,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			foreach ( $presence['items'] as $row ) {
 				if ( $row['document_present'] || $row['stored_chunk_count'] || $row['associated_comment_document_count'] || $row['associated_comment_stored_chunk_count'] ) {
-					if ( $automatic && ! empty( $unverified ) ) {
+					if ( ! empty( $unverified ) ) {
 						// A late write landed after C1. Advance the delete identity only
 						// on positive presence evidence; the existing poll cap still applies.
 						// null makes isset(c1) false so the new phase is persisted before dispatch.
@@ -2160,52 +2084,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 			}
 			return $progress( '' ) + array( 'status' => 'completed', 'observed_at' => $presence['observed_at'] );
-		}
-
-		private static function advance_source_restore( array $op, array $scope ) {
-			foreach ( $op['items'] as $item ) {
-				if ( ! self::eligible_source( $item ) || ! self::is_enabled() ) {
-					return self::lifecycle_error( 'restore_not_indexable' );
-				}
-			}
-			if ( ! isset( $op['restore_payloads'] ) ) {
-				$presence = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_source_presence( $op['items'] );
-				if ( is_wp_error( $presence ) || ! is_bool( $presence['comments_enabled'] ?? null ) ) {
-					return self::lifecycle_error( 'comments_configuration_unknown' );
-				}
-				$payloads = self::source_restore_payloads( $op['items'], $presence['comments_enabled'] );
-				return is_wp_error( $payloads ) ? $payloads : array( 'restore_payloads' => $payloads, 'restore_comments_enabled' => $presence['comments_enabled'] );
-			}
-			// A local snapshot may predate a membership change or this upgrade. Do not resend stale text.
-			foreach ( $op['restore_payloads'] as $index => $payload ) {
-				$key = self::lifecycle_key( $op, 'restore_' . $index );
-				if ( empty( $scope['dispatches'][ $key ]['run_id'] ) && ! self::replay_still_public( $payload['input'] ) ) {
-					return self::lifecycle_error( 'restore_not_indexable' );
-				}
-				$witness = self::operation_run( $op, $scope, 'restore_' . $index, $payload );
-				if ( is_wp_error( $witness ) || ! $witness['succeeded'] ) {
-					return is_wp_error( $witness ) ? $witness : self::lifecycle_error( 'restore_failed' );
-				}
-				$result = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_restore_result( $witness['run_id'], $payload );
-				if ( is_wp_error( $result ) ) { return $result; }
-			}
-			$presence = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_source_presence( $op['items'] );
-			if ( is_wp_error( $presence ) ) {
-				return $presence;
-			}
-			if ( $op['restore_comments_enabled'] !== $presence['comments_enabled'] ) { return self::lifecycle_error( 'comments_configuration_changed' ); }
-			$comments = array();
-			foreach ( $op['restore_payloads'] as $payload ) {
-				foreach ( $payload['input']['comments'] ?? array() as $comment ) { $comments[ $comment['post_id'] ] = 1 + ( $comments[ $comment['post_id'] ] ?? 0 ); }
-			}
-			foreach ( $presence['items'] as $row ) {
-				if ( ! $row['public_document_present'] || $row['public_chunk_count'] < 1 ) {
-					return self::lifecycle_error( 'restore_public_chunks_missing' );
-				}
-				$expected_comments = $comments[ $row['source_id'] ] ?? 0;
-				if ( 'media' !== $row['source_type'] && ( $row['associated_comment_document_count'] < $expected_comments || $row['associated_comment_stored_chunk_count'] < $expected_comments ) ) { return self::lifecycle_error( 'restore_comments_missing' ); }
-			}
-			return array( 'status' => 'completed', 'reason' => '', 'observed_at' => $presence['observed_at'] );
 		}
 
 		/** Local selection and save hooks must not perform loopback I/O. Not authority to send. */
@@ -2255,64 +2133,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		private static function guest_link( array $row ): string {
 			$link = $row['link'] ?? '';
 			return is_string( $link ) && strlen( $link ) <= 2048 ? esc_url_raw( $link ) : '';
-		}
-
-		private static function guest_comment( array $row, int $parent ): ?array {
-			if ( $parent !== ( $row['post'] ?? null ) || 'approved' !== ( $row['status'] ?? null ) ) { return null; }
-			$text = self::visible_text( $row['content']['rendered'] ?? null );
-			if ( null === $text || '' === trim( $text ) ) { return null; }
-			return array( 'comment_id' => $row['id'], 'post_id' => $parent, 'comment_status' => 'approved',
-				'content_excerpt' => self::bounded_text( $text, self::MAX_DOCUMENT_CHARS ), 'url' => self::guest_link( $row ) );
-		}
-
-		private static function source_restore_payloads( array $items, bool $comments_enabled ) {
-			self::$post_document_memo = self::$guest_media = array();
-			self::prime_documents( array_column( $items, 'source_id' ) );
-			$documents = array();
-			$media = array();
-			$comments = array();
-			foreach ( $items as $item ) {
-				$source = 'media' === $item['source_type'] ? self::media_document( $item['source_id'] ) : ( self::$post_document_memo[ $item['source_id'] ] ?? null );
-				if ( ! $source || ! self::eligible_source( $item ) ) {
-					return self::lifecycle_error( 'restore_not_indexable' );
-				}
-				if ( 'media' === $item['source_type'] ) {
-					$media[] = $source;
-					continue;
-				}
-				$documents[] = $source;
-				if ( $comments_enabled ) {
-					if ( ! function_exists( 'get_comments' ) ) {
-						return self::lifecycle_error( 'comments_unavailable' );
-					}
-					$local = get_comments( array( 'post_id' => $item['source_id'], 'status' => 'approve', 'type' => 'comment', 'number' => 201 ) );
-					if ( count( $local ) + count( $comments ) + count( $documents ) > self::MANUAL_INDEX_POSTS ) { return self::lifecycle_error( 'comments_delivery_limit' ); }
-					$rows = self::guest_rows( 'comments', array_map( 'absint', array_column( $local, 'comment_ID' ) ) );
-					foreach ( $local as $comment ) {
-						if ( (int) $comment->comment_post_ID !== $item['source_id'] || ! in_array( (string) $comment->comment_approved, array( '1', 'approve', 'approved' ), true ) ) {
-							return self::lifecycle_error( 'comments_invalid' );
-						}
-						$guest = self::guest_comment( $rows[ $comment->comment_ID ] ?? array(), $item['source_id'] );
-						if ( ! $guest ) { return self::lifecycle_error( 'anonymous_read_failed' ); }
-						$comments[] = $guest + array( 'created_gmt' => $comment->comment_date_gmt );
-					}
-				}
-			}
-			if ( count( $comments ) + count( $documents ) > self::MANUAL_INDEX_POSTS ) {
-				return self::lifecycle_error( 'comments_delivery_limit' );
-			}
-			$payloads = array();
-			if ( $documents ) {
-				$payloads[] = self::operation_payload( array( 'sync_mode' => 'refresh', 'documents' => $documents, 'comments' => $comments ) );
-			}
-			if ( $media ) {
-				$payloads[] = self::operation_payload( array( 'sync_mode' => 'refresh', 'media_items' => $media ) );
-			}
-			foreach ( $payloads as $payload ) {
-				$encoded = wp_json_encode( $payload );
-				if ( ! is_string( $encoded ) || strlen( $encoded ) > 900000 ) { return self::lifecycle_error( 'restore_payload_limit' ); }
-			}
-			return $payloads;
 		}
 
 		/** Only successful WordPress attachment deletion supplies this event. */
@@ -2384,7 +2204,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! isset( $protected[ 'media:' . $id ] ) ) { $items[] = array( 'source_type' => 'media', 'source_id' => $id ); }
 			}
 			if ( $items ) {
-				$result = self::enqueue_source_operation( 'withdraw_media', $items );
+				$result = self::enqueue_media_withdrawal( $items );
 				if ( is_wp_error( $result ) ) { return $result; }
 			}
 			$buffer = self::get_buffer();

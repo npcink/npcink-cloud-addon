@@ -25,13 +25,6 @@ if ( ! function_exists( 'wp_cache_delete' ) ) {
 		return true;
 	}
 }
-if ( ! function_exists( 'get_comments' ) ) {
-	function get_comments( $args ) { return $GLOBALS['typed_public_comments'][ $args['post_id'] ] ?? array(); }
-}
-if ( ! function_exists( 'get_comment_link' ) ) {
-	function get_comment_link( $comment ) { return 'https://example.test/comment/' . $comment->comment_ID; }
-}
-
 /** Executes the REAL serialized-CAS call branch against isolated option storage. */
 class TypedOptionCAS {
  public string $posts = 'fixture_posts';
@@ -69,17 +62,13 @@ class TypedOptionCAS {
 final class TypedCloudFixture {
 	public array $runs = array();
 	public array $results = array();
-	public string $restore_result_fault = '';
 	public array $keys = array();
 	public array $sources = array();
-	public array $comment_parents = array();
 	public array $mutations = array();
 	public array $headers = array();
 	public bool $hold_producers = false;
 	public bool $lose_next = false;
 	public bool $malformed_presence = false;
-	public bool $restore_empty = false;
-	public bool $comments_enabled = false;
 	public $status_result_filter = null;
 	public int $delete_calls = 0;
 	public int $replays = 0;
@@ -109,10 +98,10 @@ final class TypedCloudFixture {
 			$rows = array();
 			foreach ( $input['source_items'] as $item ) {
 				$present = isset( $this->sources[ $item['source_type'] . ':' . $item['source_id'] ] );
-				$associated = 'media' === $item['source_type'] ? 0 : count( array_filter( $this->comment_parents, static function ( $parent ) use ( $item ) { return $parent === $item['source_id']; } ) );
+				$associated = 0;
 				$rows[] = array_merge( $item, array( 'document_present' => $present, 'stored_chunk_count' => $present ? 1 : 0, 'public_document_present' => $present, 'public_chunk_count' => $present ? 1 : 0, 'associated_comment_document_count' => $associated, 'associated_comment_stored_chunk_count' => $associated ) );
 			}
-			$result = array( 'contract_version' => 'site_knowledge_status.v1', 'coverage' => array( 'comments_enabled' => $this->comments_enabled ), 'source_presence' => array( 'status' => 'complete', 'storage_scope' => 'relational_index', 'observed_at' => gmdate( 'c' ), 'requested_count' => count( $rows ), 'items' => $this->malformed_presence ? array() : $rows ) );
+			$result = array( 'contract_version' => 'site_knowledge_status.v1', 'source_presence' => array( 'status' => 'complete', 'storage_scope' => 'relational_index', 'observed_at' => gmdate( 'c' ), 'requested_count' => count( $rows ), 'items' => $this->malformed_presence ? array() : $rows ) );
 			if ( $this->status_result_filter ) { $result = call_user_func( $this->status_result_filter, $result ); }
 			return $this->response( array( 'run_id' => 'typed-status-run', 'status' => 'succeeded', 'result' => $result ) );
 		}
@@ -131,15 +120,13 @@ final class TypedCloudFixture {
 		$this->runs[ $id ] = array( 'run_id' => $id, 'site_id' => Npcink_Cloud_Addon_Settings::get_settings()['site_id'], 'ability_name' => 'npcink-cloud/site-knowledge-sync', 'contract_version' => 'site_knowledge_sync.v1', 'idempotency_key' => $key, 'execution_kind' => 'knowledge', 'provider_id' => 'site_knowledge', 'model_id' => 'site-knowledge-managed', 'instance_id' => 'cloud-runtime', 'status' => $status, 'error_code' => null, 'finished_at' => 'succeeded' === $status ? gmdate( 'c' ) : null );
 		$count = count( $input['documents'] ?? array() ) + count( $input['media_items'] ?? array() ) + count( $input['comments'] ?? array() );
 		$sync = array( 'sync_mode' => $input['sync_mode'], 'accepted_documents' => $count, 'indexed_documents' => $count, 'unchanged_documents' => 0, 'failed_documents' => 0, 'skipped_documents' => 0, 'skipped_due_to_quota' => 0 );
-		if ( ! $delete && $this->restore_result_fault ) { $sync[ $this->restore_result_fault ] = 1; }
 		$this->results[ $id ] = array( 'run_id' => $id, 'status' => $status, 'result' => array( 'run_id' => $id, 'contract_version' => 'site_knowledge_sync.v1', 'status' => 'completed', 'sync' => $sync ) );
 		if ( $delete ) {
 			$this->delete_calls++;
-			foreach ( $input['source_items'] as $item ) { unset( $this->sources[ $item['source_type'] . ':' . $item['source_id'] ] ); if ( 'media' !== $item['source_type'] ) { $this->comment_parents = array_filter( $this->comment_parents, static function ( $parent ) use ( $item ) { return $parent !== $item['source_id']; } ); } }
-		} elseif ( 'succeeded' === $status && ! $this->restore_empty ) {
+			foreach ( $input['source_items'] as $item ) { unset( $this->sources[ $item['source_type'] . ':' . $item['source_id'] ] ); }
+		} elseif ( 'succeeded' === $status ) {
 			foreach ( $input['documents'] ?? array() as $doc ) { $this->sources[ $doc['post_type'] . ':' . $doc['post_id'] ] = true; }
 			foreach ( $input['media_items'] ?? array() as $media ) { $this->sources[ 'media:' . $media['attachment_id'] ] = true; }
-			foreach ( $input['comments'] ?? array() as $comment ) { $this->comment_parents[ $comment['comment_id'] ] = $comment['post_id']; }
 		}
 		if ( $this->lose_next ) { $this->lose_next = false; return new WP_Error( 'fixture_response_lost', 'Fixture response lost' ); }
 		return $this->response( array( 'run_id' => $id, 'idempotent_replay' => false ) );
@@ -157,38 +144,38 @@ function typed_reset( bool $fresh = true ): TypedCloudFixture {
 	$GLOBALS['typed_media_alt'] = array();
 	$GLOBALS['typed_meta_cache_enabled'] = false;
 	$GLOBALS['typed_meta_cache'] = array();
-	$GLOBALS['typed_public_comments'] = array();
 	$cloud = new TypedCloudFixture(); $cloud->queue(); return $cloud;
 }
 function typed_state(): array { return get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::MAINTENANCE_OPTION, array() ); }
 function typed_scope(): array { return typed_state()['_lifecycle']['scopes'][ Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ] ?? array(); }
 function typed_selection( string $type = 'post', int $id = 42 ): array { return array( array( 'source_type' => $type, 'source_id' => $id ) ); }
-/** Seed durable legacy operations without shipping a public manual selection API.
- * Use the real persistence boundary for races, CAS, quotas and replay tests.
- * Only missing media can reach this writer in production.
- */
-function typed_legacy_intent( string $action, $items ) {
-	if ( ! in_array( $action, array( 'exclude', 'restore' ), true ) ) {
-		throw new InvalidArgumentException( 'Not a legacy intent' );
-	}
-	$writer = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'enqueue_source_operation' );
-	if ( PHP_VERSION_ID < 80100 ) { $writer->setAccessible( true ); }
-	return $writer->invoke( null, $action, $items );
+/** A historical choice is data, never a command to reconstruct or resend. */
+function typed_frozen( string $type = 'post', int $id = 42, string $state = 'pending_delete' ): void {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$data = typed_state();
+	$scope = typed_scope() + array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => false );
+	$scope['sources'][ $type . ':' . $id ] = array( 'source_type' => $type, 'source_id' => $id, 'state' => $state, 'operation' => 'historical' );
+	$scope['operations']['historical'] = array( 'id' => 'historical', 'status' => 'pending', 'action' => 'restore_pending' === $state ? 'restore' : 'exclude', 'polls' => 0, 'items' => typed_selection( $type, $id ) );
+	$data['_lifecycle']['scopes'][ $b::lifecycle_scope() ] = $scope;
+	update_option( $b::MAINTENANCE_OPTION, $data );
+}
+function typed_remove(): void {
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_deleted_attachment( 598, (object) array( 'post_type' => 'attachment' ) );
 }
 function typed_tick( int $count = 1 ): void { for ( $i = 0; $i < $count; $i++ ) { Npcink_Cloud_Site_Knowledge_Change_Bridge::process_source_operations(); } }
-/** Exercise the durable dispatch layer with a pre-retirement writer already in flight. */
-function typed_historical_writer() {
-	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
-	$doc = $bridge::public_source( array( 'source_type' => 'post', 'source_id' => 42 ) );
+/** Exercise receipt recovery through a real, eligible media writer. */
+function typed_media_writer() {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	if ( ! isset( $GLOBALS['maca_posts'][599] ) ) { typed_image( 599 ); }
+	$doc = $b::public_source( typed_selection( 'media', 599 )[0] );
 	if ( ! $doc ) { return new WP_Error( 'not_public' ); }
-	return $bridge::dispatch_mutation( array(
+	return $b::dispatch_mutation( array(
 		'ability_name' => 'npcink-cloud/site-knowledge-sync', 'contract_version' => 'site_knowledge_sync.v1',
 		'execution_pattern' => 'whole_run_offload', 'data_classification' => 'public_site_content', 'storage_mode' => 'result_only',
-		'input' => array( 'contract_version' => 'site_knowledge_sync.v1', 'sync_mode' => 'refresh', 'post_ids' => array( 42 ),
-			'documents' => array( $doc ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ),
+		'input' => array( 'contract_version' => 'site_knowledge_sync.v1', 'sync_mode' => 'refresh',
+			'media_items' => array( $doc ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ),
 	) );
 }
-
 function typed_image( int $id = 501, int $parent = 42 ): void {
 	maca_add_public_post_fixture( $id, 'attachment' );
 	$post = $GLOBALS['maca_posts'][ $id ]; $post->post_status = 'inherit'; $post->post_parent = $parent; $post->post_mime_type = 'image/jpeg';
@@ -196,122 +183,11 @@ function typed_image( int $id = 501, int $parent = 42 ): void {
 	$GLOBALS['typed_media_alt'][ $id ] = 'A public landscape';
 }
 
-// K03-02: aggregate quota usage is independent of the exact selected source's fresh presence.
-foreach ( array( 'usage_down_target_present', 'usage_flat_target_absent' ) as $case ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-	$cloud->sources = array( 'post:42' => true, 'page:43' => true );
-	$usage = 10; $observations = array();
-	$cloud->status_result_filter = static function ( array $result ) use ( &$usage, &$observations ): array {
-		$result['coverage']['quota'] = array( 'indexed_documents' => $usage, 'indexed_chunks' => 2 * $usage, 'max_indexed_documents_per_site' => 100 );
-		$observations[] = array( 'usage' => $result['coverage']['quota']['indexed_documents'], 'presence' => $result['source_presence'] );
-		return $result;
-	};
-	$before = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_source_presence( typed_selection() );
-	maca_assert( ! is_wp_error( $before ) && true === $before['items']['post:42']['document_present'] && 10 === end( $observations )['usage'], 'K03-02 baseline: selected target is present with aggregate indexed usage 10.' );
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick();
-	if ( 'usage_down_target_present' === $case ) { $usage = 5; $cloud->sources['post:42'] = true; }
-	typed_tick( 4 );
-	$operation = end( typed_scope()['operations'] ); $run = end( $cloud->runs ); $observed = end( $observations );
-	maca_assert( 1 === $cloud->delete_calls && 'succeeded' === $run['status'] && 'knowledge' === $run['execution_kind'] && 'site_knowledge' === $run['provider_id'] && 'site-knowledge-managed' === $run['model_id'] && 'cloud-runtime' === $run['instance_id'] && isset( $cloud->sources['page:43'] ), 'K03-02 both directions retain one successful known executor and an untouched neighbor.' );
-	if ( 'usage_down_target_present' === $case ) {
-		maca_assert( 5 === $observed['usage'] && true === $observed['presence']['items'][0]['document_present'] && 'complete' === $observed['presence']['status'] && 'relational_index' === $observed['presence']['storage_scope'], 'K03-02 falling usage fixture still reports complete fresh target presence.' );
-		maca_assert( 'pending_delete' === typed_scope()['sources']['post:42']['state'] && 'pending' === $operation['status'] && 'cloud_site_knowledge_source_still_present' === $operation['reason'], 'K03-02 usage decrease cannot complete exclusion while fresh target presence remains.' );
-	} else {
-		maca_assert( 10 === $observed['usage'] && false === $observed['presence']['items'][0]['document_present'] && 0 === $observed['presence']['items'][0]['stored_chunk_count'] && 'complete' === $observed['presence']['status'], 'K03-02 unchanged usage fixture reports complete fresh target absence.' );
-		maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'] && 'completed' === $operation['status'], 'K03-02 unchanged usage cannot block exclusion after a successful known executor and fresh target absence.' );
-	}
-}
-
-// Cloud821 and the real restore-comments-contract receipt place this bool in data.result.coverage.
-foreach ( array( false, true ) as $comments_enabled ) {
-	$cloud = typed_reset(); $cloud->comments_enabled = $comments_enabled;
-	$cloud->status_result_filter = static function ( array $result ) use ( $comments_enabled ): array {
-		$result['comments_enabled'] = ! $comments_enabled; // A misplaced legacy field must not override coverage.
-		return $result;
-	};
-	$presence = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_source_presence( typed_selection() );
-	maca_assert( ! is_wp_error( $presence ) && $comments_enabled === $presence['comments_enabled'], 'Coverage contract: fresh presence reads the exact bool from data.result.coverage, ignoring a conflicting top-level field.' );
-}
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image(); $cloud->comments_enabled = true;
-typed_legacy_intent( 'exclude', typed_selection( 'media', 501 ) ); typed_tick( 5 );
-typed_legacy_intent( 'restore', typed_selection( 'media', 501 ) ); typed_tick( 7 );
-$input = end( $cloud->mutations )['input'];
-maca_assert( ! isset( typed_scope()['sources']['media:501'] ) && isset( $cloud->sources['media:501'] ) && 501 === $input['media_items'][0]['attachment_id'] && empty( $input['documents'] ) && empty( $input['comments'] ), 'Coverage contract: comments-enabled Cloud envelope allows explicit media restore to finish using media_items only.' );
-
-foreach ( array( 'missing_coverage', 'missing_flag', 'root_only', 'scalar_coverage', 'null', 'zero', 'one', 'string_true', 'string_false', 'array' ) as $fault ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 5 );
-	$cloud->status_result_filter = static function ( array $result ) use ( $fault ): array {
-		if ( 'missing_coverage' === $fault || 'root_only' === $fault ) { unset( $result['coverage'] ); }
-		elseif ( 'missing_flag' === $fault ) { $result['coverage'] = array(); }
-		elseif ( 'scalar_coverage' === $fault ) { $result['coverage'] = 'invalid'; }
-		else { $values = array( 'null' => null, 'zero' => 0, 'one' => 1, 'string_true' => 'true', 'string_false' => 'false', 'array' => array() ); $result['coverage']['comments_enabled'] = $values[ $fault ]; }
-		if ( 'root_only' === $fault ) { $result['comments_enabled'] = true; }
-		return $result;
-	};
-	$mutations = count( $cloud->mutations );
-	typed_legacy_intent( 'restore', typed_selection() ); typed_tick( 3 );
-	$operation = end( typed_scope()['operations'] );
-	maca_assert( 'restore_pending' === typed_scope()['sources']['post:42']['state'] && 'cloud_site_knowledge_comments_configuration_unknown' === $operation['reason'] && count( $cloud->mutations ) === $mutations, 'Coverage contract: ' . $fault . ' remains unknown and blocks restore without defaulting false or dispatching.' );
-}
 
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
 foreach ( array( array(), 'all', array( array( 'source_type' => 'text', 'source_id' => 42 ) ), array( array( 'source_type' => 'post', 'source_id' => '42' ) ), array( array( 'source_type' => 'post', 'source_id' => true ) ), array( array( 'source_type' => 'post', 'source_id' => -42 ) ), array( array( 'source_type' => 'post', 'source_id' => 42, 'site_id' => 'other' ) ), array_fill( 0, 101, typed_selection()[0] ) ) as $invalid ) {
-	$result = typed_legacy_intent( 'exclude', $invalid );
+	$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::normalize_source_selection( $invalid );
 	maca_assert( is_wp_error( $result ) && 0 === count( $cloud->mutations ), 'K01-02 strict selectors fail before dispatch, including pre-dedup overflow.' );
-}
-$cloud->sources = array( 'post:42' => true, 'media:42' => true, 'page:43' => true );
-$request = typed_legacy_intent( 'exclude', typed_selection() );
-maca_assert( ! is_wp_error( $request ) && 'pending_delete' === typed_scope()['sources']['post:42']['state'] && ! $cloud->mutations, 'K02-01 pending is CAS-durable before any HTTP.' );
-typed_tick( 4 );
-maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'] && ! isset( $cloud->sources['post:42'] ) && isset( $cloud->sources['media:42'], $cloud->sources['page:43'] ), 'ST-01 typed fresh absence plus successful known run transitions to excluded; mock sentinels survive.' );
-$delete_input = $cloud->mutations[0]['input'];
-maca_assert( array( 'source_items', 'contract_version', 'write_posture', 'direct_wordpress_write', 'sync_mode' ) === array_values( array_intersect( array( 'source_items', 'contract_version', 'write_posture', 'direct_wordpress_write', 'sync_mode' ), array_keys( $delete_input ) ) ) && ! isset( $delete_input['post_ids'], $delete_input['documents'] ), 'K01-04 typed deletion sends no broad legacy selectors.' );
-$overlap = typed_legacy_intent( 'exclude', typed_selection() );
-maca_assert( is_wp_error( $overlap ), 'K02-06 overlap cannot create another approval or widen scope.' );
-$restore = typed_legacy_intent( 'restore', typed_selection() );
-maca_assert( ! is_wp_error( $restore ) && 'restore_pending' === typed_scope()['sources']['post:42']['state'], 'ST-03 explicit restore retains suppression until fresh public chunks.' );
-typed_tick( 7 );
-maca_assert( ! isset( typed_scope()['sources']['post:42'] ) && isset( $cloud->sources['post:42'] ), 'ST-03 restore completes only after successful refresh and fresh public document/chunks.' );
-
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-$cloud->hold_producers = true;
-typed_historical_writer();
-$old_id = array_key_first( $cloud->runs );
-typed_legacy_intent( 'exclude', typed_selection() );
-typed_tick( 3 );
-maca_assert( 1 === $cloud->delete_calls && 'pending_delete' === typed_scope()['sources']['post:42']['state'], 'K02-02 old running writer stays pending after D0.' );
-$cloud->sources['post:42'] = true;
-$cloud->runs[ $old_id ]['status'] = 'succeeded'; $cloud->runs[ $old_id ]['finished_at'] = gmdate( 'c' );
-typed_tick( 1 );
-$cloud->lose_next = true; typed_tick( 1 ); typed_tick( 7 );
-maca_assert( 2 === $cloud->delete_calls && $cloud->replays >= 1 && 'excluded' === typed_scope()['sources']['post:42']['state'] && ! isset( $cloud->sources['post:42'] ), 'K02-03/04 old writer reinserts, one distinct C1 really deletes; lost C1 response replays same run without C2.' );
-$delete_keys = array();
-foreach ( typed_scope()['dispatches'] as $key => $entry ) { if ( 'exclude' === $entry['purpose'] ) { $delete_keys[] = $key; } }
-maca_assert( count( $delete_keys ) === 2 && $delete_keys[0] !== $delete_keys[1], 'K02-03 D0 and C1 use stable distinct keys over the same approved selection.' );
-
-foreach ( array( 'runtime.operator_stale_running_failed', 'runtime.repair.auto_fail_stale_running', 'runtime.cancelled', 'unknown.failure', 'site_knowledge.looks_plausible_but_unknown' ) as $error ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); $cloud->hold_producers = true;
-	typed_historical_writer();
-	$old_id = array_key_first( $cloud->runs ); $cloud->runs[ $old_id ]['status'] = 'failed'; $cloud->runs[ $old_id ]['error_code'] = $error; $cloud->runs[ $old_id ]['finished_at'] = gmdate( 'c' );
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 5 );
-	maca_assert( 'pending_delete' === typed_scope()['sources']['post:42']['state'] && 1 === $cloud->delete_calls, 'K02-05 ' . $error . ' is not a product writer fence, despite generic executor fields.' );
-}
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); $cloud->hold_producers = true;
-typed_historical_writer();
-$old_id = array_key_first( $cloud->runs ); $cloud->runs[ $old_id ]['status'] = 'failed'; $cloud->runs[ $old_id ]['error_code'] = 'site_knowledge.zilliz_upsert_failed'; $cloud->runs[ $old_id ]['finished_at'] = gmdate( 'c' );
-typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 8 );
-maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'] && 2 === $cloud->delete_calls, 'K02-05 whitelisted normal executor failure can leave partial writes; still requires C1.' );
-
-foreach ( array( 'malformed', 'restore_empty', 'legacy' ) as $condition ) {
-	$cloud = typed_reset( 'legacy' !== $condition ); maca_add_public_post_fixture( 42 );
-	$cloud->malformed_presence = 'malformed' === $condition;
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 5 );
-	if ( 'restore_empty' === $condition ) {
-		$cloud->restore_empty = true;
-		typed_legacy_intent( 'restore', typed_selection() ); typed_tick( 7 );
-	}
-	maca_assert( 'excluded' !== typed_scope()['sources']['post:42']['state'] && isset( typed_scope()['sources']['post:42'] ), 'K03-03/ST-04 ' . $condition . ' does not clear suppression from cache, terminal status or an empty buffer.' );
 }
 
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
@@ -345,32 +221,6 @@ maca_assert( $before_cleanup === typed_state(), 'K02-06 disconnect cleanup retai
 unset( $GLOBALS['wpdb'] );
 
 
-// Restoration cannot be inferred from pre-existing rows plus a successful but partial run.
-foreach ( array( 'failed_documents', 'skipped_documents', 'skipped_due_to_quota' ) as $fault ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 4 );
-	$cloud->sources['post:42'] = true;
-	$cloud->restore_result_fault = $fault;
-	typed_legacy_intent( 'restore', typed_selection() ); typed_tick( 7 );
-	maca_assert( 'restore_pending' === typed_scope()['sources']['post:42']['state'], 'ST-04 ' . $fault . ' keeps suppression even with fresh public rows and succeeded run.' );
-}
-
-// Every executor identity field matters, independently of a terminal label.
-foreach ( array( 'run_id', 'site_id', 'ability_name', 'contract_version', 'idempotency_key', 'execution_kind', 'provider_id', 'model_id', 'instance_id', 'finished_at' ) as $field ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-	typed_historical_writer();
-	$entry = reset( typed_scope()['dispatches'] );
-	$cloud->runs[ $entry['run_id'] ][ $field ] = 'wrong';
-	maca_assert( is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry ) ), 'K02-05 mismatched writer ' . $field . ' cannot certify quiescence.' );
-}
-
-// Claim->intent->send interleave: pending wins before the HTTP linearization point.
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-$GLOBALS['wpdb']->after_update = static function () { typed_legacy_intent( 'exclude', typed_selection() ); };
-$result = typed_historical_writer();
-maca_assert( is_wp_error( $result ) && ! $cloud->mutations && 'pending_delete' === typed_scope()['sources']['post:42']['state'] && empty( typed_state()['_lifecycle']['owner'] ), 'K02-01 concurrent intent after claim suppresses HTTP and releases only a proven unsent owner.' );
-typed_tick( 5 );
-maca_assert( 'excluded' === typed_scope()['sources']['post:42']['state'], 'ST-02 positively unsent producer is not replayed as a new writer.' );
 
 // Only the two real Toolbox media projections remain. Never trust supplied WP fields.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
@@ -386,46 +236,28 @@ maca_assert( 'Landscape' === ( $item['visual_summary'] ?? '' ) && 501 === $item[
 
 // Toolbox/public facade and alternate document spellings share the final suppression guard.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
-typed_legacy_intent( 'exclude', array_merge( typed_selection(), typed_selection( 'media', 501 ) ) );
+typed_frozen();
 $payload_builder = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'operation_payload' ); $payload_builder->setAccessible( true );
 $payload = $payload_builder->invoke( null, array( 'sync_mode' => 'refresh', 'post_ids' => array( '42', '501' ), 'documents' => array( array( 'post_id' => 501, 'source_type' => 'media', 'title' => 'Excluded image' ), array( 'post_id' => 42, 'comment_id' => 3, 'comment_status' => 'approved', 'content_excerpt' => 'Excluded parent comment' ), array( 'post_id' => 42, 'post_type' => 'post', 'content_excerpt' => 'Excluded post' ) ) ) );
 $refused = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::handle_toolbox_request( null, $payload, 'npcink-cloud/site-knowledge-sync', 'site_knowledge_sync.v1' );
 maca_assert( is_wp_error( $refused ) && ! $cloud->mutations, 'K02-01 public Toolbox facade refuses misplaced image/comment documents and numeric-string selectors before dispatch.' );
 
-// Credential namespace switch neither transfers suppression nor erases old writer records.
-$old_scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
-$old_records = typed_scope();
-$settings = Npcink_Cloud_Addon_Settings::get_settings();
-$settings['site_id'] = 'site_other'; Npcink_Cloud_Addon_Settings::write_settings( $settings );
-maca_assert( $old_scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() && ! Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'] && $old_records === typed_state()['_lifecycle']['scopes'][ $old_scope ], 'K02-06 switched site gets no old tombstone and retains the entire old credential namespace.' );
-
-// Many known old runs are checked in bounded groups before one compensation.
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); $cloud->hold_producers = true;
-for ( $i = 0; $i < 9; $i++ ) { $GLOBALS['maca_posts'][42]->post_content = 'Old writer ' . $i; typed_historical_writer(); }
-foreach ( $cloud->runs as &$run ) { $run['status'] = 'succeeded'; $run['finished_at'] = gmdate( 'c' ); } unset( $run );
-typed_legacy_intent( 'exclude', typed_selection() );
-typed_tick( 2 );
-$op = reset( typed_scope()['operations'] );
-maca_assert( 4 === count( $op['old_terminal'] ) && 1 === $cloud->delete_calls, 'K02-05 first observation persists at most four old terminal witnesses without premature C1.' );
-typed_tick( 8 );
-maca_assert( 2 === $cloud->delete_calls && 'excluded' === typed_scope()['sources']['post:42']['state'], 'K02-05 all nine old writers finish before one distinct compensation.' );
-
-// Poll budget is a stopping bound, never authority to discard an unknown writer.
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); $cloud->hold_producers = true;
-typed_historical_writer();
-$old_entry = reset( typed_scope()['dispatches'] );
-typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 125 );
-$op = reset( typed_scope()['operations'] );
-maca_assert( 'blocked' === $op['status'] && $old_entry === typed_scope()['dispatches'][ $old_entry['key'] ] && 'pending_delete' === typed_scope()['sources']['post:42']['state'] && 1 === $cloud->delete_calls, 'K02-02 exhaustion preserves run ID, exact payload/key and suppression without C2.' );
+// Known writers require multiple bounded checks before compensation.
+$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image( 599 );
+for ( $i = 0; $i < 9; $i++ ) { $GLOBALS['typed_media_alt'][599] = 'Old writer ' . $i; typed_media_writer(); }
+typed_remove(); typed_tick( 2 );
+maca_assert( 1 === $cloud->delete_calls && isset( typed_scope()['sources']['media:598'] ), 'Do not compensate until every producer is accounted for.' );
+typed_tick( 9 );
+maca_assert( 2 === $cloud->delete_calls && ! isset( typed_scope()['sources']['media:598'] ), 'One compensation after all nine receipts and fresh absence.' );
 
 // Pressure retirement: >500 actual distinct producer dispatches, preserving unresolved early writer.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-$cloud->hold_producers = true; typed_historical_writer();
+$cloud->hold_producers = true; typed_media_writer();
 $unknown = reset( typed_scope()['dispatches'] ); $cloud->hold_producers = false;
 $first_retired = null; $max_bytes = 0;
 for ( $i = 0; $i < 520; $i++ ) {
-	$GLOBALS['maca_posts'][42]->post_content = 'Continuous delivery ' . $i;
-	$result = typed_historical_writer();
+	$GLOBALS['typed_media_alt'][599] = 'Continuous delivery ' . $i;
+	$result = typed_media_writer();
 	maca_assert( ! is_wp_error( $result ), 'Lifetime: actual producer dispatch succeeds at sequence ' . $i );
 	if ( 0 === $i ) { $entries = typed_scope()['dispatches']; $first_retired = end( $entries ); $first_retired_payload = end( $cloud->mutations ); maca_assert( ! isset( $first_retired['payload'] ) && isset( $first_retired['run_id'], $first_retired['fingerprint'] ), 'Lifetime: accepted writers retain identity and fingerprint without duplicating long bodies.' ); }
 	$max_bytes = max( $max_bytes, strlen( serialize( typed_state() ) ) );
@@ -436,37 +268,17 @@ $before_replay = count( $cloud->mutations );
 $result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $first_retired_payload );
 maca_assert( ! is_wp_error( $result ) && $cloud->replays === 1 && count( $cloud->mutations ) === $before_replay && end( typed_scope()['dispatches'] )['key'] === $first_retired['key'], 'Lifetime: retired identical producer reuses exact deterministic key, Cloud replay causes no new execution.' );
 
-// >100 actual completed delete/restore cycles: no permanent operation cap, no old-run reuse after restore.
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-for ( $i = 0; $i < 105; $i++ ) {
-	$delete = typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 5 );
-	$restore = typed_legacy_intent( 'restore', typed_selection() ); typed_tick( 6 );
-	maca_assert( ! is_wp_error( $delete ) && ! is_wp_error( $restore ) && ! isset( typed_scope()['sources']['post:42'] ), 'Lifetime: completed exclude/restore cycle succeeds at sequence ' . $i );
+// Completed media removals cannot consume all 100 pending-operation slots.
+$cloud = typed_reset();
+for ( $id = 1; $id <= 105; ++$id ) {
+	Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_deleted_attachment( $id, (object) array( 'post_type' => 'attachment' ) );
+	typed_tick( 3 );
 }
-maca_assert( count( typed_scope()['operations'] ) === 1 && count( typed_scope()['dispatches'] ) <= 1 && 105 === $cloud->delete_calls, 'Lifetime: >100 operations retire completed intent/payload history while tombstones govern the next approval.' );
-fwrite( STDOUT, '[metric] operation_lifetime=' . json_encode( array( 'cycles' => 105, 'actual_mutations' => count( $cloud->mutations ), 'retained_operations' => count( typed_scope()['operations'] ), 'retained_dispatches' => count( typed_scope()['dispatches'] ), 'serialized_bytes' => strlen( serialize( typed_state() ) ) ) ) . PHP_EOL );
-$before_producer = count( $cloud->mutations ); typed_historical_writer();
-$key_after_restore = end( typed_scope()['dispatches'] )['key'];
-typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 7 );
-typed_legacy_intent( 'restore', typed_selection() ); typed_tick( 7 );
-typed_historical_writer();
-maca_assert( $key_after_restore !== end( typed_scope()['dispatches'] )['key'] && count( $cloud->mutations ) > $before_producer + 3, 'Lifetime: completed restore explicitly advances producer generation, preventing reuse of a pre-delete success.' );
-unset( $GLOBALS['wpdb'] );
-
-
-$cloud = typed_reset(); maca_add_public_post_fixture( 42, 'page' ); $cloud->comments_enabled = true;
-$GLOBALS['typed_public_comments'][42] = array( (object) array( 'comment_ID' => 9, 'comment_post_ID' => 42, 'comment_approved' => '1', 'comment_content' => 'Approved public comment', 'comment_date_gmt' => '2026-10-25 00:00:00', 'comment_author_email' => 'private@example.test' ) );
-typed_legacy_intent( 'exclude', typed_selection( 'page' ) ); typed_tick( 5 );
-typed_legacy_intent( 'restore', typed_selection( 'page' ) ); typed_tick( 7 );
-$input = end( $cloud->mutations )['input'];
-maca_assert( ! isset( typed_scope()['sources']['page:42'] ) && 'page' === $input['documents'][0]['post_type'] && 42 === $input['comments'][0]['post_id'] && ! isset( $input['comments'][0]['comment_author_email'] ) && 42 === $cloud->comment_parents[9], 'K01-08 restore retains real page type and approved comment association without private author fields.' );
-$completed = end( typed_scope()['operations'] ); $completed_entry = end( typed_scope()['dispatches'] );
-maca_assert( ! isset( $completed['restore_payloads'], $completed_entry['payload'] ) && isset( $completed_entry['fingerprint'], $completed_entry['key'], $completed_entry['run_id'] ), 'Lifetime: completed restore immediately drops body snapshots and preserves minimal replay evidence.' );
-
+maca_assert( 105 === $cloud->delete_calls && ! typed_scope()['sources'] && 1 === count( typed_scope()['operations'] ), 'Completed withdrawals retire without losing a later removal.' );
 // Full and operation references protect terminal writers from pressure collection too.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-for ( $i = 0; $i < 399; $i++ ) { $GLOBALS['maca_posts'][42]->post_content = 'Protected writer ' . $i; typed_historical_writer(); }
-typed_legacy_intent( 'exclude', typed_selection() );
+for ( $i = 0; $i < 399; $i++ ) { $GLOBALS['typed_media_alt'][599] = 'Protected writer ' . $i; typed_media_writer(); }
+typed_remove();
 $protected = typed_scope()['dispatches'];
 typed_tick( 1 );
 maca_assert( count( typed_scope()['dispatches'] ) === 400 && array_intersect_key( typed_scope()['dispatches'], $protected ) === $protected, 'Lifetime: active operation protects all 399 old terminal producer envelopes from pressure retirement.' );
@@ -475,7 +287,8 @@ maca_assert( count( typed_scope()['dispatches'] ) === 400 && array_intersect_key
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); $cloud->hold_producers = true;
 $large = str_repeat( 'x', 700000 ); $accepted = 0; $blocked = false;
 for ( $i = 0; $i < 8; $i++ ) {
-	$payload = $payload_builder->invoke( null, array( 'sync_mode' => 'refresh', 'documents' => array( array( 'post_id' => 42, 'post_type' => 'post', 'post_status' => 'publish', 'content_excerpt' => $large . $i ) ) ) );
+	typed_image( 599 );
+	$payload = $payload_builder->invoke( null, array( 'sync_mode' => 'refresh', 'media_items' => array( Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( typed_selection( 'media', 599 )[0] ) + array( 'visual_summary' => $large . $i ) ) ) );
 	$cloud->lose_next = true;
 	$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload );
 	if ( count( $cloud->mutations ) === $accepted ) { $blocked = true; break; }
@@ -510,7 +323,7 @@ unset( $GLOBALS['wpdb'] );
 
 
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-typed_legacy_intent( 'exclude', typed_selection() );
+typed_frozen();
 update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
 $result = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'start' );
 maca_assert( is_wp_error( $result ) && array() === maca_legacy_full_cursor() && ! $cloud->mutations, 'REG-01 pending intent prevents a new full snapshot/clear in the same serialized CAS.' );
@@ -613,70 +426,28 @@ unset( $GLOBALS['wpdb'] );
 foreach ( array( 'pending_delete', 'excluded', 'restore_pending' ) as $state ) {
 	$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); maca_add_public_post_fixture( 43, 'page' ); typed_image(); typed_image( 502 );
 	$cloud->sources = array( 'post:42' => true, 'page:43' => true, 'media:501' => true, 'media:502' => true );
-	typed_legacy_intent( 'exclude', typed_selection( 'media', 501 ) );
-	if ( 'pending_delete' !== $state ) { typed_tick( 4 ); }
-	if ( 'restore_pending' === $state ) { typed_legacy_intent( 'restore', typed_selection( 'media', 501 ) ); }
-	maca_assert( $state === typed_scope()['sources']['media:501']['state'], 'G1 persisted legacy intent establishes media ' . $state . ' without fabricating lifecycle state.' );
+	typed_frozen( 'media', 501, $state );
+	$before = typed_state(); typed_tick( 3 );
+	maca_assert( typed_state() === $before && ! $cloud->mutations, 'Never advance a historical selection: ' . $state );
 	$builder = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'operation_payload' ); $builder->setAccessible( true );
 	$payload = $builder->invoke( null, array( 'sync_mode' => 'refresh', 'media_items' => array( Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( typed_selection( 'media', 501 )[0] ), Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( typed_selection( 'media', 502 )[0] ) ) ) );
 	$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload );
 	maca_assert( ! is_wp_error( $result ) && array( 502 ) === array_column( end( $cloud->mutations )['input']['media_items'], 'attachment_id' ) && $state === typed_scope()['sources']['media:501']['state'], 'G1 final guarded producer omits ' . $state . ' media even when the caller supplies a stale mixed payload.' );
 }
 
-// G2: errors after a possible send are not evidence of not_sent or a new replay identity.
-foreach ( array( 'http4xx', 'timeout', 'parse' ) as $fault ) {
-	foreach ( array( false, true ) as $known_run ) {
-		$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-		$cloud->hold_producers = true; $cloud->lose_next = ! $known_run;
-		typed_historical_writer();
-		$entry = reset( typed_scope()['dispatches'] ); $run_id = $cloud->keys[ $entry['key'] ];
-		maca_assert( ( $known_run ? 'accepted' : 'uncertain' ) === $entry['send_state'] && $known_run === isset( $entry['run_id'] ), 'G2 ' . $fault . ' starts with the actual ' . ( $known_run ? 'known' : 'unknown' ) . ' run identity, never a fabricated ID.' );
-		$error = 'timeout' === $fault ? new WP_Error( 'http_request_failed', 'cURL error 28: fixture timeout' ) : array( 'response' => array( 'code' => 'http4xx' === $fault ? 400 : 200 ), 'body' => 'http4xx' === $fault ? wp_json_encode( array( 'status' => 'error', 'error_code' => 'runtime.fixture_rejected' ) ) : '{malformed' );
-		$failed_calls = array(); $reply = null;
-		$reply = static function ( $url, $args ) use ( $cloud, $entry, $run_id, $known_run, $error, &$failed_calls, &$reply ) {
-			$matches = $known_run ? ( 'GET' === $args['method'] && basename( $url ) === $run_id ) : ( 'POST' === $args['method'] && ( $args['headers']['Idempotency-Key'] ?? '' ) === $entry['key'] );
-			if ( $matches ) { $failed_calls[] = array( 'url' => $url, 'args' => $args ); $result = $error; }
-			else { $result = $cloud->request( $url, $args ); }
-			$GLOBALS['maca_http_response_queue'] = array( $reply );
-			return $result;
-		};
-		$GLOBALS['maca_http_response_queue'] = array( $reply );
-		typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 5 );
-		$scope = typed_scope(); $op = end( $scope['operations'] );
-		maca_assert( count( $failed_calls ) >= 2 && 'pending' === $op['status'] && 'pending_delete' === $scope['sources']['post:42']['state'] && $entry === $scope['dispatches'][ $entry['key'] ], 'G2 repeated ' . $fault . ' retains pending plus exact original run/key/payload/send_state for ' . ( $known_run ? 'known-run reads' : 'uncertain execute replay' ) . '.' );
-		maca_assert( array( $entry['key'] ) === $op['old'] && ! isset( $op['c1'] ) && 2 === count( $scope['dispatches'] ) && 1 === $cloud->delete_calls && 2 === count( $cloud->mutations ) && $run_id === $cloud->keys[ $entry['key'] ], 'G2 ' . $fault . ' creates only D0, no replacement producer key, C1 or C2 while the old writer is unresolved.' );
-		foreach ( $failed_calls as $call ) {
-			maca_assert( $known_run ? 'GET' === $call['args']['method'] : ( $entry['key'] === $call['args']['headers']['Idempotency-Key'] && $entry['payload'] === json_decode( $call['args']['body'], true ) ), 'G2 ' . $fault . ' uses the original known-run read or byte-equivalent immutable execute payload/key.' );
-		}
-	}
-}
-
-// G3: a usable summary transient is not a substitute for a fresh typed status read.
-foreach ( array( 'present', 'missing', 'unknown' ) as $fresh_state ) {
-	$cloud = typed_reset(); maca_add_public_post_fixture( 42 );
-	typed_legacy_intent( 'exclude', typed_selection() ); typed_tick();
-	if ( 'present' === $fresh_state ) { $cloud->sources['post:42'] = true; }
-	$cache_method = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::class, 'status_cache_key' ); $cache_method->setAccessible( true ); $cache_key = $cache_method->invoke( null );
-	$absent = array( 'source_type' => 'post', 'source_id' => 42, 'document_present' => false, 'public_document_present' => false, 'stored_chunk_count' => 0, 'public_chunk_count' => 0, 'associated_comment_document_count' => 0, 'associated_comment_stored_chunk_count' => 0 );
-	$cached = array( 'available' => true, 'fresh_until' => gmdate( 'c', time() + 600 ), 'indexed_documents' => 0, 'indexed_post_ids' => array(), 'items' => array( 'post:42' => $absent ), 'observed_at' => gmdate( 'c' ), 'comments_enabled' => false, 'source_presence' => array( 'status' => 'complete', 'storage_scope' => 'relational_index', 'requested_count' => 1, 'observed_at' => gmdate( 'c' ), 'items' => array( $absent ) ) );
-	set_transient( $cache_key, $cached, 600 );
-	maca_assert( ! Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()['stale'], 'G3 misleading absence/usage-zero summary is actually available, not ignored merely because it expired.' );
+// A cached summary cannot confirm the removal of a selected attachment.
+foreach ( array( 'present', 'incomplete' ) as $fault ) {
+	$cloud = typed_reset(); typed_remove(); typed_tick();
 	$reads = 0;
-	$cloud->status_result_filter = static function ( array $result ) use ( $fresh_state, &$reads ): array {
-		$reads++;
-		if ( 'missing' === $fresh_state ) { $result['source_presence']['items'] = array(); }
-		if ( 'unknown' === $fresh_state ) { $result['source_presence']['status'] = 'unknown'; }
+	$cloud->status_result_filter = static function ( $result ) use ( $fault, &$reads ) {
+		++$reads;
+		if ( 'present' === $fault ) { $result['source_presence']['items'][0]['document_present'] = true; }
+		else { $result['source_presence']['items'] = array(); }
 		return $result;
 	};
-	$before = count( $GLOBALS['maca_http_requests'] ); typed_tick( 3 );
-	$fresh_requests = array_values( array_filter( array_slice( $GLOBALS['maca_http_requests'], $before ), static function ( $request ) { $payload = json_decode( $request['args']['body'] ?? '', true ); return 'site_knowledge_status.v1' === ( $payload['contract_version'] ?? '' ) && typed_selection() === ( $payload['input']['source_items'] ?? null ); } ) );
-	$op = end( typed_scope()['operations'] );
-	maca_assert( 3 === $reads && 3 === count( $fresh_requests ) && $cached === get_transient( $cache_key ), 'G3 each reconciliation performs a real typed status transport call with the exact selector despite the unchanged summary transient: ' . $fresh_state . '.' );
-	maca_assert( 'pending_delete' === typed_scope()['sources']['post:42']['state'] && 'pending' === $op['status'] && ( 'present' === $fresh_state ? 'cloud_site_knowledge_source_still_present' : 'cloud_site_knowledge_presence_incomplete' ) === $op['reason'], 'G3 fresh ' . $fresh_state . ' evidence wins over cached absence and usage-zero; summary cannot release suppression.' );
+	typed_tick( 3 );
+	maca_assert( 3 === $reads && isset( typed_scope()['sources']['media:598'] ), 'Only a complete fresh absence releases the attachment.' );
 }
-unset( $GLOBALS['wpdb'] );
-
-
 // Media deletion and missed-notification recovery use real connector/CAS code with isolated SQL/Cloud doubles.
 final class MediaSourceSQL extends TypedOptionCAS {
 	public function update( $table, $values, $where, $formats, $where_formats ): int {
@@ -760,8 +531,7 @@ foreach ( array( 'unverified', 'other_site', 'blocked' ) as $inactive ) {
 
 // Paused restores must not spend polls or starve a later cleanup operation.
 $cloud = media_reset(); maca_add_public_post_fixture( 42 ); typed_image();
-typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 7 );
-typed_legacy_intent( 'restore', typed_selection() );
+typed_frozen( 'post', 42, 'restore_pending' );
 $restore = reset( typed_scope()['operations'] );
 $removed = clone $GLOBALS['maca_posts'][501]; $cloud->sources['media:501'] = true;
 unset( $GLOBALS['maca_posts'][501] );
@@ -770,11 +540,8 @@ maca_set_site_knowledge_delivery_enabled( false );
 for ( $i = 0; $i < 8; $i++ ) { Npcink_Cloud_Site_Knowledge_Change_Bridge::sync_schedule(); maca_run_site_knowledge_flush(); }
 $paused = typed_scope()['operations'][$restore['id']];
 maca_assert( 'pending' === $paused['status'] && $restore['polls'] === $paused['polls'] && ! isset( $cloud->sources['media:501'] ) && false === wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ), 'Paused restore retains its retry budget, allows later withdrawal and does not keep Cron awake alone.' );
-maca_set_site_knowledge_delivery_enabled( true );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::resume_pending_delivery();
-maca_assert( false !== wp_next_scheduled( Npcink_Cloud_Site_Knowledge_Change_Bridge::FLUSH_HOOK ), 'Explicit permission restoration wakes an otherwise idle pending restore.' );
-for ( $i = 0; $i < 8; $i++ ) { maca_run_site_knowledge_flush(); }
-maca_assert( 'completed' === typed_scope()['operations'][$restore['id']]['status'] && isset( $cloud->sources['post:42'] ), 'A paused restore completes after consent returns.' );
+maca_set_site_knowledge_delivery_enabled( true ); typed_tick( 8 );
+maca_assert( $restore === typed_scope()['operations']['historical'] && 1 === $cloud->delete_calls, 'Renewed consent never replays a retired restore.' );
 
 $cloud=media_reset(); typed_image(2); maca_add_public_post_fixture(1);
 for($id=1;$id<=205;$id++){$cloud->sources['media:'.$id]=true;}
@@ -858,9 +625,9 @@ foreach ( array( 'media', 'operation', 'dispatch', 'multiple', 'oversized', 'dur
 		$GLOBALS['wpdb']->before_update = $save_receipt;
 	}
 	if ( 'operation' === $case ) {
-		typed_legacy_intent( 'exclude', typed_selection( 'post' ) );
+		typed_remove();
 	} elseif ( 'dispatch' === $case ) {
-		typed_historical_writer();
+		typed_media_writer();
 	} else {
 		Npcink_Cloud_Site_Knowledge_Change_Bridge::reconcile_media_sources();
 	}
@@ -924,7 +691,7 @@ foreach ( array( 'matching', 'wrong_site', 'late_before_presence', 'persistent_l
 	typed_image();
 	$removed = clone $GLOBALS['maca_posts'][501];
 	$cloud->hold_producers = true;
-	typed_historical_writer();
+	typed_media_writer();
 	$old_id = array_key_first( $cloud->runs );
 	$cloud->runs[$old_id]['status'] = 'failed';
 	$cloud->runs[$old_id]['error_code'] = 'runtime.operator_stale_running_failed';
@@ -1079,10 +846,9 @@ file_put_contents( $local_file, $png );
 $cloud->lose_next = true;
 $result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload, 'uncertain-source-test' );
 $uncertain = typed_scope()['dispatches']['uncertain-source-test'];
-$op = typed_legacy_intent( 'exclude', typed_selection( 'media', 501 ) );
 $uploads_before_replay = $upload_calls;
-$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $uncertain['payload'], 'uncertain-source-test', 'old_replay', $op['operation_id'] );
-maca_assert( ! is_wp_error( $result ) && $uploads_before_replay === $upload_calls, 'Withdrawal fences can replay the exact artifact-bearing writer after a lost acceptance response.' );
+$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload, 'uncertain-source-test' );
+maca_assert( ! is_wp_error( $result ) && $uploads_before_replay === $upload_calls, 'An uncertain media retry uses its existing artifact without a new upload.' );
 $stored = typed_scope()['dispatches']['uncertain-source-test'];
 maca_assert( $stored['source_fingerprint'] === $uncertain['source_fingerprint'], 'Durable replay preserves the original semantic fingerprint.' );
 unlink( $local_file ); rmdir( $upload_base );

@@ -128,3 +128,5 @@ Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media
 ### 移除旧手动来源操作的执行器（决策，待验证）
 
 `fb32091`：检索 Addon、Toolbox、Toolkit，enqueue_source_operation 的真实调用方只申请 withdraw_media；exclude/restore 仅反射夹具仍创建。旧 restore → advance_source_restore → source_restore_payloads 仍读评论并可重新上传正文，exclude 允许 old_replay 重放旧写。退役手动选择、旧执行和正文重放；dispatch_mutation 仅保留附件，文章经私有修订路径。历史选择、未知写入与未决回执不得删除、改成成功或自动重新执行；保留读取、抑制和账号隔离。已删附件继续用原操作、原锁、旧写入回执、按身份补偿和最终存在性证明。把仍有意义的碰撞、容量、并发和重放测试转到附件与文章实际入口。若发现真实授权的未处理旧选择，先停、核对来源和回执，再单独决定恢复办法；异常可回退至基线，不重放或删除数据。
+
+**本地验证**：移除旧来源选择的后台执行、评论恢复、正文重放和通用写入口的非媒体用途。历史选择在重新授权后仍不执行；附件回执碰撞、未知旧写、105 次撤回、521 次写入压力、4 MiB 上限、恢复时不再删除、匿名正文与文章转私密均经离线夹具。test:all、PHPStan、翻译、打包验包及 PHP → Cloud 两例通过。旧文档已标历史，不代表 119 或主线已切换。Cloud 仍须独立封住未绑定站点的普通写入。

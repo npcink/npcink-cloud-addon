@@ -602,7 +602,7 @@ All requests must remain `write_posture=suggestion_only` and use
 `POST /v1/runtime/execute`. The bridge does not create local indexing jobs,
 collection lifecycle state, approval records, proposal records, or WordPress
 writes.
-The local sync transport accepts only `sync_mode=refresh`; rebuild, delete,
+The Toolbox sync transport accepts only eligible attachment evidence with `sync_mode=refresh`; rebuild, delete,
 stale-index policy, embedding-provider, and collection lifecycle operations
 belong in Cloud Site Knowledge. See
 [`docs/site-knowledge-vector-operations.md`](docs/site-knowledge-vector-operations.md).
@@ -648,11 +648,7 @@ Adapter owns execution profiles, and Toolkit owns ability contracts. The addon
 is signed transport and read-only detail only; it adds no registry, scheduler
 truth, approval store, queue, or write executor.
 
-The Site Knowledge tab keeps a compact update status and last delivery visible.
-Healthy state hides the manual refresh action; a recovery update appears only
-when delivery needs attention. Settings, maintenance, and Cloud detail use
-explicit text links instead of a generic overflow menu. Local error and WP-Cron
-recovery facts remain under advanced checks only when action is needed. Cloud owns index execution, rebuild/delete
+Site Knowledge shows status and usage. A matching grant is required for initial indexing; explicit budget continuation uses the same article delivery path. Ordinary edits and withdrawals need no manual update. There is no manual refresh, exclusion, restoration or site-wide delete control. See the [current delivery contract](docs/site-knowledge-full-index-delivery.md). Cloud owns index execution, rebuild/delete
 handling, freshness policy, collection lifecycle, and deep diagnostics. Toolbox consumes
 Site Knowledge results in fixed best-practice buttons instead of owning index
 management UI.

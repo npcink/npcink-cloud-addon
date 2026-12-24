@@ -40,11 +40,7 @@ if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 		$rows = array();
 		foreach ( array_map( 'intval', explode( ',', $query['include'] ) ) as $id ) {
 			if ( str_contains( $url, '/comments?' ) ) {
-				$c = get_comment( $id );
-				foreach ( $GLOBALS['typed_public_comments'] ?? array() as $comments ) {
-					foreach ( $comments as $candidate ) { if ( (int) $candidate->comment_ID === $id ) { $c = $candidate; } }
-				}
-				$row = array( 'id' => $id, 'post' => (int) $c->comment_post_ID, 'status' => 'approved', 'content' => array( 'rendered' => $c->comment_content ), 'link' => 'https://example.test/comment/' . $id );
+				throw new RuntimeException( 'Comment collection is retired.' );
 			} else {
 				$p = get_post( $id );
 				$row = array( 'id' => $id, 'type' => $p->post_type, 'status' => $p->post_status, 'title' => array( 'rendered' => $p->post_title ?? '' ), 'content' => array( 'protected' => false, 'rendered' => $p->post_content ?? '' ), 'excerpt' => array( 'rendered' => $p->post_excerpt ?? '' ), 'link' => get_permalink( $id ) );
@@ -1143,9 +1139,8 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	maca_assert( is_wp_error( $result ) && ! $GLOBALS['maca_http_requests'], 'Toolbox: reject the retired text writer before reading or transmitting supplied content.' );
 	$stale = $b::public_source( array( 'source_type' => 'post', 'source_id' => 601 ) );
 	$GLOBALS['guest_filter'] = static fn( $row ) => array_replace( $row, array( 'content' => array( 'protected' => false, 'rendered' => 'Now restricted' ) ) );
-	$check = new ReflectionMethod( $b, 'replay_still_public' );
-	$check->setAccessible( true );
-	maca_assert( ! $check->invoke( null, array( 'documents' => array( $stale ) ) ), 'Guest view: an old snapshot cannot be replayed once visibility changes.' );
+	$payload['input']['documents'] = array( $stale );
+	maca_assert( is_wp_error( $b::dispatch_mutation( $payload ) ) && ! $GLOBALS['maca_http_requests'], 'Guest view: direct replay of an old snapshot is forbidden.' );
 	unset( $GLOBALS['guest_filter'] );
 	// A REST denial may use only the target's actual anonymous main-loop output.
 	$GLOBALS['guest_permalink'] = home_url( '/?p=601' );

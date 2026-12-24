@@ -1,4 +1,14 @@
-# Site Knowledge Full-Index Delivery
+# Site Knowledge: initial and incremental delivery
+
+## Current contract — 2026-12-24 candidate
+
+Read the [retirement decision](decisions/knowledge-index-reuse-2026-12-23.md) before changing the writer. A verified administrator can start an authorized empty index or continue a budget-paused delivery. Start selects at most 10,000 published, password-free IDs, not bodies. Pages require a separate grant. One planned ID at a time shares `native_article_change.v1`, the existing Cron argument, revision fence and receipt checks with ordinary edits. Real edits and withdrawals replace planned IDs. A receipt must match the run and item accounting. Never infer a complete index from the absence of pending work.
+
+Public text is the anonymous visitor projection, never stored editor content. No automatic comment import, full rebuild, site deletion, manual exclusion/restore, second text queue or fallback writer. The normal buffer now sends only eligible attachments; missing attachment cleanup still requires typed evidence and fresh absence checks. Historical intent is preserved, not re-executed. The CLI and media transport sections below describe the retained mechanisms, not permission to run them.
+
+This does not create a local index job, queue, or independent schedule. Cloud continues to own queued execution, index lifecycle, vector storage, budget checks and pricing. This source contract does not establish deployment.
+
+## Historical implementation and evidence — superseded for text and manual operations
 
 `npcink-cloud-addon` delivers an administrator-requested `start` or `rebuild`
 across the site's bounded public `post`, `page` and eligible image attachment

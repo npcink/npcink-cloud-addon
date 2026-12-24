@@ -8,7 +8,7 @@ foreach ( array( true, false ) as $consent ) {
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
 	$cloud->lose_next = true;
-	typed_historical_writer();
+	typed_media_writer();
 	$unknown = reset( typed_scope()['dispatches'] );
 	$run = $cloud->keys[ $unknown['key'] ];
 	$original_run = $cloud->runs[ $run ];
@@ -52,7 +52,7 @@ $GLOBALS['wpdb']->fail_read = false;
 $cloud = media_reset();
 maca_add_public_post_fixture( 42 );
 $cloud->lose_next = true;
-typed_historical_writer();
+typed_media_writer();
 $unknown = reset( typed_scope()['dispatches'] );
 maca_assert( 'uncertain' === $unknown['send_state'] && ! empty( $unknown['payload'] ), 'Fixture has a real lost response on a public producer.' );
 $run = $cloud->keys[ $unknown['key'] ];
@@ -71,12 +71,12 @@ $recovered = typed_scope()['dispatches'][ $unknown['key'] ];
 maca_assert( $run === $recovered['run_id'] && ! isset( $recovered['payload'] ) && $cloud->replays === $replays && 2 === $cloud->delete_calls && $before + 2 === count( $cloud->mutations ) && ! isset( $cloud->sources['media:505'] ) && ! isset( typed_scope()['sources']['media:505'] ), 'Read-only producer receipt recovery verifies the site and compensates a late write without replay.' );
 $cloud = media_reset();
 maca_add_public_post_fixture( 42 );
-typed_legacy_intent( 'exclude', typed_selection( 'post', 42 ) );
+typed_frozen();
 $legacy = reset( typed_scope()['operations'] );
 Maintenance::handle_deleted_attachment( 506, $removed );
 $cloud->lose_next = true;
 for ( $i = 0; $i < 5; ++$i ) { Maintenance::process_media_withdrawal(); }
-maca_assert( $legacy === typed_scope()['operations'][ $legacy['id'] ] && ! isset( typed_scope()['sources']['media:506'] ) && 1 === count( $cloud->keys ), 'Lost delete response reuses one identity and leaves unrelated exclusions untouched.' );
+maca_assert( $legacy === typed_scope()['operations'][ $legacy['id'] ] && ! isset( typed_scope()['sources']['media:506'] ) && 1 === count( $cloud->keys ), 'Lost delete response reuses one identity and leaves unrelated withdrawals untouched.' );
 foreach ( array( 'index_budget_exhausted', 'capacity_exhausted' ) as $pause ) {
 	$cloud = media_reset();
 	$cursor = array( 'status' => 'blocked', 'pause_reason' => $pause, 'next_batch' => 0 );
@@ -156,7 +156,7 @@ foreach ( array( 'process_media_withdrawal', 'process_source_operations' ) as $s
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
 	$cloud->lose_next = true;
-	typed_historical_writer();
+	typed_media_writer();
 	$writer = reset( typed_scope()['dispatches'] );
 	$key = $writer['key'];
 	$run = $cloud->keys[ $key ];
@@ -179,7 +179,7 @@ foreach ( array( 'process_media_withdrawal', 'process_source_operations' ) as $s
 
 	$cloud = media_reset();
 	maca_add_public_post_fixture( 42 );
-	typed_historical_writer();
+	typed_media_writer();
 	Maintenance::handle_deleted_attachment( 804, $removed );
 	Maintenance::$step();
 	Maintenance::$step();
