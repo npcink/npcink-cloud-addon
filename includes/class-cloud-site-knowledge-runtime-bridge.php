@@ -245,8 +245,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				}
 				$summary['media_search'] = $media['enabled'] && $media['native_search'];
 				$summary['media_bound'] = true;
-			} elseif ( 'production' === wp_get_environment_type() && ! array_key_exists( 'media_delivery', $payload ) ) {
-				$summary['legacy_media'] = true;
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
 			// Capture only IDs while offline. A saved binding alone never permits dispatch.

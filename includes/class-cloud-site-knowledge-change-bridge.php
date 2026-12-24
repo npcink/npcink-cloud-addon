@@ -709,15 +709,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() ) { return; }
 			$articles = self::articles_enabled();
 			self::schedule_articles();
-			$checked = self::reconcile_media_page();
-			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() || $articles !== self::articles_enabled() ) { return; }
 			$managed = self::managed_images();
-			if ( $managed && ( ! $checked || empty( $summary['media_bound'] ) || 'fresh' !== ( $summary['state'] ?? '' )
-				|| ( $articles && ( ! self::article_dispatch_allowed() || ( self::ready_articles() && ! wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) ) ) ) ) { return; }
-			if ( ! $managed && ! $articles && ! self::legacy_media_allowed() ) { return; }
-			if ( $articles && ! $managed ) {
-				if ( $checked && self::article_dispatch_allowed() && 'fresh' === ( $summary['state'] ?? '' )
-					&& ( ! self::ready_articles() || wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) ) {
+			$checked = ( $managed || self::legacy_media_allowed() ) ? self::reconcile_media_page() : ! isset( $summary['media_bound'] );
+			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() || $articles !== self::articles_enabled() || $managed !== self::managed_images() ) { return; }
+			$article_ready = ! $articles || ( self::article_dispatch_allowed() && 'fresh' === ( $summary['state'] ?? '' )
+				&& ( ! self::ready_articles() || wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) );
+			if ( $managed && ( ! $checked || empty( $summary['media_bound'] ) || 'fresh' !== ( $summary['state'] ?? '' ) ) ) { return; }
+			if ( ! $managed && ( $articles || ! self::legacy_media_allowed() ) ) {
+				if ( $articles && $checked && $article_ready ) {
 					update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'last_reconciled_at' => gmdate( 'c' ) ) ), false );
 				}
 				return;
@@ -735,13 +734,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return; // A failed read is not a completed reconciliation.
 			}
 			if ( empty( $posts ) ) {
+				if ( ! $article_ready ) { return; }
 				update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'last_reconciled_at' => gmdate( 'c' ) ) ), false );
 				return;
 			}
 
 			$post_ids = array();
 			$last_post = array();
-			$buffered_ids = array_fill_keys( self::get_buffer()['post_ids'], true );
+			$buffer = self::get_buffer();
+			$active = ! $managed || $scope === ( $buffer['_raw']['media_scope'] ?? null );
+			$buffered_ids = array_fill_keys( $active ? $buffer['post_ids'] : array(), true );
 			$available = max( 0, self::MAX_BUFFER_ITEMS - count( $buffered_ids ) );
 			foreach ( $posts as $post ) {
 				$post_id = absint( is_object( $post ) ? ( $post->ID ?? 0 ) : ( $post['ID'] ?? 0 ) );
@@ -773,6 +775,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			update_option( self::RECONCILIATION_OPTION, $last_post, false );
+			if ( ! $article_ready ) { return; }
 			update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'last_reconciled_at' => gmdate( 'c' ) ) ), false );
 		}
 
@@ -1017,7 +1020,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param bool $allow_eviction Whether live changes may replace older buffered ids.
 		 * @return bool Whether every change was retained in the bounded buffer.
 		 */
-		private static function buffer_post_ids( array $post_ids, bool $allow_eviction = true, int $tries = 3 ): bool {
+		private static function buffer_post_ids( array $post_ids, bool $allow_eviction = true, int $tries = 3, bool $visibility_change = false ): bool {
 			if ( ! self::is_enabled() ) {
 				return false;
 			}
@@ -1060,14 +1063,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( count( $merged ) > self::MAX_BUFFER_ITEMS ) { return false; }
 				$merged = array_slice( array_values( $merged ), -self::MAX_BUFFER_ITEMS );
 			}
-			if ( ( ! $managed || ! $allow_eviction ) && $merged === array_values( $buffer['post_ids'] ) ) {
+			if ( ( ! $managed || ( ! $allow_eviction && ! $visibility_change ) ) && $merged === array_values( $buffer['post_ids'] ) ) {
 				if ( $dropped ) { self::record_dropped_changes( $dropped ); }
 				self::schedule_flush( self::DEBOUNCE_SECONDS );
 				return ! array_diff( $clean, $merged );
 			}
 
 			if ( ! self::save_buffer( $merged, $buffer['attempts'], empty( $buffer['post_ids'] ), null, $buffer, $clean ) ) {
-				if ( $tries > 0 ) { return self::buffer_post_ids( $post_ids, $allow_eviction, $tries - 1 ); }
+				if ( $tries > 0 ) { return self::buffer_post_ids( $post_ids, $allow_eviction, $tries - 1, $visibility_change ); }
 				self::record_dropped_changes( count( $clean ) );
 				return false;
 			}
@@ -2295,8 +2298,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function legacy_media_allowed(): bool {
-			return 'production' !== wp_get_environment_type()
-				|| ( ! self::managed_images() && true === ( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()['legacy_media'] ?? false ) );
+			return 'production' !== wp_get_environment_type();
 		}
 
 		private static function managed_images(): bool {
@@ -2320,7 +2322,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			) );
 			$read = is_array( $ids ) && empty( $wpdb->last_error );
 			$page = $read ? array_map( 'intval', array_slice( $ids, 0, self::RECONCILE_POSTS ) ) : array();
-			$kept = $read && ( ! $page || self::buffer_post_ids( $page, false ) );
+			$kept = $read && ( ! $page || self::buffer_post_ids( $page, false, 3, true ) );
 			$done = $kept && count( $ids ) <= self::RECONCILE_POSTS;
 			for ( $n = 0; $n < 3; ++$n ) {
 				if ( ! self::managed_images() || $scope !== self::lifecycle_scope() ) { return false; }
