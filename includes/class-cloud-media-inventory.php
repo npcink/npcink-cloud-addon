@@ -83,6 +83,15 @@ final class Npcink_Cloud_Media_Inventory {
 		return self::inspect( $id, $seen ) && self::matches_posts( $seen );
 	}
 
+	/** Unknown storage is never evidence that a published image has disappeared. */
+	public static function public_eligibility( int $id ): ?bool {
+		if ( $id < 1 || $id > 2147483647 ) { return null; }
+		$seen = array();
+		$eligible = self::inspect( $id, $seen ) && ! empty( $seen[ $id ]->post_parent )
+			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) );
+		return self::matches_posts( $seen ) ? $eligible : null;
+	}
+
 	private static function matches_posts( array $seen ): bool {
 		global $wpdb;
 		foreach ( array_chunk( $seen, self::PAGE_SIZE, true ) as $batch ) {

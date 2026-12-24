@@ -7,6 +7,10 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridg
 require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 use Npcink_Cloud_Native_Media_Transport as Media;
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['denied'] ?? '' ) && ! ( 15 === $id && $cap === ( $GLOBALS['parent_denied'] ?? '' ) ); }
+function wp_get_attachment_url( $id ) { return 'https://wordpress.example.test/photo.png'; }
+function wp_safe_remote_get( $url, $args ) {
+	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : array( array( 'id' => 7, 'post' => 15, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( 7 ) ) ) ) );
+}
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
 function get_attached_file( $id, $raw ) {
 	if ( isset( $GLOBALS['on_file'] ) ) {
@@ -201,6 +205,36 @@ if ( 'placeholder' !== $jpeg ) {
 	$upload = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $artifact ) );
 	$media_posts[7]->post_parent = 15;
 	$media_posts[15]->post_password = '';
+	$maca_wp_environment_type = 'production';
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	$media_posts[15]->post_status = 'publish';
+	update_option( 'npcink_cloud_native_media_scope', array( 'production_scope' => Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) );
+	$status_for = static function ( $digest, $indexed = false, $site = 'site_test' ) {
+		return response_for( array( 'contract_version' => 'site_knowledge_status.v1', 'media_delivery' => array(
+			'site_id' => $site, 'generation' => str_repeat( 'b', 32 ), 'environment' => 'production', 'enabled' => true, 'native_search' => false,
+			'items' => array( array( 'attachment_id' => 7, 'sha256' => $digest, 'indexed' => $indexed ) ),
+		) ) );
+	};
+	$check_change = static function ( $queue, $success, $name ) {
+		$before = count( $GLOBALS['maca_http_requests'] );
+		$GLOBALS['maca_http_response_queue'] = $queue;
+		$result = Media::deliver_change( 7 );
+		maca_assert( $success === ( true === $result ) && $before + count( $queue ) === count( $GLOBALS['maca_http_requests'] ) && ! $GLOBALS['maca_http_response_queue'], $name );
+	};
+	$check_change( array( $status_for( null, false, 'other' ) ), false, 'Foreign generation cannot authorize upload.' );
+	$guest_hidden = true;
+	$check_change( array( $status_for( null ) ), false, 'Missing anonymous proof never uploads or deletes.' );
+	$guest_hidden = false;
+	$check_change( array( $status_for( null ), $upload, receipt( 'index', array( $row ) ) ), true, 'One production upload and one signed index.' );
+	$check_change( array( $status_for( $hash, true ) ), true, 'Confirmed pixels need only status.' );
+	$check_change( array( $status_for( $hash ) ), false, 'Uncertain pixels never trigger another upload.' );
+	$media_posts[15]->post_status = 'private';
+	$check_change( array( $status_for( $hash, true ), receipt( 'withdraw', array() ) ), true, 'Private parent triggers only withdrawal.' );
+	$media_posts[15]->post_status = 'publish';
+	$check_change( array( $status_for( null ), static function () use ( $upload ) { $GLOBALS['media_posts'][15]->post_status = 'private'; return $upload; } ), false, 'A private parent after upload stops the index request.' );
+	unset( $maca_wp_environment_type );
+	maca_seed_settings( true );
+	update_option( 'npcink_cloud_native_media_scope', $grant );
 	$before = count( $maca_http_requests );
 	foreach ( array( 'draft', 'pending', 'future' ) as $state ) {
 		$media_posts[15]->post_status = $state;

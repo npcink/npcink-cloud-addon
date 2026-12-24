@@ -270,6 +270,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function handle_post_status_transition( string $new_status, string $old_status, $post ): void {
+			if ( $new_status !== $old_status && ( 'publish' === $old_status || 'publish' === $new_status ) ) {
+				self::mark_child_images( self::post_id_from_value( $post ) );
+			}
 			// save_post captures publications. This hook only captures loss of visibility.
 			if ( 'publish' === $old_status && 'publish' !== $new_status && is_object( $post ) && '' === ( $post->post_password ?? '' ) ) {
 				self::mark_article( self::post_id_from_value( $post ), $post, true );
@@ -285,6 +288,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param WP_Post $before  Previous post.
 		 */
 		public static function handle_password_added( int $post_id, $after, $before ): void {
+			if ( $after->post_password !== $before->post_password ) { self::mark_child_images( $post_id ); }
 			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
 				&& self::is_public_post( $before )
 				&& ( '' !== $after->post_password || ( $before->post_type !== $after->post_type && ( ! self::is_public_post( $after ) || ! self::article_type_allowed( $after->post_type ) ) ) ) ) {
@@ -707,7 +711,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			self::schedule_articles();
 			$checked = self::reconcile_media_page();
 			if ( $scope !== self::lifecycle_scope() || ! self::is_enabled() || $articles !== self::articles_enabled() ) { return; }
-			if ( $articles ) {
+			$managed = self::managed_images();
+			if ( $managed && ( ! $checked || empty( $summary['media_bound'] ) || 'fresh' !== ( $summary['state'] ?? '' )
+				|| ( $articles && ( ! self::article_dispatch_allowed() || ( self::ready_articles() && ! wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) ) ) ) ) { return; }
+			if ( ! $managed && ! $articles && ! self::legacy_media_allowed() ) { return; }
+			if ( $articles && ! $managed ) {
 				if ( $checked && self::article_dispatch_allowed() && 'fresh' === ( $summary['state'] ?? '' )
 					&& ( ! self::ready_articles() || wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) ) ) ) {
 					update_option( self::STATUS_OPTION, array_merge( self::get_status(), array( 'last_reconciled_at' => gmdate( 'c' ) ) ), false );
@@ -715,6 +723,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return;
 			}
 			$cursor = self::get_reconciliation_cursor();
+			if ( $managed ) {
+				$parents = self::article_scope()['media_parents'] ?? array();
+				if ( $parents && ! self::scan_children( array_key_first( $parents ), reset( $parents ) ) ) { return; }
+				$since = get_option( 'npcink_cloud_native_media_scope' )['since'] ?? '';
+				if ( ! $since ) { return; }
+				if ( $cursor['modified_gmt'] < $since ) { $cursor = array( 'modified_gmt' => $since, 'post_id' => 0 ); }
+			}
 			$posts = self::query_reconciliation_posts( $cursor );
 			if ( null === $posts ) {
 				return; // A failed read is not a completed reconciliation.
@@ -801,19 +816,33 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 			// Untyped historical IDs are not evidence of a media or article removal.
 			$id = $buffer['post_ids'][0];
-			if ( ! empty( $buffer['_raw']['comment_changes'] ) || 'attachment' !== ( get_post( $id )->post_type ?? '' ) ) {
+			$managed = self::managed_images();
+			$bound = $buffer['_raw']['media_scope'] ?? '';
+			if ( ! $managed && ! self::legacy_media_allowed() ) { return self::get_status(); }
+			if ( ( $managed ? self::lifecycle_scope() !== $bound : '' !== $bound )
+				|| ! empty( $buffer['_raw']['comment_changes'] ) || ( ! $managed && 'attachment' !== ( get_post( $id )->post_type ?? '' ) ) ) {
 				return self::record_delivery_result( false, 0, '', 'historical_delivery_pending' );
 			}
 			$post_ids = array( $id );
-			$sent_fingerprints = self::delivery_fingerprints( $post_ids );
-			$result = self::send_buffered_attachment( $id );
+			$sent_fingerprints = $managed ? array() : self::delivery_fingerprints( $post_ids );
+			$result = $managed ? Npcink_Cloud_Native_Media_Transport::deliver_change( $id ) : self::send_buffered_attachment( $id );
+			if ( $managed && ( ! self::managed_images() || $bound !== self::lifecycle_scope() ) ) {
+				self::schedule_flush( self::RETRY_SECONDS );
+				return self::get_status();
+			}
 			if ( is_wp_error( $result ) ) {
 				return self::retry_buffer( $buffer, $post_ids, $result->get_error_message() );
 			}
 
 			if ( function_exists( 'wp_cache_delete' ) ) { wp_cache_delete( self::BUFFER_OPTION, 'options' ); }
 			$latest_buffer = self::get_buffer();
-			$remaining = self::remaining_after_delivery( $latest_buffer['post_ids'], $post_ids, $sent_fingerprints );
+			if ( $managed && ( $bound !== ( $latest_buffer['_raw']['media_scope'] ?? null )
+				|| ! isset( $buffer['_raw']['revisions'][ $id ] )
+				|| $buffer['_raw']['revisions'][ $id ] !== ( $latest_buffer['_raw']['revisions'][ $id ] ?? null ) ) ) {
+				self::schedule_flush( self::DEBOUNCE_SECONDS );
+				return self::get_status();
+			}
+			$remaining = $managed ? array_diff( $latest_buffer['post_ids'], $post_ids ) : self::remaining_after_delivery( $latest_buffer['post_ids'], $post_ids, $sent_fingerprints );
 			if ( ! self::save_buffer( $remaining, 0, true, null, $latest_buffer ) ) { self::schedule_flush( self::RETRY_SECONDS ); return self::get_status(); }
 			if ( ! empty( $remaining ) ) {
 				self::schedule_flush( self::BATCH_PAUSE );
@@ -914,6 +943,18 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 			public static function sync_schedule(): void {
+			// Record consent before the first hourly status succeeds. This does not grant delivery.
+			if ( 'production' === wp_get_environment_type() ) {
+				$binding = get_option( 'npcink_cloud_native_media_scope', array() );
+				if ( self::is_enabled() ) {
+					$scope = self::lifecycle_scope();
+					if ( ! $binding || ( isset( $binding['capture_scope'] ) && $binding['capture_scope'] !== $scope ) ) {
+						update_option( 'npcink_cloud_native_media_scope', array( 'capture_scope' => $scope, 'since' => gmdate( 'Y-m-d H:i:s' ) ), false );
+					}
+				} elseif ( isset( $binding['capture_scope'] ) || isset( $binding['production_scope'] ) ) {
+					delete_option( 'npcink_cloud_native_media_scope' );
+				}
+			}
 			if ( ! function_exists( 'wp_next_scheduled' ) ) {
 				return;
 			}
@@ -994,6 +1035,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			$buffer = self::get_buffer();
+			$managed = self::managed_images();
+			if ( $buffer['_raw'] && ( $managed ? self::lifecycle_scope() : '' ) !== ( $buffer['_raw']['media_scope'] ?? '' ) ) {
+				if ( ! $managed || isset( $buffer['_raw']['prior'] ) ) { return false; }
+				// Freeze the exact legacy envelope. It cannot authorize the new channel.
+				$buffer['prior'] = $buffer['_raw'];
+				$buffer['post_ids'] = array();
+				$buffer['attempts'] = 0;
+			}
 			$merged = array_values( array_unique( array_merge( $buffer['post_ids'], $clean ) ) );
 			$dropped = max( 0, count( $merged ) - self::MAX_BUFFER_ITEMS );
 			if ( $dropped ) {
@@ -1011,13 +1060,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( count( $merged ) > self::MAX_BUFFER_ITEMS ) { return false; }
 				$merged = array_slice( array_values( $merged ), -self::MAX_BUFFER_ITEMS );
 			}
-			if ( $merged === array_values( $buffer['post_ids'] ) ) {
+			if ( ( ! $managed || ! $allow_eviction ) && $merged === array_values( $buffer['post_ids'] ) ) {
 				if ( $dropped ) { self::record_dropped_changes( $dropped ); }
 				self::schedule_flush( self::DEBOUNCE_SECONDS );
 				return ! array_diff( $clean, $merged );
 			}
 
-			if ( ! self::save_buffer( $merged, $buffer['attempts'], empty( $buffer['post_ids'] ), null, $buffer ) ) {
+			if ( ! self::save_buffer( $merged, $buffer['attempts'], empty( $buffer['post_ids'] ), null, $buffer, $clean ) ) {
 				if ( $tries > 0 ) { return self::buffer_post_ids( $post_ids, $allow_eviction, $tries - 1 ); }
 				self::record_dropped_changes( count( $clean ) );
 				return false;
@@ -1451,9 +1500,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param bool           $new_delivery Start a new accepted-delivery interval.
 		 * @param int|null       $retry_after Recovery deadline; null preserves the current deadline.
 		 */
-		private static function save_buffer( array $post_ids, int $attempts, bool $new_delivery, ?int $retry_after, array $buffer ): bool {
+		private static function save_buffer( array $post_ids, int $attempts, bool $new_delivery, ?int $retry_after, array $buffer, array $changed = array() ): bool {
 			$post_ids = array_values( array_unique( array_filter( array_map( 'absint', $post_ids ) ) ) );
-			if ( ! empty( $buffer['_raw']['comment_changes'] ) ) { return false; }
+			if ( ! isset( $buffer['prior'] ) && ! empty( $buffer['_raw']['comment_changes'] ) ) { return false; }
 			$next = ! $post_ids ? null : array(
 				'post_ids' => $post_ids,
 				'delivery_id' => $new_delivery ? wp_generate_uuid4() : $buffer['delivery_id'],
@@ -1461,6 +1510,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'retry_after' => $new_delivery ? 0 : ( $retry_after ?? $buffer['retry_after'] ),
 				'updated_at' => gmdate( 'c' ),
 			);
+			if ( $next && self::managed_images() ) {
+				$next['media_scope'] = self::lifecycle_scope();
+				$prior = $buffer['prior'] ?? $buffer['_raw']['prior'] ?? null;
+				if ( $prior ) { $next['prior'] = $prior; }
+				$next['revisions'] = array_intersect_key( $buffer['_raw']['revisions'] ?? array(), array_flip( $post_ids ) );
+				foreach ( array_intersect( $changed, $post_ids ) as $id ) { $next['revisions'][ $id ] = wp_generate_uuid4(); }
+			} elseif ( ! $next && isset( $buffer['_raw']['prior'] ) ) {
+				$next = $buffer['_raw']['prior'];
+			}
 			return self::swap_buffer( $buffer['_raw'], $next );
 		}
 
@@ -2191,6 +2249,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return 'media' === $item['source_type'] ? self::media_document( $id ) : ( self::post_document( get_post( $id ) ) ?: null );
 		}
 
+		/** Anonymous REST visibility is additional evidence, never authority to delete.
+		 * @phpstan-impure
+		 */
+		public static function visible_media_ids( array $ids ): array {
+			$visible = array();
+			foreach ( self::guest_rows( 'media', $ids ) as $id => $row ) {
+				$post = get_post( $id );
+				$url = wp_get_attachment_url( $id );
+				if ( $post && (int) $post->post_parent === ( $row['post'] ?? null )
+					&& is_string( $url ) && preg_match( '#^https?://#', $url ) && $url === ( $row['source_url'] ?? null )
+					&& in_array( $row['status'] ?? null, array( 'inherit', 'publish' ), true ) ) { $visible[] = $id; }
+			}
+			return $visible;
+		}
+
 		private static function media_document( int $id ): ?array {
 			if ( ! self::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) ) ) { return null; }
 			self::prime_documents( array( $id ) );
@@ -2221,9 +2294,61 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return is_string( $link ) && strlen( $link ) <= 2048 ? esc_url_raw( $link ) : '';
 		}
 
+		private static function legacy_media_allowed(): bool {
+			return 'production' !== wp_get_environment_type()
+				|| ( ! self::managed_images() && true === ( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()['legacy_media'] ?? false ) );
+		}
+
+		private static function managed_images(): bool {
+			return 'production' === wp_get_environment_type() && class_exists( 'Npcink_Cloud_Native_Media_Transport' ) && Npcink_Cloud_Native_Media_Transport::managed();
+		}
+
+		/** A visibility transition doesn't change the children's modified times. */
+		private static function mark_child_images( int $parent ): void {
+			if ( $parent < 1 || ! self::managed_images() || ! in_array( get_post( $parent )->post_type ?? '', self::DEFAULT_POST_TYPES, true ) ) { return; }
+			self::scan_children( $parent, null );
+		}
+
+		/** Retain the next ID only after the entire bounded page has been buffered. */
+		private static function scan_children( int $parent, ?array $expected ): bool {
+			global $wpdb;
+			$scope = self::lifecycle_scope();
+			$after = $expected['after'] ?? 0;
+			$ids = $wpdb->get_col( $wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND ID > %d AND post_type = 'attachment' AND post_status = 'inherit' AND post_mime_type IN ('image/jpeg','image/png','image/webp') ORDER BY ID LIMIT %d",
+				$parent, $after, self::RECONCILE_POSTS + 1
+			) );
+			$read = is_array( $ids ) && empty( $wpdb->last_error );
+			$page = $read ? array_map( 'intval', array_slice( $ids, 0, self::RECONCILE_POSTS ) ) : array();
+			$kept = $read && ( ! $page || self::buffer_post_ids( $page, false ) );
+			$done = $kept && count( $ids ) <= self::RECONCILE_POSTS;
+			for ( $n = 0; $n < 3; ++$n ) {
+				if ( ! self::managed_images() || $scope !== self::lifecycle_scope() ) { return false; }
+				$before = self::delivery_state();
+				$parents = $before['_lifecycle']['scopes'][ $scope ]['media_parents'] ?? array();
+				if ( $expected && $expected !== ( $parents[ $parent ] ?? null ) ) { return false; }
+				if ( $done && ! isset( $parents[ $parent ] ) ) { return true; }
+				unset( $parents[ $parent ] );
+				if ( ! $done ) {
+					if ( count( $parents ) >= self::MAX_BUFFER_ITEMS ) { break; }
+					$parents[ $parent ] = array( 'after' => $kept ? end( $page ) : $after, 'revision' => wp_generate_uuid4() );
+				}
+				$next = self::make_room_for_scope( $before, $scope );
+				if ( null === $next ) { break; }
+				$next['_lifecycle']['scopes'][ $scope ] ??= array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
+				if ( $parents ) { $next['_lifecycle']['scopes'][ $scope ]['media_parents'] = $parents; }
+				else { unset( $next['_lifecycle']['scopes'][ $scope ]['media_parents'] ); }
+				if ( self::compare_and_swap_delivery_state( $before, $next ) ) { return $kept; }
+			}
+			self::record_dropped_changes( 1 );
+			return false;
+		}
+
 		/** Only successful WordPress attachment deletion supplies this event. */
 		public static function handle_deleted_attachment( int $id, $post = null ): void {
 			if ( is_object( $post ) && 'attachment' === ( $post->post_type ?? '' ) && self::is_enabled() ) {
+				if ( self::managed_images() ) { self::buffer_post_ids( array( $id ) ); return; }
+				if ( ! self::legacy_media_allowed() ) { return; }
 				$result = self::queue_missing_media( array( $id ) );
 				if ( is_wp_error( $result ) ) { self::record_media_reconciliation( $result->get_error_code() ); }
 			}
@@ -2247,7 +2372,27 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$page = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_media_source_page( $after );
 			if ( is_wp_error( $page ) ) { self::record_media_reconciliation( $page->get_error_code() ); return false; }
 			if ( self::lifecycle_scope() !== $namespace ) { return false; }
-			$result = self::queue_missing_media( $page['source_ids'] );
+			if ( self::managed_images() ) {
+				if ( ! isset( $page['managed_ids'] ) ) { return false; }
+				if ( $after && ( $before['_lifecycle']['scopes'][ $namespace ]['media_generation'] ?? null ) !== $page['managed_generation'] ) {
+					$restart = $before;
+					$restart['_lifecycle']['scopes'][ $namespace ]['media_reconcile_after'] = 0;
+					self::compare_and_swap_delivery_state( $before, $restart );
+					return false;
+				}
+				require_once __DIR__ . '/class-cloud-media-inventory.php';
+				$lost = array();
+				foreach ( $page['managed_ids'] as $id ) {
+					$visible = Npcink_Cloud_Media_Inventory::public_eligibility( $id );
+					if ( null === $visible ) { return false; }
+					if ( ! $visible ) { $lost[] = $id; }
+				}
+				if ( $lost && ! self::buffer_post_ids( $lost, false ) ) { return false; }
+				$result = true;
+			} else {
+				if ( isset( $page['managed_ids'] ) || ! self::legacy_media_allowed() ) { return false; }
+				$result = self::queue_missing_media( $page['source_ids'] );
+			}
 			if ( is_wp_error( $result ) ) { self::record_media_reconciliation( $result->get_error_code() ); return false; }
 			$current = self::delivery_state();
 			if ( self::lifecycle_scope() !== $namespace || $after !== (int) ( $current['_lifecycle']['scopes'][ $namespace ]['media_reconcile_after'] ?? 0 ) ) { return false; }
@@ -2257,6 +2402,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return false;
 			}
 			$next['_lifecycle']['scopes'][ $namespace ] = array_merge( array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $current['_lifecycle']['coverage_started_without_credentials'] ) ), $current['_lifecycle']['scopes'][ $namespace ] ?? array(), array( 'media_reconcile_after' => $page['next_after_source_id'] ) );
+			if ( ! empty( $page['managed_generation'] ) && $page['next_after_source_id'] ) {
+				$next['_lifecycle']['scopes'][ $namespace ]['media_generation'] = $page['managed_generation'];
+			} else { unset( $next['_lifecycle']['scopes'][ $namespace ]['media_generation'] ); }
 			if ( $next !== $current && ! self::compare_and_swap_delivery_state( $current, $next ) ) { return false; }
 			self::record_media_reconciliation( '' );
 			return true;
@@ -2306,13 +2454,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		public static function handle_attachment_change( int $id ): void {
 			$item = array( 'source_type' => 'media', 'source_id' => $id );
-			if ( self::is_enabled() && self::eligible_source( $item ) ) {
+			if ( self::is_enabled() && ( self::managed_images() || ( self::legacy_media_allowed() && self::eligible_source( $item ) ) ) ) {
 				self::buffer_post_ids( array( $id ) );
 			}
 		}
 
 		public static function handle_attachment_meta_change( $meta_id, $id, $key ): void {
-			if ( in_array( $key, array( '_wp_attachment_image_alt', '_wp_attached_file' ), true ) ) {
+			if ( in_array( $key, array( '_wp_attachment_image_alt', '_wp_attached_file' ), true ) || ( '_wp_attachment_metadata' === $key && self::managed_images() ) ) {
 				self::handle_attachment_change( (int) $id );
 			}
 		}
