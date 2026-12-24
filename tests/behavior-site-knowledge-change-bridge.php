@@ -654,16 +654,17 @@ maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-actions.php';
 // Only a signed read of the current partition may authorize an initial plan.
-function maca_index_status( int $articles = 0, int $media = 0, int $limit = 10000 ): void {
-	array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $articles, $media, $limit ) {
+function maca_index_status( int $articles = 0, int $media = 0, int $limit = 10000, array $hits = array(), bool $grant = false ): void {
+	array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $articles, $media, $limit, $hits, $grant ) {
 		$request = json_decode( $args['body'], true );
 		maca_assert( 'site_knowledge_status.v1' === $request['contract_version'], 'Initial: status only, no Cloud mutation.' );
 		$total = $articles + $media;
 		$result = array( 'contract_version' => 'site_knowledge_status.v1', 'status' => $total ? 'ready' : 'empty', 'coverage' => array(
-			'indexed_post_ids_requested' => count( $request['input']['post_ids'] ), 'indexed_post_ids' => array(),
+			'indexed_post_ids_requested' => count( $request['input']['post_ids'] ), 'indexed_post_ids' => $hits,
 			'indexed_posts' => $total, 'source_type_counts' => $total ? array( 'post' => $articles, 'media' => $media ) : array(),
 			'quota' => array( 'indexed_documents' => $total, 'indexed_chunks' => $total, 'max_indexed_documents_per_site' => $limit, 'max_indexed_chunks_per_site' => 60000 ),
 		) );
+		if ( $grant ) { $result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true ); }
 		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'result' => $result ) ) ) );
 	} );
 }
@@ -810,6 +811,53 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	maca_reset_site_knowledge_bridge_state();
 } )();
 
+// An incremental article may land before the administrator starts historical delivery.
+( static function (): void {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$r = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::class;
+	maca_reset_site_knowledge_bridge_state();
+	$GLOBALS['maca_wp_environment_type'] = 'production';
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	maca_add_public_post_fixture( 1 );
+	maca_add_public_post_fixture( 2 );
+	maca_index_status( 1, 0, 10000, array( 1 ), true );
+	maca_assert( $r::refresh_status_summary()['initial_available'], 'Initial: one incremental hit leaves the manual action available.' );
+	$before = get_option( $b::MAINTENANCE_OPTION );
+	foreach ( array( array( '1' ), array( 3 ), array( 1, 1 ), array( 1, 2 ) ) as $bad ) {
+		maca_index_status( 1, 0, 10000, $bad, true );
+		maca_assert( is_wp_error( $b::request_manual_index_operation( 'start' ) ) && $before === get_option( $b::MAINTENANCE_OPTION ), 'Initial: malformed or contradictory hits never schedule.' );
+	}
+	maca_add_public_post_fixture( 3, 'page' );
+	maca_add_public_post_fixture( 4 );
+	$GLOBALS['maca_posts'][4]->post_password = 'secret';
+	maca_index_status( 2, 0, 10000, array( 1, 2 ), true );
+	maca_assert( is_wp_error( $b::request_manual_index_operation( 'start' ) ) && ! $r::get_cached_status_summary()['initial_available'], 'Initial: all covered, no plan or action.' );
+	maca_index_status( 1, 0, 10000, array( 1 ), true );
+	$requests = count( $GLOBALS['maca_http_requests'] );
+	$start = $b::request_manual_index_operation( 'start' );
+	$scope = get_option( $b::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $b::lifecycle_scope() ];
+	maca_assert( ! is_wp_error( $start ) && array( 2 ) === array_keys( $scope['initial']['ids'] ) && array( 2 ) === array_keys( $scope['articles'] )
+		&& is_wp_error( $b::request_manual_index_operation( 'start' ) ) && $requests + 1 === count( $GLOBALS['maca_http_requests'] ), 'Initial: one read, only missing article marked, no submission or second start.' );
+	maca_reset_site_knowledge_bridge_state();
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	$GLOBALS['maca_wp_environment_type'] = 'production';
+	foreach ( range( 1, 1002 ) as $id ) { maca_add_public_post_fixture( $id ); }
+	maca_index_status( 1001, 0, 10000, range( 1, 1000 ), true );
+	maca_assert( $r::refresh_status_summary()['initial_available'], 'Initial: a full first sample cannot hide older candidates.' );
+	$before = get_option( $b::MAINTENANCE_OPTION );
+	foreach ( array( 'error', 'revoked', 'success' ) as $case ) {
+		if ( 'error' === $case ) { $GLOBALS['maca_http_response_queue'][] = new WP_Error( 'offline' ); }
+		else { maca_index_status( 1001, 0, 10000, array( 1001 ), 'success' === $case ); }
+		maca_index_status( 1001, 0, 10000, range( 1, 1000 ), true );
+		$start = $b::request_manual_index_operation( 'start' );
+		if ( 'success' !== $case ) { maca_assert( is_wp_error( $start ) && $before === get_option( $b::MAINTENANCE_OPTION ), 'Initial: no partial plan on tail failure or revocation.' ); }
+	}
+	$scope = get_option( $b::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $b::lifecycle_scope() ];
+	maca_assert( ! is_wp_error( $start ) && array( 1002 ) === array_keys( $scope['initial']['ids'] ) && 1000 === $r::get_cached_status_summary()['article_coverage']['compared_count'], 'Initial: tail hits skipped without replacing the main coverage sample.' );
+	$GLOBALS['maca_wp_environment_type'] = 'local';
+	maca_reset_site_knowledge_bridge_state();
+} )();
+
 // The retired selection UI must not weaken the remaining delivery boundary.
 ( static function (): void {
 	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
@@ -836,8 +884,8 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$bridge::handle_saved_post( 6, get_post( 6 ) );
 	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $bridge::health_snapshot()['buffer_count'], 'Start: unsupported-only types cannot widen delivery.' );
 	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
-	maca_index_status( 500 );
-	maca_assert( ! $actions::request_index_operation( 'start' )['ok'] && $history === get_option( $bridge::MAINTENANCE_OPTION ), 'Initial: a stale start form cannot schedule an already populated text partition.' );
+	maca_index_status( 500, 0, 10000, array( 1 ) );
+	maca_assert( ! $actions::request_index_operation( 'start' )['ok'] && $history === get_option( $bridge::MAINTENANCE_OPTION ), 'Initial: a stale form cannot resubmit an already indexed selection.' );
 	maca_index_status( 0, 23 );
 	$result = $actions::request_index_operation( 'start' );
 	$ids = array_keys( get_option( $bridge::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $bridge::lifecycle_scope() ]['initial']['ids'] );

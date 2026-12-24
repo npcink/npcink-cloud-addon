@@ -159,6 +159,50 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			return $cached;
 		}
 
+		private static function read_coverage( array $post_ids ) {
+			return self::dispatch_runtime(
+				array(
+					'ability_name' => 'npcink-cloud/site-knowledge-status',
+					'contract_version' => 'site_knowledge_status.v1',
+					'execution_pattern' => 'inline',
+					'input' => array(
+						'contract_version' => 'site_knowledge_status.v1',
+						'include_coverage' => true,
+						'post_ids' => $post_ids,
+						'write_posture' => 'suggestion_only',
+						'direct_wordpress_write' => false,
+					),
+					'data_classification' => 'public_site_content',
+					'storage_mode' => 'result_only',
+					'retention_ttl' => DAY_IN_SECONDS,
+					'timeout_seconds' => 20,
+					'retry_max' => 0,
+					'policy' => array( 'allow_fallback' => true ),
+				),
+				'npcink-cloud/site-knowledge-status',
+				'site_knowledge_status.v1'
+			);
+		}
+
+		/** Check the exact manual selection. Never cache a tail page as the site summary. */
+		public static function missing_articles( array $ids ): ?array {
+			$key = self::status_cache_key();
+			$status = self::refresh_status_summary();
+			$remaining = array_diff_key( $ids, array_flip( $status['article_coverage']['compared_post_ids'] ?? array() ) );
+			$pages = array_chunk( array_keys( $remaining ), self::MAX_STATUS_POST_IDS );
+			while ( true ) {
+				if ( empty( $status['initial_checkable'] ) || $key !== self::status_cache_key()
+					|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
+					|| ( 'production' === wp_get_environment_type() && empty( $status['article_delivery'] ) ) ) { return null; }
+				$ids = array_diff_key( $ids, array_flip( $status['article_coverage']['indexed_post_ids'] ) );
+				if ( ! $pages ) { return $ids; }
+				$page = array_shift( $pages );
+				$result = self::read_coverage( $page );
+				if ( ! is_array( $result ) ) { return null; }
+				$status = self::normalize_status_summary( $result, $page, false, false );
+			}
+		}
+
 		/**
 		 * Refreshes one bounded, read-only Site Knowledge quota projection.
 		 *
@@ -189,28 +233,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			$post_ids = $post_id_selection['post_ids'];
 			$result = null;
 			try {
-				$result = self::dispatch_runtime(
-					array(
-						'ability_name' => 'npcink-cloud/site-knowledge-status',
-						'contract_version' => 'site_knowledge_status.v1',
-						'execution_pattern' => 'inline',
-						'input' => array(
-							'contract_version' => 'site_knowledge_status.v1',
-							'include_coverage' => true,
-							'post_ids' => $post_ids,
-							'write_posture' => 'suggestion_only',
-							'direct_wordpress_write' => false,
-						),
-						'data_classification' => 'public_site_content',
-						'storage_mode' => 'result_only',
-						'retention_ttl' => DAY_IN_SECONDS,
-						'timeout_seconds' => 20,
-						'retry_max' => 0,
-						'policy' => array( 'allow_fallback' => true ),
-					),
-					'npcink-cloud/site-knowledge-status',
-					'site_knowledge_status.v1'
-				);
+				$result = self::read_coverage( $post_ids );
 			} finally {
 				delete_option( $lock_key );
 			}
@@ -264,7 +287,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		 * @param array<string,mixed> $result Cloud runtime result.
 		 * @return array<string,mixed>
 		 */
-		private static function normalize_status_summary( array $result, array $compared_post_ids = array(), bool $has_more = false ): array {
+		private static function normalize_status_summary( array $result, array $compared_post_ids = array(), bool $has_more = false, bool $offer_start = true ): array {
 			$source = self::runtime_result_payload( $result );
 			$coverage = is_array( $source['coverage'] ?? null ) ? $source['coverage'] : array();
 			$quota = is_array( $coverage['quota'] ?? null ) ? $coverage['quota'] : array();
@@ -330,6 +353,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				$room = $room && is_int( $limit ) && is_int( $used ) && $used >= 0 && $used < $limit;
 			}
 
+			// A lossy projection is usable for display, never as permission to resend.
+			$checkable = $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
+				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null ) && $compared_post_ids
+				&& count( $compared_post_ids ) === ( $coverage['indexed_post_ids_requested'] ?? null )
+				&& is_array( $indexed_post_ids_source ) && array_values( $indexed_post_ids_source ) === $indexed_post_ids_source
+				&& ! array_filter( $indexed_post_ids_source, static fn( $id ) => ! is_int( $id ) || $id < 1 )
+				&& count( $indexed_post_ids_source ) === count( $indexed_post_ids )
+				&& count( $indexed_post_ids ) <= ( $counts['post'] ?? 0 ) + ( $counts['page'] ?? 0 );
 			$grant = $source['article_delivery'] ?? null;
 			$same_site = 'production' === wp_get_environment_type()
 				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
@@ -340,8 +371,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
 				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,
-				'initial_available' => $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
-					&& empty( $indexed_post_ids_source ) && empty( $counts['post'] ) && empty( $counts['page'] ),
+				'initial_checkable' => $checkable,
+				'initial_available' => $offer_start && $checkable && ( $has_more || count( $indexed_post_ids ) < count( $compared_post_ids ) )
+					&& Npcink_Cloud_Site_Knowledge_Change_Bridge::has_initial_candidate( $indexed_post_ids ),
 				'available' => true,
 				'stale' => false,
 				'status' => sanitize_key( (string) ( $source['status'] ?? $quota['status'] ?? '' ) ),
