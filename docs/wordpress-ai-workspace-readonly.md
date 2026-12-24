@@ -24,7 +24,7 @@
 
 ### 后续浏览器与知识检索试用
 
-`wp119-workspace-trial` 临时模式按管理员和窗口授权。仅 `development` 的官方消息请求、管理员和成功的搜索结果允许通过 `npcink_workspace_search_candidates` 补充候选。仍交给同一 Toolkit 策略复查公开性和本轮引用。未挂载试用代码时原搜索不变。119 已通过浏览器输入、点击发送、核对答案里的原文地址与标题；MCP Adapter 默认服务器 stdio 独立验证了五项公开候选，未验 TRAE 界面。回执和重开条件见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。关闭窗口即可撤销临时接线，网关仍默认拒绝无许可请求。
+`wp119-workspace-trial` 临时模式按管理员和窗口授权。仅 `development` 的官方消息请求、管理员和成功的搜索结果允许通过 `npcink_workspace_search_candidates` 补充候选。仍交给同一 Toolkit 策略复查公开性和本轮引用。未挂载试用代码时原搜索不变。119 已通过浏览器输入、点击发送、核对答案里的原文地址与标题；MCP Adapter 默认服务器 stdio 独立验证了五项公开候选，未验 TRAE 界面。此为历史试用摘要，不代表当前版本验收。关闭窗口即可撤销临时接线，网关仍默认拒绝无许可请求。
 
 ## 原有 local 探针范围
 
@@ -138,8 +138,8 @@ wp --path=/path/to/wordpress --skip-plugins --skip-themes eval-file "$PROBE_ADDO
 
 开发站的只读工作区沿用 `npcink_workspace_search_candidates` 与原公开性投影。`npcink_workspace_search_status` 只接受 available、degraded、unavailable 对应的固定状态说明，不接收任意提示词；检索失败不能视作无匹配。检索由 Toolbox 发起，Addon 不另查、不重试、不持有授权。`php tests/run.php` 通过，未验真实模型对状态说明的呈现。
 
-2026-12-24 119 切换回执：edge `9512643c`，已授权管理员的 Workspace REST 新会话完成，3 次文本和 2 次检索；MCP stdio 1 次检索。六次运行已核销，共 ¥0.01023363。详见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。未发生产。
+2026-12-24 119 切换回执：edge `9512643c`，已授权管理员的 Workspace REST 新会话完成，3 次文本和 2 次检索；MCP stdio 1 次检索。六次运行已核销，共 ¥0.01023363。以上为历史试用摘要，本仓不附逐笔回执。未发生产。
 
 ## P3 轮次收尾（2026-12-24，本地候选）
 
-仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；真实模型复验范围见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md` P3。
+仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；此版本未复验真实模型；入口取舍见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。
