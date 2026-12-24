@@ -1085,6 +1085,7 @@ $status_cache_key = 'npcink_cloud_site_knowledge_status_' . md5(
 	)
 );
 $GLOBALS['maca_transients'][ $status_cache_key ] = array(
+	'initial_available' => true,
 	'available' => true,
 	'state' => 'fresh',
 	'indexed_documents' => 0,
@@ -1114,7 +1115,21 @@ maca_assert(
 	'Behavior: an unbuilt knowledge base offers the initial indexing bootstrap only, with rebuild and delete lifecycle intents left to Cloud.'
 );
 
+foreach ( array( 'delivery_failed', 'receipt_pending', 'capacity_exhausted', 'index_budget_exhausted' ) as $reason ) {
+	foreach ( array( false, true ) as $room ) {
+		$GLOBALS['maca_transients'][ $status_cache_key ]['capacity_available'] = $room;
+		$paused = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
+		$paused['index_pause'] = $reason;
+		ob_start();
+		$site_knowledge_renderer->invoke( null, $paused, Npcink_Cloud_Addon_Settings::get_settings(), true );
+		$rendered_pause = (string) ob_get_clean();
+		maca_assert( ( $room || 'capacity_exhausted' !== $reason ) === str_contains( $rendered_pause, 'Continue indexing' )
+			&& ! str_contains( $rendered_pause, 'Start indexing' )
+			&& ( 'index_budget_exhausted' === $reason ) === str_contains( $rendered_pause, 'remaining indexing allowance' ), 'Only budget continuation warns about switching allowance: ' . $reason );
+	}
+}
 $GLOBALS['maca_transients'][ $status_cache_key ]['indexed_documents'] = 500;
+$GLOBALS['maca_transients'][ $status_cache_key ]['initial_available'] = false;
 $GLOBALS['maca_transients'][ $status_cache_key ]['remaining_documents'] = 9500;
 ob_start();
 $site_knowledge_renderer->invoke(

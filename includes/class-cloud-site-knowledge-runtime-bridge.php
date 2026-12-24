@@ -172,7 +172,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return self::unavailable_status_summary( 'disabled' );
 			}
 
-			$lock_key = self::status_cache_key() . '_lock';
+			$cache_key = self::status_cache_key();
+			$lock_key = $cache_key . '_lock';
 			$locked_at = absint( get_option( $lock_key, 0 ) );
 			if ( $locked_at > 0 && $locked_at + self::STATUS_REFRESH_LOCK_TTL_SECONDS > time() ) {
 				return self::unavailable_status_summary( 'refreshing' );
@@ -232,7 +233,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return $summary;
 			}
 
-			set_transient( self::status_cache_key(), $summary, self::STATUS_CACHE_TTL_SECONDS );
+			if ( $cache_key !== self::status_cache_key() ) { return self::unavailable_status_summary( 'unavailable' ); }
+			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
 			}
@@ -300,8 +302,23 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				array_values( array_unique( array_filter( array_map( 'absint', is_array( $indexed_post_ids_source ) ? $indexed_post_ids_source : array() ) ) ) )
 			) );
 
+			// Missing counts are not evidence of an empty text partition. Media shares capacity only.
+			$counts = $coverage['source_type_counts'] ?? null;
+			$known = is_array( $counts ) && ! array_diff( array_keys( $counts ), array( 'post', 'page', 'media' ) )
+				&& ! array_filter( $counts, static fn( $n ) => ! is_int( $n ) || $n < 0 )
+				&& array_sum( $counts ) === ( $coverage['indexed_posts'] ?? null );
+			$room = in_array( $source['status'] ?? '', array( 'empty', 'ready', 'failed' ), true );
+			foreach ( array( 'indexed_documents', 'indexed_chunks' ) as $metric ) {
+				$limit = $quota[ 'max_' . $metric . '_per_site' ] ?? null;
+				$used = $quota[ $metric ] ?? null;
+				$room = $room && is_int( $limit ) && is_int( $used ) && $used >= 0 && $used < $limit;
+			}
+
 			return array(
 				'state' => 'fresh',
+				'capacity_available' => $room,
+				'initial_available' => $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
+					&& empty( $indexed_post_ids_source ) && empty( $counts['post'] ) && empty( $counts['page'] ),
 				'available' => true,
 				'stale' => false,
 				'status' => sanitize_key( (string) ( $source['status'] ?? $quota['status'] ?? '' ) ),

@@ -281,6 +281,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Localization' ) ) {
 				'Current site' => '当前站点',
 				'Add this site in Npcink Cloud' => '在 Npcink Cloud 添加当前站点',
 				'Cloud will create or activate this site connection and return here with a one-time authorization code.' => 'Cloud 会创建或激活此站点连接，并通过一次性授权码返回这里。',
+				'Indexing paused. Continue to resume from where it stopped.' => '索引已暂停。点击继续，即可从上次暂停的位置恢复。',
 				'Review privacy and data retention information' => '查看隐私与数据保留说明',
 				'Site Knowledge delivery starts after the connector verifies successfully.' => '连接器成功验证后才会开始站点知识库投递。',
 				'Start indexing' => '开始索引',

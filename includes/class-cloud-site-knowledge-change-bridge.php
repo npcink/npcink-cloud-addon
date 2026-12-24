@@ -338,9 +338,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Only a new edit may replace another revision. Rotate unfinished IDs. */
-		private static function store_article( int $id, ?array $expected, ?array $marker ): bool {
+		private static function store_article( int $id, ?array $expected, ?array $outcome ): bool {
 			$namespace = self::lifecycle_scope();
 			for ( $i = 0; $i < 4; ++$i ) {
+				$marker = $outcome; // A lost CAS must not turn a paused result into null (success).
 				$before = self::delivery_state();
 				$next = self::make_room_for_scope( $before, $namespace );
 				if ( null === $next ) { return false; }
@@ -351,13 +352,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( isset( $scope['initial']['ids'][ $id ] ) ) {
 					if ( null === $expected || ! empty( $marker['withdraw'] ) ) {
 						// A real edit supersedes this planned snapshot, never its budget intent.
+						if ( $id === array_key_first( $scope['initial']['ids'] ) && in_array( $scope['initial']['pause_reason'] ?? '', array( 'delivery_failed', 'receipt_pending' ), true ) ) {
+							unset( $scope['initial']['pause_reason'] );
+						}
 						unset( $scope['initial']['ids'][ $id ] );
 					} elseif ( null === $marker ) {
 						unset( $scope['initial']['ids'][ $id ] );
 						++$scope['initial']['sent'];
-					} elseif ( isset( $marker['pause_reason'] ) ) {
-						$scope['initial']['pause_reason'] = $marker['pause_reason'];
-						$marker = null;
+					} elseif ( ! empty( $marker['failed'] ) || $marker['polls'] >= self::MAX_RUN_POLLS ) {
+						$entry = $scope['dispatches'][ $marker['key'] ] ?? array();
+						if ( empty( $marker['failed'] ) && $entry && 'not_sent' !== ( $entry['send_state'] ?? '' ) ) {
+							$scope['initial']['pause_reason'] = 'receipt_pending';
+						} else {
+							$scope['initial']['pause_reason'] = $marker['pause_reason'] ?? 'delivery_failed';
+							$marker = null;
+						}
 					}
 				}
 				if ( $old !== ( $marker['key'] ?? '' ) && $old !== ( $before['_lifecycle']['owner']['key'] ?? '' )
@@ -426,6 +435,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => $withdraw, 'polls' => 0 );
 			}
 			$marker['polls'] = min( self::MAX_RUN_POLLS, $marker['polls'] + 1 );
+			if ( ! $withdraw && 'uncertain' === ( $entry['send_state'] ?? '' ) ) {
+				$entry['run_id'] = self::lookup_run_id( $key );
+				if ( '' === $entry['run_id'] ) { return $marker; }
+			}
 			if ( empty( $entry['run_id'] ) ) {
 				$document = null;
 				if ( ! $withdraw ) {
@@ -452,8 +465,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( $withdraw ) {
 					$marker['key'] = 'article_' . wp_generate_uuid4();
 				} else {
-					$marker['failed'] = true;
 					$code = $witness['error_code'] ?? '';
+					if ( isset( $marker['operation_source'] ) && ! empty( $witness['exit_unverified'] ) && ! in_array( $code, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) {
+						$marker['polls'] = self::MAX_RUN_POLLS;
+						return $marker;
+					}
+					$marker['failed'] = true;
 					if ( isset( $marker['operation_source'] ) && in_array( $code, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) {
 						$marker['pause_reason'] = substr( $code, strlen( 'site_knowledge.' ) );
 					}
@@ -785,11 +802,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $ids ) {
 					return new WP_Error( 'cloud_site_knowledge_no_public_content', __( 'No public posts or pages were found for Site Knowledge indexing.', 'npcink-cloud-addon' ) );
 				}
+				if ( empty( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary()['initial_available'] ) ) { return $busy; }
 				$scope['initial'] = array( 'ids' => $ids, 'sent' => 0, 'source' => 'admin_start' );
 			} else {
-				if ( 'index_budget_exhausted' !== ( $scope['initial']['pause_reason'] ?? '' ) ) { return $busy; }
+				$reason = $scope['initial']['pause_reason'] ?? '';
+				if ( 'index_budget_exhausted' === $reason ) {
+					$scope['initial']['source'] = 'admin_continue';
+				} elseif ( 'capacity_exhausted' === $reason ) {
+					if ( empty( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary()['capacity_available'] ) ) { return $busy; }
+				} elseif ( 'receipt_pending' === $reason ) {
+					$id = array_key_first( $scope['initial']['ids'] );
+					$key = $scope['articles'][ $id ]['key'] ?? '';
+					if ( ! isset( $scope['dispatches'][ $key ] ) ) { return $busy; }
+					$scope['articles'][ $id ]['polls'] = 0;
+				} elseif ( 'delivery_failed' !== $reason ) { return $busy; }
 				unset( $scope['initial']['pause_reason'] );
-				$scope['initial']['source'] = 'admin_continue';
 			}
 			self::advance_initial( $scope );
 			$next['_lifecycle']['scopes'][ $namespace ] = $scope;
@@ -1710,11 +1737,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return true;
 		}
 
-		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false ): string {
+		private static function lookup_run_id( string $key ): string {
 			$client = new Npcink_Cloud_Runtime_Client();
 			$response = $client->get_run_by_idempotency( $key, 'trace_site_knowledge_receipt_' . wp_generate_uuid4() );
 			$run = is_array( $response ) ? ( $response['data'] ?? array() ) : array();
-			$run_id = is_array( $run ) ? self::cloud_run_id( $run ) : '';
+			return is_array( $run ) ? self::cloud_run_id( $run ) : '';
+		}
+
+		private static function terminal_receipt_id( string $key, string $namespace, bool $allow_unverified_exit = false ): string {
+			$run_id = self::lookup_run_id( $key );
 			if ( '' === $run_id || is_wp_error( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( array( 'run_id' => $run_id, 'key' => $key ), $allow_unverified_exit ) ) || self::lifecycle_scope() !== $namespace ) {
 				return '';
 			}

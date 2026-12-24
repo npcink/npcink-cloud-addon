@@ -653,6 +653,21 @@ maca_assert(
 maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-actions.php';
+// Only a signed read of the current partition may authorize an initial plan.
+function maca_index_status( int $articles = 0, int $media = 0, int $limit = 10000 ): void {
+	array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $articles, $media, $limit ) {
+		$request = json_decode( $args['body'], true );
+		maca_assert( 'site_knowledge_status.v1' === $request['contract_version'], 'Initial: status only, no Cloud mutation.' );
+		$total = $articles + $media;
+		$result = array( 'contract_version' => 'site_knowledge_status.v1', 'status' => $total ? 'ready' : 'empty', 'coverage' => array(
+			'indexed_post_ids_requested' => count( $request['input']['post_ids'] ), 'indexed_post_ids' => array(),
+			'indexed_posts' => $total, 'source_type_counts' => $total ? array( 'post' => $articles, 'media' => $media ) : array(),
+			'quota' => array( 'indexed_documents' => $total, 'indexed_chunks' => $total, 'max_indexed_documents_per_site' => $limit, 'max_indexed_chunks_per_site' => 60000 ),
+		) );
+		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'result' => $result ) ) ) );
+	} );
+}
+
 // The retired selection UI must not weaken the remaining delivery boundary.
 ( static function (): void {
 	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
@@ -679,9 +694,12 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-action
 	$bridge::handle_saved_post( 6, get_post( 6 ) );
 	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'start' ) ) && ! maca_legacy_full_cursor() && ! $bridge::health_snapshot()['buffer_count'], 'Start: unsupported-only types cannot widen delivery.' );
 	add_filter( $hook, static fn() => array( 'book', 'post' ), 11 );
+	maca_index_status( 500 );
+	maca_assert( ! $actions::request_index_operation( 'start' )['ok'] && $history === get_option( $bridge::MAINTENANCE_OPTION ), 'Initial: a stale start form cannot schedule an already populated text partition.' );
+	maca_index_status( 0, 23 );
 	$result = $actions::request_index_operation( 'start' );
 	$ids = array_keys( get_option( $bridge::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $bridge::lifecycle_scope() ]['initial']['ids'] );
-	maca_assert( $result['ok'] && array( 1 ) === $ids && ! $GLOBALS['maca_http_requests'], 'Start: skip excluded, draft, private, protected and unsupported content.' );
+	maca_assert( $result['ok'] && array( 1 ) === $ids && 2 === count( $GLOBALS['maca_http_requests'] ), 'Start: skip excluded, draft, private, protected and unsupported content.' );
 } )();
 
 // A password-only edit leaves both statuses published. No pending save is required.
@@ -885,14 +903,65 @@ foreach ( array(
 	maca_assert( ! $article_marker(), 'Native: identity-bound terminal unchanged result confirms completion.' );
 
 	// Initial funding and explicit continuation travel through the same callback as an edit.
+	maca_index_status();
 	$started = $bridge::request_manual_index_operation( 'start' );
 	maca_assert( 1 === $started['last_index_action_selected_count'] && ! maca_legacy_full_cursor() && is_wp_error( $bridge::request_manual_index_operation( 'start' ) ), 'Initial: post only, no separate cursor or overlapping start.' );
+	$visitor = $GLOBALS['maca_article_reply'];
+	$GLOBALS['maca_article_reply'] = new WP_Error( 'offline' );
+	$before_reads = count( $GLOBALS['maca_http_requests'] );
+	for ( $attempt = 0; $attempt < 120; ++$attempt ) { $flush_article(); }
+	maca_assert( 'delivery_failed' === $bridge::health_snapshot()['index_pause'] && ! $article_marker() && $before_reads === count( $GLOBALS['maca_http_requests'] ), 'Initial: guest read exhaustion visibly pauses without uploading.' );
+	$GLOBALS['maca_article_reply'] = $visitor;
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ), 'Initial: retry a known unsent item explicitly without switching budget.' );
+	$unknown_key = $article_marker()['key'];
+	$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'lost' );
+	$flush_article();
+	$pending = get_option( $bridge::MAINTENANCE_OPTION );
+	$pending['_lifecycle']['scopes'][ $scope_id ]['articles'][81001]['polls'] = 119;
+	update_option( $bridge::MAINTENANCE_OPTION, $pending );
+	$queue( array(), 404 );
+	$flush_article();
+	$last = end( $GLOBALS['maca_http_requests'] );
+	maca_assert( str_ends_with( $last['url'], '/by-idempotency/' . $unknown_key ) && 'receipt_pending' === $bridge::health_snapshot()['index_pause'], 'Initial: lost response only reads original receipt, exhaustion pauses.' );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && $unknown_key === $article_marker()['key'], 'Initial: resume receipt lookup without changing identity.' );
+	$queue( array( 'run_id' => 'lost_run' ) );
+	$terminal( 'lost_run', $unknown_key, 'failed', 'site_knowledge.embedding_invalid' );
+	$requests = count( $GLOBALS['maca_http_requests'] );
+	$flush_article();
+	maca_assert( $requests + 2 === count( $GLOBALS['maca_http_requests'] ) && 'delivery_failed' === $bridge::health_snapshot()['index_pause'] && ! $article_marker(), 'Initial: lookup and verified terminal failure do not resubmit.' );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && $unknown_key !== $article_marker()['key'], 'Initial: known terminal failure allows an explicit new attempt.' );
+	$capacity_key = $article_marker()['key'];
+	$queue( array( 'run_id' => 'full_run', 'status' => 'queued' ) );
+	$flush_article();
+	$terminal( 'full_run', $capacity_key, 'failed', 'site_knowledge.capacity_exhausted' );
+	$flush_article();
+	maca_index_status( 10, 0, 10 );
+	maca_assert( is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && ! $article_marker(), 'Initial: capacity still full, no restart.' );
+	maca_index_status( 9, 0, 10 );
+	maca_assert( ! is_wp_error( $bridge::request_manual_index_operation( 'continue' ) ) && 'admin_start' === $article_marker()['operation_source'], 'Initial: capacity restored, resume original allowance only.' );
 	$initial_key = $article_marker()['key'];
 	$queue( array( 'run_id' => 'initial_run', 'status' => 'queued' ) );
 	$flush_article();
 	maca_assert( 'admin_start' === $last_payload()['input']['operation_source'] && 0 === $bridge::health_snapshot()['last_index_action_sent_count'], 'Initial: queued is not completion.' );
 	$terminal( 'initial_run', $initial_key, 'failed', 'site_knowledge.index_budget_exhausted' );
+	$GLOBALS['wpdb'] = new class {
+		public $options = 'options';
+		public $calls = 0;
+		public function delete() { return 0; }
+		public function update( $table, $data, $where ) {
+			$name = $where['option_name'];
+			if ( 1 === ++$this->calls ) {
+				$GLOBALS['maca_options'][ $name ]['_lifecycle']['other_write'] = true;
+				return 0;
+			}
+			if ( serialize( get_option( $name ) ) !== $where['option_value'] ) { return 0; }
+			update_option( $name, unserialize( $data['option_value'], array( 'allowed_classes' => false ) ) );
+			return 1;
+		}
+	};
 	$flush_article();
+	maca_assert( 2 === $GLOBALS['wpdb']->calls && 0 === ( $article_state()['initial']['sent'] ?? -1 ) && isset( $article_state()['initial']['ids'][81001] ), 'Initial: CAS conflict cannot convert budget failure into a confirmed delivery.' );
+	unset( $GLOBALS['wpdb'] );
 	maca_assert( 'index_budget_exhausted' === $bridge::health_snapshot()['index_pause'] && ! $article_marker() && is_wp_error( $bridge::request_manual_index_operation( 'start' ) ), 'Initial: insufficient budget stops the plan without retrying.' );
 	$resumed = $bridge::request_manual_index_operation( 'continue' );
 	$new_key = $article_marker()['key'];
@@ -1198,8 +1267,9 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$scope = $b::lifecycle_scope();
 	update_option( 'npcink_cloud_native_article_scope', $scope );
 	for ( $i = 1; $i <= 605; ++$i ) { maca_add_public_post_fixture( $i ); }
+	maca_index_status();
 	$plan = $b::request_manual_index_operation( 'start' );
-	maca_assert( 605 === $plan['last_index_action_selected_count'] && 1 === $plan['buffer_count'] && ! $GLOBALS['maca_http_requests'], 'Initial: large plans occupy one marker without visitor reads or Cloud writes.' );
+	maca_assert( 605 === $plan['last_index_action_selected_count'] && 1 === $plan['buffer_count'] && 1 === count( $GLOBALS['maca_http_requests'] ), 'Initial: large plans occupy one marker without visitor reads or Cloud writes.' );
 	$state = static fn() => get_option( $b::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $scope ];
 	$head = array_key_first( $state()['articles'] );
 	get_post( $head )->post_status = 'private';
@@ -1209,9 +1279,10 @@ $GLOBALS['wpdb'] = $previous_reconcile_wpdb;
 	$b::handle_saved_post( $queued, get_post( $queued ) );
 	maca_assert( ! isset( $state()['initial']['ids'][ $queued ] ) && ! isset( $state()['articles'][ $queued ]['operation_source'] ), 'Initial: later edits are not sent again by the plan.' );
 	$before = $state();
+	$previous_requests = $GLOBALS['maca_http_requests'];
 	update_option( 'npcink_cloud_native_article_scope', 'different' );
 	$b::flush_buffer( 'native_article_change.v1' );
-	maca_assert( $before === $state() && ! $GLOBALS['maca_http_requests'], 'Initial: a changed grant cannot dispatch or advance a plan.' );
+	maca_assert( $before === $state() && $previous_requests === $GLOBALS['maca_http_requests'], 'Initial: a changed grant cannot dispatch or advance a plan.' );
 	maca_reset_site_knowledge_bridge_state();
 	maca_seed_settings( true );
 	$scope = $b::lifecycle_scope();

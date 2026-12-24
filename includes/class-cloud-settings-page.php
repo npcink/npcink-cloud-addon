@@ -1285,7 +1285,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );
 			$pause = $site_knowledge['index_pause'] ?? '';
-			$show_continue = $delivery_enabled && ! $media_removal_blocked && 'index_budget_exhausted' === $pause;
+			$show_continue = $delivery_enabled && ! $media_removal_blocked && (
+				in_array( $pause, array( 'index_budget_exhausted', 'delivery_failed', 'receipt_pending' ), true )
+				|| ( 'capacity_exhausted' === $pause && $cloud_status_current && ! empty( $status_summary['capacity_available'] ) )
+			);
 			$local_delivery_needs_attention = $local_delivery_needs_attention || '' !== $pause;
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
@@ -1315,7 +1318,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				&& ! $update_in_progress
 				&& ! $local_delivery_needs_attention
 				&& ! $capacity_needs_attention
-				&& 0 === absint( $status_summary['indexed_documents'] ?? 0 );
+				&& ! empty( $status_summary['initial_available'] );
 			if ( $show_start_indexing ) {
 				$badge_class = 'muted';
 				$badge_label = __( 'Ready to index', 'npcink-cloud-addon' );
@@ -1345,8 +1348,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php if ( $local_delivery_needs_attention ) : ?>
 							<?php if ( $media_removal_blocked ) : ?>
 								<?php self::render_media_removal_support( $settings ); ?>
-							<?php elseif ( $show_continue ) : ?>
+							<?php elseif ( $show_continue && 'index_budget_exhausted' === $pause ) : ?>
 							<p class="description"><?php esc_html_e( 'Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available.', 'npcink-cloud-addon' ); ?></p>
+						<?php elseif ( $show_continue ) : ?>
+							<p class="description"><?php esc_html_e( 'Indexing paused. Continue to resume from where it stopped.', 'npcink-cloud-addon' ); ?></p>
 						<?php elseif ( 'capacity_exhausted' === $pause ) : ?>
 							<p class="description"><?php esc_html_e( 'Knowledge base capacity is full. New content may not be included.', 'npcink-cloud-addon' ); ?></p>
 						<?php elseif ( 0 < $dropped_count ) : ?>

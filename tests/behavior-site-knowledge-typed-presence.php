@@ -210,6 +210,7 @@ maca_assert( isset( $image_input['media_items'] ) && ! isset( $image_input['post
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
 
 update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+maca_index_status();
 Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'start' );
 maca_assert( array( 42 ) === array_keys( typed_scope()['initial']['ids'] ), 'Only article IDs are planned; images retain their own permission.' );
 // Serialized CAS stale-owner path; the test branch models conditional SQL, not real MySQL.
