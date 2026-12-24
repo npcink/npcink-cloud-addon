@@ -522,6 +522,10 @@ final class Npcink_Cloud_Native_Media_Transport {
 		global $wpdb;
 		$name = Npcink_Cloud_Addon_Settings::option_name();
 		$manifest = 'npcink_cloud_native_media_scope';
+		require_once __DIR__ . '/class-cloud-media-inventory.php';
+		if ( ! Npcink_Cloud_Media_Inventory::eligible_for_upload( $id ) ) {
+			return false;
+		}
 		$connection = get_option( $name );
 		$grant = get_option( $manifest );
 		Npcink_Cloud_Addon_Settings::invalidate_settings_cache();

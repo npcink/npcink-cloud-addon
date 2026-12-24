@@ -28,9 +28,11 @@ function do_action( $hook, ...$args ) { $GLOBALS['fired'][] = array( $hook, $arg
 // Independent durable view allows simulation of stale request-local option caches.
 $wpdb = new class {
 	public $options = 'wp_options';
+	public $posts = 'wp_posts';
 	public $postmeta = 'wp_postmeta';
 	public $last_error = '';
 	public function prepare( $query, ...$names ) {
+		if ( str_contains( $query, 'FROM wp_posts ' ) ) { return array( 'ids' => $names[0] ); }
 		if ( str_contains( $query, 'FROM wp_postmeta' ) ) { return array( 'attachment' => $names[0] ); }
 		if ( str_starts_with( $query, 'UPDATE' ) ) {
 			maca_assert( str_contains( $query, 'HEX(option_value) = HEX(%s)' ), 'Fallback requires a byte-exact manifest match.' );
@@ -52,6 +54,11 @@ $wpdb = new class {
 		return 1;
 	}
 	public function get_results( $names ) {
+		if ( isset( $names['ids'] ) ) {
+			return array_map( static function ( $id ) {
+				return $GLOBALS['db_posts'][ $id ] ?? $GLOBALS['media_posts'][ $id ];
+			}, $names['ids'] );
+		}
 		if ( isset( $names['attachment'] ) ) {
 			if ( ! empty( $GLOBALS['fail_thumbnail_once'] ) ) { $GLOBALS['fail_thumbnail_once'] = false; return array(); }
 			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ] ?? false;
@@ -88,7 +95,7 @@ maca_seed_settings( true );
 maca_assert( is_wp_error( Media::search( 'snow' ) ) && ! $GLOBALS['maca_http_requests'], 'No implicit grant.' );
 $test_file = tempnam( sys_get_temp_dir(), 'pxt' );
 register_shutdown_function( static function () use ( $test_file ) { unlink( $test_file ); } );
-$media_posts[7] = (object) array( 'post_status' => 'inherit', 'post_type' => 'attachment', 'post_password' => '', 'post_parent' => 0, 'post_mime_type' => 'image/png' );
+$media_posts[7] = (object) array( 'ID' => 7, 'post_status' => 'inherit', 'post_type' => 'attachment', 'post_password' => '', 'post_parent' => 0, 'post_mime_type' => 'image/png' );
 $jpeg = 'placeholder';
 file_put_contents( $test_file, 'fixture' );
 if ( function_exists( 'imagejpeg' ) && function_exists( 'imagepng' ) ) {
@@ -124,7 +131,7 @@ $denied = '';
 $media_posts[7]->post_parent = 15;
 $maca_http_response_queue[] = receipt( 'search', array( $row ) );
 maca_assert( array() === Media::search( 'snow' ), 'Missing parent excluded.' );
-$media_posts[15] = (object) array( 'ID' => 15, 'post_type' => 'post', 'post_password' => '' );
+$media_posts[15] = (object) array( 'ID' => 15, 'post_parent' => 0, 'post_mime_type' => '', 'post_type' => 'post', 'post_password' => '' );
 foreach ( array( 'publish', 'draft', 'pending', 'future', 'private', 'trash', 'auto-draft', 'custom' ) as $status ) {
 	$media_posts[15]->post_status = $status;
 	$allowed = in_array( $status, array( 'publish', 'draft', 'pending', 'future' ), true );
@@ -192,6 +199,25 @@ $media_posts[7]->post_parent = 0;
 if ( 'placeholder' !== $jpeg ) {
 	$artifact = array( 'artifact_id' => 'art_' . str_repeat( 'a', 32 ), 'media_kind' => 'image', 'status' => 'available', 'content_type' => 'image/jpeg', 'format' => 'jpeg', 'width' => 128, 'height' => 128, 'filesize_bytes' => strlen( $jpeg ), 'checksum' => 'sha256:' . $hash, 'expires_at' => gmdate( 'c', time() + 1800 ), 'purged_at' => null );
 	$upload = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $artifact ) );
+	$media_posts[7]->post_parent = 15;
+	$media_posts[15]->post_password = '';
+	$before = count( $maca_http_requests );
+	foreach ( array( 'draft', 'pending', 'future' ) as $state ) {
+		$media_posts[15]->post_status = $state;
+		maca_assert( is_wp_error( Media::deliver( 7, false, 'parentstatus' ) ) && $before === count( $maca_http_requests ), 'Editor preview cannot authorize automatic uploads: ' . $state );
+	}
+	$media_posts[15]->post_status = 'publish';
+	$hide = static function () {
+		$GLOBALS['db_posts'][15] = clone $GLOBALS['media_posts'][15];
+		$GLOBALS['db_posts'][15]->post_status = 'private';
+	};
+	$hide();
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'ownerchanged' ) ) && $before === count( $maca_http_requests ), 'Stale parent cannot authorize upload.' );
+	unset( $db_posts );
+	$maca_http_response_queue[] = static function () use ( $hide, $upload ) { $hide(); return $upload; };
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'ownermidflight' ) ) && $before + 1 === count( $maca_http_requests ), 'Parent changed during upload prevents indexing.' );
+	unset( $db_posts );
+	$media_posts[7]->post_parent = 0;
 	foreach ( array( 'generation', 'connection', 'durable' ) as $change ) {
 		$rotate = static function () use ( $change, $grant ) {
 			if ( 'connection' === $change ) {
@@ -259,6 +285,7 @@ if ( 'placeholder' !== $jpeg ) {
 	imagefill( $size_image, 0, 0, 0xffffff );
 	imagepng( $size_image, $sub );
 	$media_posts[71] = clone $media_posts[7];
+	$media_posts[71]->ID = 71;
 	$original_pin = Media::fingerprint( 71 );
 	$meta = array( 'width' => 1600, 'height' => 800, 'file' => 'shot.png', 'filesize' => filesize( $test_file ), 'sizes' => array(
 		'medium_large' => array( 'file' => basename( $sub ), 'width' => 768, 'height' => 384, 'mime-type' => 'image/png', 'filesize' => filesize( $sub ) ),
