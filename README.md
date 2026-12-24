@@ -563,11 +563,12 @@ configure router, prompt, or preset behavior.
 
 ## Site Knowledge Change Bridge
 
-When Cloud settings are verified, the addon listens for public post/page and
-approved comment changes only after an administrator explicitly enables Site
+When Cloud settings are verified, the addon listens for public post/page
+changes only after an administrator explicitly enables Site
 Knowledge delivery, stores a bounded local delivery buffer, and sends a
 Cloud Site Knowledge refresh request through the existing
-`POST /v1/runtime/execute` runtime contract.
+`POST /v1/runtime/execute` runtime contract. Comment events do not enqueue
+content or trigger parent post delivery.
 
 The bridge only sends public content manifests and affected WordPress post ids
 with `write_posture=suggestion_only`. Cloud remains the Site Knowledge vector,
@@ -575,8 +576,9 @@ index, freshness, and collection lifecycle owner. The addon does not create a
 local index, decide stale-index policy, register a workflow engine, own scheduler
 truth, or perform WordPress writes.
 
-The hourly reconciliation safety net selects only public posts and pages whose
-WordPress modification time is later than the last successful delivery. A
+Post/page changes require a bound development scope and use only its versioned
+markers. The hourly callback wakes existing markers and reconciles media. The
+remaining cursor scans only attachments, never posts or pages. A
 routine local delivery buffer is automatic background state and is not shown as
 an Overview warning; only a recorded delivery error requires operator attention.
 
@@ -600,7 +602,7 @@ All requests must remain `write_posture=suggestion_only` and use
 `POST /v1/runtime/execute`. The bridge does not create local indexing jobs,
 collection lifecycle state, approval records, proposal records, or WordPress
 writes.
-The local sync transport accepts only `sync_mode=refresh`; rebuild, delete,
+The Toolbox sync transport accepts only eligible attachment evidence with `sync_mode=refresh`; rebuild, delete,
 stale-index policy, embedding-provider, and collection lifecycle operations
 belong in Cloud Site Knowledge. See
 [`docs/site-knowledge-vector-operations.md`](docs/site-knowledge-vector-operations.md).
@@ -646,11 +648,7 @@ Adapter owns execution profiles, and Toolkit owns ability contracts. The addon
 is signed transport and read-only detail only; it adds no registry, scheduler
 truth, approval store, queue, or write executor.
 
-The Site Knowledge tab keeps a compact update status and last delivery visible.
-Healthy state hides the manual refresh action; a recovery update appears only
-when delivery needs attention. Settings, maintenance, and Cloud detail use
-explicit text links instead of a generic overflow menu. Local error and WP-Cron
-recovery facts remain under advanced checks only when action is needed. Cloud owns index execution, rebuild/delete
+Site Knowledge shows status and usage. A matching grant is required for initial indexing; explicit budget continuation uses the same article delivery path. Ordinary edits and withdrawals need no manual update. There is no manual refresh, exclusion, restoration or site-wide delete control. See the [current delivery contract](docs/site-knowledge-full-index-delivery.md). Cloud owns index execution, rebuild/delete
 handling, freshness policy, collection lifecycle, and deep diagnostics. Toolbox consumes
 Site Knowledge results in fixed best-practice buttons instead of owning index
 management UI.

@@ -259,10 +259,7 @@ payload endpoints to the addon.
 Site Knowledge change bridge transport must use the existing
 `POST /v1/runtime/execute` endpoint only. Do not add local collection lifecycle
 endpoints, generic indexing routes, or direct Cloud control-plane mutation paths
-to the addon. Local Site Knowledge sync transport may carry
-`sync_mode=refresh`, `sync_mode=rebuild`, or `sync_mode=delete` only as a
-verified administrator intent; stale-index policy and collection lifecycle
-operations stay in Cloud Site Knowledge.
+to the addon. The only verified administrator intent for article delivery is initial start or explicit budget continuation. Use the same scoped revision and receipt as edits and withdrawals. The only typed delete is automatic missing-attachment cleanup. Do not restore generic text sync, comment collection, manual selection, rebuild, or broad delete. See [the retirement record](decisions/knowledge-index-reuse-2026-12-23.md).
 
 Toolbox Site Knowledge runtime transport must use the existing
 `POST /v1/runtime/execute` endpoint only. It may handle the bounded

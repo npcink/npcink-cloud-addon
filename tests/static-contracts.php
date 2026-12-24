@@ -318,8 +318,9 @@ maca_assert(
 	false !== $admin_actions_require_position
 	&& $admin_actions_require_position < $settings_page_require_position
 	&& false !== strpos( $site_knowledge_admin_actions, 'final class Npcink_Cloud_Site_Knowledge_Admin_Actions' )
-	&& false !== strpos( $site_knowledge_admin_actions, 'public static function request_public_refresh(): array' )
-	&& false !== strpos( $site_knowledge_admin_actions, 'public static function request_index_operation( string $operation, string $confirmation = \'\' ): array' )
+	&& false === strpos( $site_knowledge_admin_actions, 'function request_public_refresh(' )
+	&& false === strpos( $site_knowledge_admin_actions, 'function request_article_refresh(' )
+	&& false !== strpos( $site_knowledge_admin_actions, 'public static function request_index_operation( string $operation, string $pause_id' )
 	&& ! $admin_actions_has_forbidden_call,
 	'Site Knowledge administrator actions load before the settings facade and remain request-, transport-, persistence-, hook-, and Runtime Client-free.'
 );
@@ -1516,31 +1517,26 @@ maca_assert(
 maca_assert(
 	false !== strpos( $site_knowledge_bridge, 'transition_post_status' )
 	&& false !== strpos( $site_knowledge_bridge, "add_action( 'save_post'" )
-	&& false !== strpos( $site_knowledge_bridge, 'transition_comment_status' )
-	&& false !== strpos( $site_knowledge_bridge, 'comment_post' )
-	&& false !== strpos( $site_knowledge_bridge, 'edit_comment' )
-	&& false !== strpos( $site_knowledge_bridge, "add_action( 'trash_comment', array( __CLASS__, 'capture_comment_removal_context' )" )
-	&& false !== strpos( $site_knowledge_bridge, "add_action( 'delete_comment', array( __CLASS__, 'capture_comment_removal_context' )" )
-	&& false !== strpos( $site_knowledge_bridge, 'trashed_comment' ),
-	'Site Knowledge change bridge watches public post/page and approved comment changes.'
+	&& false === strpos( $site_knowledge_bridge, 'transition_comment_status' )
+	&& false === strpos( $site_knowledge_bridge, 'buffer_comment_change' )
+	&& false === strpos( $site_knowledge_bridge, 'capture_comment_removal_context' ),
+	'Site Knowledge captures post/page changes without comment-driven parent refresh.'
 );
 
 maca_assert(
-	false !== strpos( $site_knowledge_bridge, 'request_site_knowledge_sync' )
+	false === strpos( $site_knowledge_bridge, 'request_site_knowledge_sync' )
+	&& false !== strpos( $site_knowledge_bridge, 'send_buffered_attachment' )
 	&& false !== strpos( $site_knowledge_bridge, 'request_manual_index_operation' )
 	&& false !== strpos( $site_knowledge_bridge, "'site_knowledge_sync.v1'" )
 	&& false !== strpos( $site_knowledge_bridge, 'MAINTENANCE_OPTION' )
-	&& false !== strpos( $site_knowledge_bridge, 'flush_full_index_delivery' )
-	&& false !== strpos( $site_knowledge_bridge, 'is_active_full_index_delivery' )
+	&& false === strpos( $site_knowledge_bridge, 'flush_full_index_delivery' )
+	&& false === strpos( $site_knowledge_bridge, 'advance_source_restore' )
+	&& false === strpos( $site_knowledge_bridge, 'old_replay' )
+	&& false === strpos( $site_knowledge_bridge, 'guest_comment' )
+	&& false !== strpos( $site_knowledge_bridge, 'advance_initial' )
+	&& false !== strpos( $site_knowledge_bridge, 'compare_and_swap_delivery_state' )
+	&& false === strpos( $site_knowledge_bridge, 'maybe_schedule_automatic_rebuild' )
 	&& false !== strpos( $site_knowledge_bridge, 'add_option( self::MAINTENANCE_OPTION' )
-	&& false !== strpos( $site_knowledge_bridge, 'compare_and_swap_full_index_delivery_cursor' )
-	&& false !== strpos( $site_knowledge_bridge, "'operation_source' => 'admin_' . \$operation" )
-	&& false !== strpos( $site_knowledge_bridge, "\$is_first_rebuild_batch = 'rebuild' === \$operation && 0 === \$batch_index;" )
-	&& false !== strpos( $site_knowledge_bridge, "\$is_first_rebuild_batch ? array() : \$batch" )
-	&& false !== strpos( $site_knowledge_bridge, "'sync_mode' => \$sync_mode" )
-	&& false !== strpos( $site_knowledge_bridge, "array( 'refresh', 'rebuild', 'delete' )" )
-	&& false !== strpos( $site_knowledge_bridge, "'delete' !== \$operation && ! self::is_enabled()" )
-	&& false !== strpos( $site_knowledge_bridge, 'Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index.' )
 	&& false !== strpos( $site_knowledge_bridge, "'write_posture' => 'suggestion_only'" )
 	&& false !== strpos( $site_knowledge_bridge, "'direct_wordpress_write' => false" )
 	&& false !== strpos( $site_knowledge_bridge, 'execute_runtime' )

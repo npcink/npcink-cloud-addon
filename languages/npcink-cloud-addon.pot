@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T08:59:17+00:00\n"
+"POT-Creation-Date: 2026-12-24T03:08:26+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -148,7 +148,7 @@ msgstr ""
 
 #: includes/class-cloud-addon-settings.php:310
 #: includes/class-cloud-settings-actions.php:314
-#: includes/class-cloud-settings-actions.php:471
+#: includes/class-cloud-settings-actions.php:475
 msgid "The service address must start with https://."
 msgstr ""
 
@@ -369,7 +369,7 @@ msgstr ""
 #: includes/class-cloud-entitlement-summary.php:227
 #: includes/class-cloud-settings-actions.php:76
 #: includes/class-cloud-settings-page.php:135
-#: includes/class-cloud-settings-page.php:1549
+#: includes/class-cloud-settings-page.php:1559
 msgid "Plan and entitlement are temporarily unavailable."
 msgstr ""
 
@@ -706,11 +706,9 @@ msgstr ""
 
 #: includes/class-cloud-observability-collector.php:283
 #: includes/class-cloud-settings-actions.php:420
-#: includes/class-cloud-site-knowledge-admin-actions.php:26
-#: includes/class-cloud-site-knowledge-admin-actions.php:117
-#: includes/class-cloud-site-knowledge-admin-actions.php:146
-#: includes/class-cloud-site-knowledge-change-bridge.php:864
-#: includes/class-cloud-site-knowledge-change-bridge.php:947
+#: includes/class-cloud-site-knowledge-admin-actions.php:27
+#: includes/class-cloud-site-knowledge-change-bridge.php:736
+#: includes/class-cloud-site-knowledge-change-bridge.php:787
 msgid "Connect this site first."
 msgstr ""
 
@@ -1313,15 +1311,15 @@ msgstr ""
 #: includes/class-cloud-settings-actions.php:328
 #: includes/class-cloud-settings-actions.php:359
 #: includes/class-cloud-settings-actions.php:394
-#: includes/class-cloud-settings-actions.php:445
+#: includes/class-cloud-settings-actions.php:449
 msgid "You do not have permission to manage Npcink Cloud settings."
 msgstr ""
 
 #: includes/class-cloud-settings-actions.php:185
 #: includes/class-cloud-settings-actions.php:242
-#: includes/class-cloud-settings-actions.php:502
-#: includes/class-cloud-settings-actions.php:521
-#: includes/class-cloud-settings-actions.php:566
+#: includes/class-cloud-settings-actions.php:506
+#: includes/class-cloud-settings-actions.php:525
+#: includes/class-cloud-settings-actions.php:570
 msgid "The connection could not be saved on this site. Ask your host to check the site security keys, then connect again."
 msgstr ""
 
@@ -1330,13 +1328,13 @@ msgid "Saved. The site is connected."
 msgstr ""
 
 #: includes/class-cloud-settings-actions.php:209
-#: includes/class-cloud-settings-actions.php:687
+#: includes/class-cloud-settings-actions.php:691
 msgid "The connection link expired. Click Connect again."
 msgstr ""
 
 #: includes/class-cloud-settings-actions.php:247
-#: includes/class-cloud-settings-actions.php:603
-#: includes/class-cloud-settings-actions.php:834
+#: includes/class-cloud-settings-actions.php:607
+#: includes/class-cloud-settings-actions.php:838
 msgid "Connected, but this site still needs to be turned on in Npcink Cloud. Turn it on there, then check again here."
 msgstr ""
 
@@ -1386,113 +1384,113 @@ msgstr ""
 msgid "Disabled."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:465
+#: includes/class-cloud-settings-actions.php:469
 msgid "The connection link could not be created. Click Connect again."
 msgstr ""
 
 #. translators: %s: entitlement refresh message.
-#: includes/class-cloud-settings-actions.php:540
+#: includes/class-cloud-settings-actions.php:544
 #, php-format
 msgid "Connected, but credits could not be loaded. Check again later. (%s)"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:541
+#: includes/class-cloud-settings-actions.php:545
 msgid "Unknown entitlement refresh result."
 msgstr ""
 
 #. translators: %s: Cloud connectivity error.
-#: includes/class-cloud-settings-actions.php:574
+#: includes/class-cloud-settings-actions.php:578
 #, php-format
 msgid "The connection could not be checked (%s). Click Check again on this page."
 msgstr ""
 
 #. translators: %s: Cloud connectivity error.
-#: includes/class-cloud-settings-actions.php:584
+#: includes/class-cloud-settings-actions.php:588
 #, php-format
 msgid "The new account could not be connected, so the current one was kept. (%s)"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:598
+#: includes/class-cloud-settings-actions.php:602
 msgid "The check finished, but the result could not be saved. Try again."
 msgstr ""
 
 #. translators: %s: request error message.
-#: includes/class-cloud-settings-actions.php:712
+#: includes/class-cloud-settings-actions.php:716
 #, php-format
 msgid "Connection failed (%s). Click Connect again."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:731
-#: includes/class-cloud-settings-actions.php:739
-#: includes/class-cloud-settings-actions.php:797
+#: includes/class-cloud-settings-actions.php:735
+#: includes/class-cloud-settings-actions.php:743
+#: includes/class-cloud-settings-actions.php:801
 msgid "Connection failed. Click Connect again."
 msgstr ""
 
 #. translators: %s: stable Cloud error code.
-#: includes/class-cloud-settings-actions.php:769
+#: includes/class-cloud-settings-actions.php:773
 #, php-format
 msgid "Your account has no free site slots. Turn off another site or upgrade in Npcink Cloud, then connect again. (%s)"
 msgstr ""
 
 #. translators: %s: stable Cloud error code.
-#: includes/class-cloud-settings-actions.php:775
+#: includes/class-cloud-settings-actions.php:779
 #, php-format
 msgid "Your account has reached its site limit. Remove an unused site in Npcink Cloud, then connect again. (%s)"
 msgstr ""
 
 #. translators: %s: stable Cloud error code.
-#: includes/class-cloud-settings-actions.php:784
+#: includes/class-cloud-settings-actions.php:788
 #, php-format
 msgid "The connection link expired. Click Connect again. (%s)"
 msgstr ""
 
 #. translators: %s: stable Cloud error code.
-#: includes/class-cloud-settings-actions.php:791
+#: includes/class-cloud-settings-actions.php:795
 #, php-format
 msgid "Connection failed. Connect again, or send this code to support: %s"
 msgstr ""
 
 #. translators: %s: liveness error.
-#: includes/class-cloud-settings-actions.php:840
+#: includes/class-cloud-settings-actions.php:844
 #, php-format
 msgid "Could not reach Npcink Cloud: %s"
 msgstr ""
 
 #. translators: %s: signed verification error.
-#: includes/class-cloud-settings-actions.php:847
+#: includes/class-cloud-settings-actions.php:851
 #, php-format
 msgid "Npcink Cloud did not accept this site: %s"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:854
+#: includes/class-cloud-settings-actions.php:858
 msgid "The connection check failed. Try again."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1046
+#: includes/class-cloud-settings-actions.php:1050
 msgid "WordPress AI connector"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1047
+#: includes/class-cloud-settings-actions.php:1051
 msgid "Allow WordPress AI to use Npcink Cloud. Enabled by default while this site stays connected."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1050
+#: includes/class-cloud-settings-actions.php:1054
 msgid "Enable Site Knowledge"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1051
+#: includes/class-cloud-settings-actions.php:1055
 msgid "Keep public posts and pages updated automatically so AI can reference them."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1054
+#: includes/class-cloud-settings-actions.php:1058
 msgid "Send anonymous diagnostics"
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1055
+#: includes/class-cloud-settings-actions.php:1059
 msgid "Sends anonymous error reports to help us fix problems. Never includes your content."
 msgstr ""
 
-#: includes/class-cloud-settings-actions.php:1056
+#: includes/class-cloud-settings-actions.php:1060
 msgid "Full detail: metadata-only events cover feature steps, outcomes, timing, and machine-readable error codes. Never sent: prompts, source or generated content, raw WordPress user or post IDs, emails, URLs, DOM data, credentials, or free-form error messages. Off by default; administrators can turn it off at any time."
 msgstr ""
 
@@ -1622,7 +1620,7 @@ msgstr ""
 
 #: includes/class-cloud-settings-page.php:580
 #: includes/class-cloud-settings-page.php:600
-#: includes/class-cloud-settings-page.php:1372
+#: includes/class-cloud-settings-page.php:1377
 msgid "Open Npcink Cloud"
 msgstr ""
 
@@ -1632,7 +1630,7 @@ msgid "Reconnect"
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:625
-#: includes/class-cloud-settings-page.php:1540
+#: includes/class-cloud-settings-page.php:1550
 msgid "Not checked"
 msgstr ""
 
@@ -1815,10 +1813,10 @@ msgid "No action is needed. If an AI feature still fails, send feedback with wha
 msgstr ""
 
 #: includes/class-cloud-settings-page.php:1111
-#: includes/class-cloud-settings-page.php:1358
-#: includes/class-cloud-settings-page.php:1361
-#: includes/class-cloud-settings-page.php:1364
-#: includes/class-cloud-settings-page.php:1682
+#: includes/class-cloud-settings-page.php:1363
+#: includes/class-cloud-settings-page.php:1366
+#: includes/class-cloud-settings-page.php:1369
+#: includes/class-cloud-settings-page.php:1692
 msgid "Send feedback to support"
 msgstr ""
 
@@ -1878,285 +1876,216 @@ msgstr ""
 msgid "Site Knowledge delivery starts after the connector verifies successfully."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1301
+#: includes/class-cloud-settings-page.php:1304
 msgid "Needs attention"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1305
+#: includes/class-cloud-settings-page.php:1308
 msgid "Sending public content to Cloud. No action is needed."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1306
-#: includes/class-cloud-site-knowledge-admin-actions.php:166
+#: includes/class-cloud-settings-page.php:1309
+#: includes/class-cloud-site-knowledge-admin-actions.php:39
 msgid "Content changes are waiting to be sent automatically."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1309
+#: includes/class-cloud-settings-page.php:1312
 msgid "Automatic content updates are enabled."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1321
+#: includes/class-cloud-settings-page.php:1324
 msgid "Ready to index"
 msgstr ""
 
 #. translators: %s: abbreviated site-local content-send time, not indexing completion; expand for the full time.
-#: includes/class-cloud-settings-page.php:1337
+#: includes/class-cloud-settings-page.php:1340
 #, php-format
 msgid "Last sent to Cloud: %s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1349
+#: includes/class-cloud-settings-page.php:1352
 msgid "Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1351
-#: includes/class-cloud-settings-page.php:1371
+#: includes/class-cloud-settings-page.php:1354
+msgid "Indexing paused. Continue to resume from where it stopped."
+msgstr ""
+
+#: includes/class-cloud-settings-page.php:1356
+#: includes/class-cloud-settings-page.php:1376
 msgid "Knowledge base capacity is full. New content may not be included."
 msgstr ""
 
 #. translators: %d: number of dropped content updates.
-#: includes/class-cloud-settings-page.php:1355
+#: includes/class-cloud-settings-page.php:1360
 #, php-format
 msgid "%d public content updates could not be delivered. Send feedback to support so we can investigate the affected content."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1360
+#: includes/class-cloud-settings-page.php:1365
 msgid "Automatic updates are delayed, so new content may be missing from AI references. Send feedback to support so we can investigate."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1363
+#: includes/class-cloud-settings-page.php:1368
 msgid "Site Knowledge delivery needs attention. Send feedback to support so we can investigate; no manual recovery is required."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1363
-#: includes/class-cloud-settings-page.php:1402
+#: includes/class-cloud-settings-page.php:1368
+#: includes/class-cloud-settings-page.php:1412
 msgid "Site Knowledge is off."
 msgstr ""
 
 #. translators: %d: content count skipped by Cloud quota.
-#: includes/class-cloud-settings-page.php:1369
+#: includes/class-cloud-settings-page.php:1374
 #, php-format
 msgid "%d public items were not included. Review knowledge base capacity in Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1371
+#: includes/class-cloud-settings-page.php:1376
 msgid "Knowledge base capacity is almost full. Review capacity in Cloud."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1375
+#: includes/class-cloud-settings-page.php:1380
 msgid "Public content is being re-sent to Cloud. The warning will clear when delivery finishes."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1390
+#: includes/class-cloud-settings-page.php:1400
 msgid "Continue indexing"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1390
+#: includes/class-cloud-settings-page.php:1400
 msgid "Start indexing"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1392
+#: includes/class-cloud-settings-page.php:1402
 msgid "WordPress will send public content to Cloud in batches. You can close this page."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1398
+#: includes/class-cloud-settings-page.php:1408
 msgid "Retry reading usage"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1425
+#: includes/class-cloud-settings-page.php:1435
 msgid "Credits reset on"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1432
+#: includes/class-cloud-settings-page.php:1442
 msgid "Current credit cycle"
 msgstr ""
 
 #. translators: 1: credit period start, 2: credit period end.
-#: includes/class-cloud-settings-page.php:1435
+#: includes/class-cloud-settings-page.php:1445
 #, php-format
 msgid "%1$s to %2$s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1436
-#: includes/class-cloud-settings-page.php:1437
-#: includes/class-cloud-settings-page.php:1721
-#: includes/class-cloud-settings-page.php:1784
-#: includes/class-cloud-settings-page.php:1816
+#: includes/class-cloud-settings-page.php:1446
+#: includes/class-cloud-settings-page.php:1447
+#: includes/class-cloud-settings-page.php:1731
+#: includes/class-cloud-settings-page.php:1794
+#: includes/class-cloud-settings-page.php:1826
 msgid "unavailable"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1446
+#: includes/class-cloud-settings-page.php:1456
 msgid "AI credits belong to your Npcink Cloud account, not this site."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1471
+#: includes/class-cloud-settings-page.php:1481
 msgid "View plan details in Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1516
+#: includes/class-cloud-settings-page.php:1526
 msgid "AI credits are used up."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1516
+#: includes/class-cloud-settings-page.php:1526
 msgid "AI credits are running low."
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1517
+#: includes/class-cloud-settings-page.php:1527
 msgid "Top up on Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1525
+#: includes/class-cloud-settings-page.php:1535
 msgid "Not available yet"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1526
+#: includes/class-cloud-settings-page.php:1536
 msgid "Limited per site"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1527
+#: includes/class-cloud-settings-page.php:1537
 msgid "Unlimited"
 msgstr ""
 
 #. translators: 1: remaining image capacity, 2: image capacity limit.
 #. translators: 1: indexed chunks, 2: chunk limit.
-#: includes/class-cloud-settings-page.php:1528
+#: includes/class-cloud-settings-page.php:1538
 #: includes/class-cloud-site-knowledge-admin-projection.php:136
 #, php-format
 msgid "%1$s / %2$s"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1545
+#: includes/class-cloud-settings-page.php:1555
 msgid "Loading plan and entitlement…"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1554
+#: includes/class-cloud-settings-page.php:1564
 msgid "Plan not provided"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1569
+#: includes/class-cloud-settings-page.php:1579
 msgid "Free plan"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1570
+#: includes/class-cloud-settings-page.php:1580
 msgid "Pro plan"
 msgstr ""
 
 #. translators: 1: remaining credits, 2: credit limit, 3: remaining percentage.
-#: includes/class-cloud-settings-page.php:1621
+#: includes/class-cloud-settings-page.php:1631
 #, php-format
 msgid "%1$s / %2$s · %3$d%% remaining"
 msgstr ""
 
 #. translators: %s: credits used this period.
-#: includes/class-cloud-settings-page.php:1631
+#: includes/class-cloud-settings-page.php:1641
 #, php-format
 msgid "This period: %s credits used."
 msgstr ""
 
 #. translators: 1: used credits, 2: remaining credits, 3: credit limit.
-#: includes/class-cloud-settings-page.php:1639
+#: includes/class-cloud-settings-page.php:1649
 #, php-format
 msgid "Used %1$s AI credits; remaining %2$s AI credits; limit %3$s AI credits."
 msgstr ""
 
 #. translators: %s: remaining credits.
-#: includes/class-cloud-settings-page.php:1647
+#: includes/class-cloud-settings-page.php:1657
 #, php-format
 msgid "%s remaining"
 msgstr ""
 
-#: includes/class-cloud-settings-page.php:1681
+#: includes/class-cloud-settings-page.php:1691
 msgid "The knowledge base image update needs support review. Send feedback with the affected task or page; no manual recovery is required."
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1764
+#: includes/class-cloud-settings-page.php:1774
 #, php-format
 msgid "Today %s"
 msgstr ""
 
 #. translators: %s: site-local time in hours and minutes.
-#: includes/class-cloud-settings-page.php:1767
+#: includes/class-cloud-settings-page.php:1777
 #, php-format
 msgid "Yesterday %s"
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-admin-actions.php:29
-#: includes/class-cloud-site-knowledge-change-bridge.php:840
-#: includes/class-cloud-site-knowledge-change-bridge.php:876
-msgid "Site Knowledge delivery is disabled locally."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:37
-#: includes/class-cloud-site-knowledge-admin-actions.php:48
-msgid "Knowledge base recovery has been scheduled. The warning will clear after all public content has been delivered to Cloud."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:39
-msgid "A knowledge base update is already in progress. No new request was started."
-msgstr ""
-
-#. translators: %s: bounded delivery error detail from the last retry.
-#: includes/class-cloud-site-knowledge-admin-actions.php:68
-#, php-format
-msgid "The knowledge base update could not be delivered and will be retried automatically. Detail: %s"
-msgstr ""
-
-#. translators: %s: bounded delivery error detail from the last retry.
-#: includes/class-cloud-site-knowledge-admin-actions.php:71
-#, php-format
-msgid "The knowledge base update could not be delivered and automatic retries have stopped. Update the knowledge base again. Detail: %s"
-msgstr ""
-
-#. translators: %s: bounded delivery error detail from the last retry.
-#: includes/class-cloud-site-knowledge-admin-actions.php:74
-#, php-format
-msgid "The knowledge base update could not be delivered. Check Overview for the next step. Detail: %s"
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:78
-msgid "Site Knowledge refresh request failed."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:94
-msgid "No pending public content changes were found. No content was sent to Cloud."
-msgstr ""
-
-#. translators: %d: sent public content count.
-#: includes/class-cloud-site-knowledge-admin-actions.php:101
-#, php-format
-msgid "Site Knowledge refresh requested. Public content items sent: %d."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:120
-msgid "Choose a valid published article to refresh."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:131
-msgid "Article refresh requested. Check its index status again after Cloud finishes processing."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:149
-#: includes/class-cloud-site-knowledge-change-bridge.php:956
+#: includes/class-cloud-site-knowledge-admin-actions.php:30
+#: includes/class-cloud-site-knowledge-change-bridge.php:790
 msgid "The requested Site Knowledge index action is not supported."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:152
-msgid "Type the confirmation word before running this Site Knowledge index action."
-msgstr ""
-
-#. translators: 1: public content item count, 2: bounded delivery batch count.
-#: includes/class-cloud-site-knowledge-admin-actions.php:172
-#, php-format
-msgid "Site Knowledge rebuild delivery scheduled: %1$d public content items in %2$d batches."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:179
-msgid "Site Knowledge index deletion requested. WordPress content was not changed."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-admin-actions.php:185
-msgid "Site Knowledge index action requested."
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-admin-projection.php:29
@@ -2265,97 +2194,60 @@ msgstr ""
 msgid "Last verified: %s"
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:120
-#: includes/class-cloud-site-knowledge-change-bridge.php:1166
+#: includes/class-cloud-site-knowledge-change-bridge.php:106
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:845
-msgid "Only published posts and pages can be refreshed in Site Knowledge."
+#: includes/class-cloud-site-knowledge-change-bridge.php:748
+msgid "Site Knowledge delivery is disabled locally."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:964
-msgid "Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:973
-#: includes/class-cloud-site-knowledge-change-bridge.php:1008
-#: includes/class-cloud-site-knowledge-change-bridge.php:1054
-msgid "A Site Knowledge full-index delivery is already in progress."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:987
+#: includes/class-cloud-site-knowledge-change-bridge.php:796
 msgid "Refresh the page to check indexing status."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1030
+#: includes/class-cloud-site-knowledge-change-bridge.php:806
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1175
-msgid "Site Knowledge full-index delivery is blocked after bounded retries."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1224
-#: includes/class-cloud-site-knowledge-change-bridge.php:1305
-msgid "Cloud Site Knowledge run identifier is invalid."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1239
-msgid "Cloud Site Knowledge run did not finish within the bounded polling window."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1265
-msgid "Cloud Site Knowledge maintenance run failed."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1665
-msgid "Site Knowledge sync mode must be refresh, rebuild, or delete."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:1689
-#: includes/class-cloud-site-knowledge-change-bridge.php:2375
+#: includes/class-cloud-site-knowledge-change-bridge.php:1490
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1728
-msgid "Comment parent changed during collection; retry delivery."
-msgstr ""
-
-#: includes/class-cloud-site-knowledge-change-bridge.php:2378
+#: includes/class-cloud-site-knowledge-change-bridge.php:1493
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:2380
+#: includes/class-cloud-site-knowledge-change-bridge.php:1495
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:625
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:632
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:634
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:641
 msgid "Site Knowledge runtime requests require the expected execution pattern."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:647
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:654
 msgid "Site Knowledge runtime requests must be suggestion-only and no-write."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:658
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:665
 msgid "Site Knowledge sync transport only accepts public refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:667
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:674
 msgid "Site Knowledge runtime requests must not include credentials or signing fields."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:685
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:692
 msgid "Site Knowledge runtime payload could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:692
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:699
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr ""
 

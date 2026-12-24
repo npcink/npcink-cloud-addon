@@ -172,7 +172,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return self::unavailable_status_summary( 'disabled' );
 			}
 
-			$lock_key = self::status_cache_key() . '_lock';
+			$cache_key = self::status_cache_key();
+			$lock_key = $cache_key . '_lock';
 			$locked_at = absint( get_option( $lock_key, 0 ) );
 			if ( $locked_at > 0 && $locked_at + self::STATUS_REFRESH_LOCK_TTL_SECONDS > time() ) {
 				return self::unavailable_status_summary( 'refreshing' );
@@ -232,7 +233,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return $summary;
 			}
 
-			set_transient( self::status_cache_key(), $summary, self::STATUS_CACHE_TTL_SECONDS );
+			if ( $cache_key !== self::status_cache_key() ) { return self::unavailable_status_summary( 'unavailable' ); }
+			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
 			}
@@ -300,8 +302,23 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				array_values( array_unique( array_filter( array_map( 'absint', is_array( $indexed_post_ids_source ) ? $indexed_post_ids_source : array() ) ) ) )
 			) );
 
+			// Missing counts are not evidence of an empty text partition. Media shares capacity only.
+			$counts = $coverage['source_type_counts'] ?? null;
+			$known = is_array( $counts ) && ! array_diff( array_keys( $counts ), array( 'post', 'page', 'media' ) )
+				&& ! array_filter( $counts, static fn( $n ) => ! is_int( $n ) || $n < 0 )
+				&& array_sum( $counts ) === ( $coverage['indexed_posts'] ?? null );
+			$room = in_array( $source['status'] ?? '', array( 'empty', 'ready', 'failed' ), true );
+			foreach ( array( 'indexed_documents', 'indexed_chunks' ) as $metric ) {
+				$limit = $quota[ 'max_' . $metric . '_per_site' ] ?? null;
+				$used = $quota[ $metric ] ?? null;
+				$room = $room && is_int( $limit ) && is_int( $used ) && $used >= 0 && $used < $limit;
+			}
+
 			return array(
 				'state' => 'fresh',
+				'capacity_available' => $room,
+				'initial_available' => $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
+					&& empty( $indexed_post_ids_source ) && empty( $counts['post'] ) && empty( $counts['page'] ),
 				'available' => true,
 				'stale' => false,
 				'status' => sanitize_key( (string) ( $source['status'] ?? $quota['status'] ?? '' ) ),
@@ -529,11 +546,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				}
 				$rows[ $key ] = array_intersect_key( $row, array_flip( array( 'source_type', 'source_id', 'document_present', 'public_document_present', 'stored_chunk_count', 'public_chunk_count', 'associated_comment_document_count', 'associated_comment_stored_chunk_count' ) ) );
 			}
-			return array( 'items' => $rows, 'observed_at' => $presence['observed_at'], 'comments_enabled' => is_array( $source['coverage'] ?? null ) && is_bool( $source['coverage']['comments_enabled'] ?? null ) ? $source['coverage']['comments_enabled'] : null );
+			return array( 'items' => $rows, 'observed_at' => $presence['observed_at'] );
 		}
 
 		/** Cloud66 executor markers plus exact identity and explicit failure provenance. */
-		public static function read_writer_witness( array $entry, bool $allow_unverified_exit = false ) {
+		public static function read_writer_witness( array $entry, bool $allow_unverified_exit = false, bool $article = false ) {
 			$id = $entry['run_id'] ?? '';
 			if ( ! is_string( $id ) || ! preg_match( '/\A[A-Za-z0-9._:-]+\z/', $id ) ) {
 				return new WP_Error( 'cloud_site_knowledge_writer_identity_unknown' );
@@ -562,50 +579,40 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			if ( 'succeeded' === $status && '' === $error ) {
 				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => true );
 			}
-			if ( 'failed' === $status && $normal_failure ) {
+			if ( 'failed' === $status && ( $normal_failure || ( $article && in_array( $error, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) ) ) {
 				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'error_code' => $error );
 			}
 			// Automatic absence repair can rescan after a late write. A failed
 			// record with an exact identity still does not prove executor exit.
 			if ( $allow_unverified_exit && 'failed' === $status && is_string( $error ) && '' !== $error ) {
-				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'exit_unverified' => true );
+				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'exit_unverified' => true, 'error_code' => $error );
 			}
 			return new WP_Error( 'cloud_site_knowledge_writer_unknown' );
 		}
 
-		/** A terminal run may still report skipped/failed items: require every approved input. */
-		public static function read_restore_result( string $run_id, array $payload ) {
-			$input = $payload['input'];
-			$expected = count( $input['documents'] ?? array() ) + count( $input['comments'] ?? array() ) + count( $input['media_items'] ?? array() );
-			return self::read_sync_completion( $run_id, $expected, false );
-		}
-
-		public static function read_article_result( string $run_id, bool $withdraw ) {
-			return self::read_sync_completion( $run_id, $withdraw ? 0 : 1, true );
-		}
-
-		private static function read_sync_completion( string $run_id, int $expected, bool $article ) {
+		public static function read_article_result( string $run_id, bool $withdraw, bool $truncated = false ) {
+			$expected = $withdraw ? 0 : 1;
 			$client = new Npcink_Cloud_Runtime_Client();
-			$response = $client->get_run_result( $run_id, 'trace_site_knowledge_restore_' . wp_generate_uuid4() );
+			$response = $client->get_run_result( $run_id, 'trace_site_knowledge_article_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) || ! is_array( $response ) ) {
-				return new WP_Error( 'cloud_site_knowledge_restore_result_unknown' );
+				return new WP_Error( 'cloud_site_knowledge_article_result_unknown' );
 			}
 			$data = $response['data'] ?? $response;
 			$result = $data['result'] ?? array();
 			$sync = $result['sync'] ?? array();
 			if ( $run_id !== ( $data['run_id'] ?? '' ) || 'succeeded' !== ( $data['status'] ?? '' ) || $run_id !== ( $result['run_id'] ?? '' ) || 'site_knowledge_sync.v1' !== ( $result['contract_version'] ?? '' ) || 'completed' !== ( $result['status'] ?? '' ) || 'refresh' !== ( $sync['sync_mode'] ?? '' ) ) {
-				return new WP_Error( 'cloud_site_knowledge_restore_result_unknown' );
+				return new WP_Error( 'cloud_site_knowledge_article_result_unknown' );
 			}
 			foreach ( array( 'accepted_documents', 'indexed_documents', 'unchanged_documents', 'failed_documents', 'skipped_documents', 'skipped_due_to_quota' ) as $field ) {
 				if ( ! is_int( $sync[ $field ] ?? null ) || $sync[ $field ] < 0 ) {
-					return new WP_Error( 'cloud_site_knowledge_restore_result_unknown' );
+					return new WP_Error( 'cloud_site_knowledge_article_result_unknown' );
 				}
 			}
-			if ( $article && ( 0 !== ( $sync['truncated_documents'] ?? null ) || ( 0 === $expected && ( ! is_int( $sync['deleted_entries'] ?? null ) || $sync['deleted_entries'] < 0 ) ) ) ) {
-				return new WP_Error( 'cloud_site_knowledge_restore_incomplete' );
+			if ( (int) ( $expected && $truncated ) !== ( $sync['truncated_documents'] ?? null ) || ( 0 === $expected && ( ! is_int( $sync['deleted_entries'] ?? null ) || $sync['deleted_entries'] < 0 ) ) ) {
+				return new WP_Error( 'cloud_site_knowledge_article_incomplete' );
 			}
-			if ( ( ! $article && $expected < 1 ) || $expected !== $sync['accepted_documents'] || $expected !== $sync['indexed_documents'] + $sync['unchanged_documents'] || $sync['failed_documents'] || $sync['skipped_documents'] || $sync['skipped_due_to_quota'] ) {
-				return new WP_Error( 'cloud_site_knowledge_restore_incomplete' );
+			if ( $expected !== $sync['accepted_documents'] || $expected !== $sync['indexed_documents'] + $sync['unchanged_documents'] || $sync['failed_documents'] || $sync['skipped_documents'] || $sync['skipped_due_to_quota'] ) {
+				return new WP_Error( 'cloud_site_knowledge_article_incomplete' );
 			}
 			return true;
 		}

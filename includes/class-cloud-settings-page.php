@@ -1285,7 +1285,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );
 			$pause = $site_knowledge['index_pause'] ?? '';
-			$show_continue = $delivery_enabled && ! $media_removal_blocked && 'index_budget_exhausted' === $pause;
+			$show_continue = $delivery_enabled && ! $media_removal_blocked && ! empty( $site_knowledge['index_pause_id'] ) && (
+				in_array( $pause, array( 'index_budget_exhausted', 'delivery_failed', 'receipt_pending' ), true )
+				|| ( 'capacity_exhausted' === $pause && $cloud_status_current && ! empty( $status_summary['capacity_available'] ) )
+			);
 			$local_delivery_needs_attention = $local_delivery_needs_attention || '' !== $pause;
 			$capacity_needs_attention = $quota_skipped_count > 0 || ( $cloud_status_current && in_array( $cloud_usage['severity'], array( 'warning', 'error' ), true ) );
 			$progress = $delivery_enabled && $maintenance_active && ! empty( $site_knowledge['manual_delivery'] )
@@ -1310,12 +1313,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 			// The initial full-index manifest is the bootstrap for existing
 			// content; offer it once, while the index has never been built.
-			$show_start_indexing = $delivery_enabled
+			$show_start_indexing = $delivery_enabled && ! empty( $site_knowledge['article_delivery_enabled'] )
 				&& $cloud_status_current
 				&& ! $update_in_progress
 				&& ! $local_delivery_needs_attention
 				&& ! $capacity_needs_attention
-				&& 0 === absint( $status_summary['indexed_documents'] ?? 0 );
+				&& ! empty( $status_summary['initial_available'] );
 			if ( $show_start_indexing ) {
 				$badge_class = 'muted';
 				$badge_label = __( 'Ready to index', 'npcink-cloud-addon' );
@@ -1345,8 +1348,10 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php if ( $local_delivery_needs_attention ) : ?>
 							<?php if ( $media_removal_blocked ) : ?>
 								<?php self::render_media_removal_support( $settings ); ?>
-							<?php elseif ( $show_continue ) : ?>
+							<?php elseif ( $show_continue && 'index_budget_exhausted' === $pause ) : ?>
 							<p class="description"><?php esc_html_e( 'Indexing paused. Continuing may use this period’s remaining indexing allowance, not AI credits. Existing content stays available.', 'npcink-cloud-addon' ); ?></p>
+						<?php elseif ( $show_continue ) : ?>
+							<p class="description"><?php esc_html_e( 'Indexing paused. Continue to resume from where it stopped.', 'npcink-cloud-addon' ); ?></p>
 						<?php elseif ( 'capacity_exhausted' === $pause ) : ?>
 							<p class="description"><?php esc_html_e( 'Knowledge base capacity is full. New content may not be included.', 'npcink-cloud-addon' ); ?></p>
 						<?php elseif ( 0 < $dropped_count ) : ?>
@@ -1384,9 +1389,14 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 						<?php if ( $show_start_indexing || $show_continue ) : ?>
 						<div class="npcink-cloud-site-knowledge-summary__action">
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>
+								<?php
+								$intent = $show_continue ? ( 'index_budget_exhausted' === $pause ? 'continue_budget' : 'resume' ) : 'start';
+								$pause_id = $site_knowledge['index_pause_id'] ?? '';
+								wp_nonce_field( Npcink_Cloud_Settings_Actions::index_nonce_action( $intent, $pause_id ) );
+								?>
+								<input type="hidden" name="index_pause_id" value="<?php echo esc_attr( $pause_id ); ?>" />
 								<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_MANAGE_SITE_KNOWLEDGE_INDEX ); ?>" />
-								<input type="hidden" name="site_knowledge_index_action" value="<?php echo $show_continue ? 'continue' : 'start'; ?>" />
+								<input type="hidden" name="site_knowledge_index_action" value="<?php echo esc_attr( $intent ); ?>" />
 								<button type="submit" class="button button-primary"><?php echo esc_html( $show_continue ? __( 'Continue indexing', 'npcink-cloud-addon' ) : __( 'Start indexing', 'npcink-cloud-addon' ) ); ?></button>
 							</form>
 							<p class="description"><?php esc_html_e( 'WordPress will send public content to Cloud in batches. You can close this page.', 'npcink-cloud-addon' ); ?></p>
