@@ -654,8 +654,8 @@ maca_reset_site_knowledge_bridge_state();
 maca_seed_settings( true );
 require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-admin-actions.php';
 // Only a signed read of the current partition may authorize an initial plan.
-function maca_index_status( int $articles = 0, int $media = 0, int $limit = 10000, array $hits = array(), bool $grant = false ): void {
-	array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $articles, $media, $limit, $hits, $grant ) {
+function maca_index_status( int $articles = 0, int $media = 0, int $limit = 10000, array $hits = array(), bool $grant = false, string $run_status = 'succeeded' ): void {
+	array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $articles, $media, $limit, $hits, $grant, $run_status ) {
 		$request = json_decode( $args['body'], true );
 		maca_assert( 'site_knowledge_status.v1' === $request['contract_version'], 'Initial: status only, no Cloud mutation.' );
 		$total = $articles + $media;
@@ -665,7 +665,7 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 			'quota' => array( 'indexed_documents' => $total, 'indexed_chunks' => $total, 'max_indexed_documents_per_site' => $limit, 'max_indexed_chunks_per_site' => 60000 ),
 		) );
 		if ( $grant ) { $result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true ); }
-		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'result' => $result ) ) ) );
+		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'status' => $run_status, 'result' => $result ) ) ) );
 	} );
 }
 
@@ -845,12 +845,19 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	maca_index_status( 1001, 0, 10000, range( 1, 1000 ), true );
 	maca_assert( $r::refresh_status_summary()['initial_available'], 'Initial: a full first sample cannot hide older candidates.' );
 	$before = get_option( $b::MAINTENANCE_OPTION );
-	foreach ( array( 'error', 'revoked', 'success' ) as $case ) {
+	foreach ( array( 'error', 'revoked', 'running', 'unknown', 'changed', 'overflow', 'success' ) as $case ) {
 		if ( 'error' === $case ) { $GLOBALS['maca_http_response_queue'][] = new WP_Error( 'offline' ); }
-		else { maca_index_status( 1001, 0, 10000, array( 1001 ), 'success' === $case ); }
-		maca_index_status( 1001, 0, 10000, range( 1, 1000 ), true );
+		else {
+			maca_index_status( 'changed' === $case ? 1 : ( 'overflow' === $case ? 1000 : 1001 ), 0, 10000,
+				array( 1001 ), 'revoked' !== $case,
+				in_array( $case, array( 'running', 'unknown' ), true ) ? $case : 'succeeded' );
+		}
+		maca_index_status( 'overflow' === $case ? 1000 : 1001, 0, 10000, range( 1, 1000 ), true );
 		$start = $b::request_manual_index_operation( 'start' );
-		if ( 'success' !== $case ) { maca_assert( is_wp_error( $start ) && $before === get_option( $b::MAINTENANCE_OPTION ), 'Initial: no partial plan on tail failure or revocation.' ); }
+		if ( 'revoked' === $case ) {
+			maca_assert( 1000 === $r::get_cached_status_summary()['article_coverage']['compared_count'] && empty( $r::get_cached_status_summary()['article_delivery'] ) && ! $b::health_snapshot()['article_delivery_enabled'], 'Initial: tail denial removes first-page delivery grant.' );
+		}
+		if ( 'success' !== $case ) { maca_assert( is_wp_error( $start ) && $before === get_option( $b::MAINTENANCE_OPTION ), 'Initial: no partial plan on ' . $case ); }
 	}
 	$scope = get_option( $b::MAINTENANCE_OPTION )['_lifecycle']['scopes'][ $b::lifecycle_scope() ];
 	maca_assert( ! is_wp_error( $start ) && array( 1002 ) === array_keys( $scope['initial']['ids'] ) && 1000 === $r::get_cached_status_summary()['article_coverage']['compared_count'], 'Initial: tail hits skipped without replacing the main coverage sample.' );

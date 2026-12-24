@@ -188,12 +188,27 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		public static function missing_articles( array $ids ): ?array {
 			$key = self::status_cache_key();
 			$status = self::refresh_status_summary();
+			$total = $status['text_count'] ?? null;
+			$hits = 0;
 			$remaining = array_diff_key( $ids, array_flip( $status['article_coverage']['compared_post_ids'] ?? array() ) );
 			$pages = array_chunk( array_keys( $remaining ), self::MAX_STATUS_POST_IDS );
 			while ( true ) {
-				if ( empty( $status['initial_checkable'] ) || $key !== self::status_cache_key()
-					|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
-					|| ( 'production' === wp_get_environment_type() && empty( $status['article_delivery'] ) ) ) { return null; }
+				if ( $key !== self::status_cache_key()
+					|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) { return null; }
+				if ( 'production' === wp_get_environment_type() && empty( $status['article_delivery'] ) ) {
+					// A later denial supersedes the first page's cached grant, not pending receipts.
+					$cached = get_transient( $key );
+					if ( is_array( $cached ) && ! empty( $cached['article_delivery'] ) ) {
+						$cached['article_delivery'] = false;
+						$cached['initial_available'] = false;
+						if ( ! set_transient( $key, $cached, self::STATUS_CACHE_TTL_SECONDS ) ) { delete_transient( $key ); }
+					}
+					return null;
+				}
+				if ( empty( $status['initial_checkable'] ) || $total !== $status['text_count'] ) { return null; }
+				// Pages are disjoint. Their union cannot exceed the same site's text count.
+				$hits += count( $status['article_coverage']['indexed_post_ids'] );
+				if ( $hits > $total ) { return null; }
 				$ids = array_diff_key( $ids, array_flip( $status['article_coverage']['indexed_post_ids'] ) );
 				if ( ! $pages ) { return $ids; }
 				$page = array_shift( $pages );
@@ -354,15 +369,17 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			// A lossy projection is usable for display, never as permission to resend.
-			$checkable = $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
+			$complete = 'succeeded' === ( $result['data']['status'] ?? null ) && is_array( $result['data']['result'] ?? null );
+			$text_count = $known ? ( $counts['post'] ?? 0 ) + ( $counts['page'] ?? 0 ) : null;
+			$checkable = $complete && $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
 				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null ) && $compared_post_ids
 				&& count( $compared_post_ids ) === ( $coverage['indexed_post_ids_requested'] ?? null )
 				&& is_array( $indexed_post_ids_source ) && array_values( $indexed_post_ids_source ) === $indexed_post_ids_source
 				&& ! array_filter( $indexed_post_ids_source, static fn( $id ) => ! is_int( $id ) || $id < 1 )
 				&& count( $indexed_post_ids_source ) === count( $indexed_post_ids )
-				&& count( $indexed_post_ids ) <= ( $counts['post'] ?? 0 ) + ( $counts['page'] ?? 0 );
+				&& count( $indexed_post_ids ) <= $text_count;
 			$grant = $source['article_delivery'] ?? null;
-			$same_site = 'production' === wp_get_environment_type()
+			$same_site = $complete && 'production' === wp_get_environment_type()
 				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
 				&& 'production' === ( $grant['environment'] ?? null )
 				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
@@ -371,6 +388,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
 				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,
+				'text_count' => $text_count,
 				'initial_checkable' => $checkable,
 				'initial_available' => $offer_start && $checkable && ( $has_more || count( $indexed_post_ids ) < count( $compared_post_ids ) )
 					&& Npcink_Cloud_Site_Knowledge_Change_Bridge::has_initial_candidate( $indexed_post_ids ),
