@@ -1,6 +1,6 @@
 <?php
 /**
- * Explicit local-only configuration for the WordPress AI Workspace probe.
+ * Select the opt-in Workspace transport without changing site settings.
  *
  * @package NpcinkCloudAddon
  */
@@ -13,10 +13,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Local_Config' ) ) {
 	/**
-	 * Reads a trusted, development-only transport override without touching the
-	 * installed Addon connection or global Cloud settings.
+	 * Keep local probe credentials isolated from the installed development connection.
 	 */
 	final class Npcink_Cloud_WordPress_AI_Workspace_Local_Config {
+		/** Null denies access; an empty override uses the existing signed site client. */
+		public static function transport(): ?array {
+			if ( 'development' !== wp_get_environment_type() ) {
+				return self::get();
+			}
+			if ( ! defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) || true !== NPCINK_WORKSPACE_READONLY_PILOT
+				|| ! current_user_can( 'manage_options' )
+				|| ! class_exists( \WordPress\AI\Experiments\AI_Workspace\AI_Workspace::class )
+				|| ! is_callable( array( \WordPress\AI\Experiments\AI_Workspace\AI_Workspace::class, 'user_can_use' ) )
+				|| ! \WordPress\AI\Experiments\AI_Workspace\AI_Workspace::user_can_use()
+				|| ! Npcink_Cloud_WordPress_AI_Connector::is_model_available( Npcink_Cloud_WordPress_AI_Connector::MODEL_ID ) ) {
+				return null;
+			}
+			return array();
+		}
+
 		/**
 		 * Returns validated local credentials, or null when the opt-in is absent.
 		 *

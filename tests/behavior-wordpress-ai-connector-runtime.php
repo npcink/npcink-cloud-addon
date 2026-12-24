@@ -94,6 +94,22 @@ $workspace_scene = array(
 	'messages' => array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text', 'text' => 'What is the site name?' ) ) ) ),
 	'tools'    => array( array( 'type' => 'function', 'name' => 'wpab__ai__get-site-info', 'parameters' => array( 'type' => 'object' ), 'annotations' => array( 'readonly' => true, 'destructive' => false, 'open_world' => false ) ) ),
 );
+$round_scene = $workspace_scene + array( 'system_instruction' => 'Read only.' );
+maca_assert( $round_scene === Npcink_Cloud_Workspace_Batch::bound_round( $round_scene, 0 ), 'No pilot limit outside the paired site.' );
+foreach ( array( 1, 2, 3 ) as $round ) {
+	$bounded = Npcink_Cloud_Workspace_Batch::bound_round( $round_scene, 3 );
+	maca_assert( ( 3 === $round ) === isset( $bounded['final_answer'] ), 'Count batches, not parallel calls.' );
+	maca_assert( $bounded['messages'] === $round_scene['messages'], 'Keep all evidence on final turn.' );
+	$round_scene['messages'][] = array( 'role' => 'model', 'parts' => array( $first_call, $next_call ) );
+	$round_scene['messages'][] = array( 'role' => 'user', 'parts' => array() );
+}
+foreach ( array( true, false, 1, 'true', null ) as $flag ) {
+	$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(
+		maca_wordpress_operation_request( 'workspace_readonly', $workspace_scene + array( 'final_answer' => $flag ) ),
+		'site_test', 'https://wordpress.example.test', '0.1.3-test'
+	);
+	maca_assert( ( true === $flag ) === ! is_wp_error( $normalized ), 'Only literal true may close the tool loop.' );
+}
 foreach ( array( 'messages', 'tools' ) as $nested_key ) {
 	$nested_scene = $workspace_scene;
 	$nested_scene['tools'][0]['parameters'][ $nested_key ] = array();

@@ -41,7 +41,7 @@ final class Npcink_Cloud_Workspace_Public_Reads {
 			$properties['post_type']['minItems'] = 1;
 			$properties['per_page']['maximum'] = min( $properties['per_page']['maximum'] ?? PHP_INT_MAX, self::limit( $ability ) );
 			$properties['per_page']['default'] = min( 5, $properties['per_page']['maximum'] );
-			$description = 'Search published public posts and pages by keyword. Returns IDs, titles and links, without excerpts. Use these IDs to read text in this turn.';
+			$description = 'Search published public posts and pages by keyword. Returns IDs, titles, links and optional literal matches from anonymous public text. A match is a fragment, not a full read. Use these IDs to read text in this turn.';
 		} else {
 			if ( ! is_array( $properties['ids'] ?? null ) ) {
 				return null;
@@ -214,6 +214,21 @@ final class Npcink_Cloud_Workspace_Batch {
 		return $window;
 	}
 
+	/** Each model message is one completed round, even with two parallel calls. */
+	public static function bound_round( array $scene, int $limit ): array {
+		if ( $limit < 1 ) {
+			return $scene;
+		}
+		$round = 1 + count( array_keys( array_column( $scene['messages'], 'role' ), 'model', true ) );
+		if ( $round >= $limit ) {
+			$scene['final_answer'] = true;
+			$scene['system_instruction'] .= "\nFinal round: answer now from existing evidence only. Cite available sources, distinguish candidates from read content and state any gaps. No further tools.";
+		} else {
+			$scene['system_instruction'] .= "\nUse at most two declared calls per round with JSON object arguments. Answer as soon as possible. Tool rounds left including this one: " . ( $limit - $round ) . '.';
+		}
+		return $scene;
+	}
+
 	/** Rebuild the transport DTO; never forward WP provenance, raw errors or extra fields. */
 	public static function project( string $ability, $response, array $arguments = array() ): ?array {
 		if ( ! is_array( $response ) || ! is_array( $response['wp_tool_result'] ?? null ) ) {
@@ -237,7 +252,22 @@ final class Npcink_Cloud_Workspace_Batch {
 					}
 				}
 			}
+			// A development host may add public candidates before the same turn-local policy rechecks every ID.
+			if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability && 'development' === wp_get_environment_type()
+				&& is_array( $data['results'] ?? null ) && current_user_can( 'manage_options' )
+				&& Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) {
+				$data['results'] = apply_filters( 'npcink_workspace_search_candidates', $data['results'], $arguments );
+			}
 			$out = Npcink_Cloud_Workspace_Public_Reads::project( $ability, $data );
+			if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability && is_array( $out ) && is_string( $arguments['search'] ?? null ) ) {
+				foreach ( $out['results'] as $i => $item ) {
+					if ( $i >= 5 ) { break; }
+					$match = apply_filters( 'npcink_workspace_public_match', null, $item['id'], $arguments['search'] );
+					if ( is_string( $match ) && '' !== $match && strlen( $match ) <= 1152 ) {
+						$out['results'][ $i ]['match'] = $match;
+					}
+				}
+			}
 		} elseif ( 'ai/get-site-info' === $ability ) {
 			$zone = $data['timezone'] ?? null;
 			if ( is_string( $zone ) && ( in_array( $zone, DateTimeZone::listIdentifiers(), true ) || preg_match( '/^[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00)$/D', $zone ) ) ) {
@@ -390,10 +420,24 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			if ( ! $messages || $ids || ! $tools ) {
 				self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) );
 			}
-			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get();
-			if ( null === $config ) { self::throw_user_facing( __( 'Workspace local opt-in is not enabled.', 'npcink-cloud-addon' ) ); }
+			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport();
+			if ( null === $config || ( array() === $config && ! Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
 			$client = new Npcink_Cloud_Runtime_Client( $config );
 			$request = array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 );
+			if ( array() === $config && function_exists( 'apply_filters' ) ) {
+				$request['operation_contract']['request'] = Npcink_Cloud_Workspace_Batch::bound_round(
+					$request['operation_contract']['request'], (int) apply_filters( 'npcink_workspace_round_limit', 0 )
+				);
+				$status = apply_filters( 'npcink_workspace_search_status', '' );
+				$notes = array(
+					'unavailable' => 'At least one knowledge search was unavailable. Mention the limitation; keyword results alone cannot establish absence.',
+					'degraded'    => 'Knowledge reranking failed. Mention that the original search order was used.',
+					'available'   => 'Search includes public knowledge candidates. Verify factual claims against original articles.',
+				);
+				if ( is_string( $status ) && isset( $notes[ $status ] ) ) {
+					$request['operation_contract']['request']['system_instruction'] .= "\n" . $notes[ $status ];
+				}
+			}
 			$response = $client->execute_wordpress_ai_connector_runtime( Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $request ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) { self::throw_user_facing( $response->get_error_message() ); }
 			if ( ! is_array( $response['data'] ?? null ) || ! is_array( $response['data']['result'] ?? null ) || ! is_array( $response['data']['result']['output'] ?? null ) ) {
@@ -404,6 +448,9 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$calls  = $output['function_calls'] ?? array();
 			$text   = $output['output_text'] ?? null;
 			if ( array_key_exists( 'function_calls', $output ) ) {
+				if ( ! empty( $request['operation_contract']['request']['final_answer'] ) ) {
+					self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );
+				}
 				$calls = is_array( $calls ) ? Npcink_Cloud_Workspace_Public_Reads::prepare( $calls, $declared, $search_default ) : null;
 				if ( null !== $text || ! is_array( $calls ) || ! Npcink_Cloud_Workspace_Batch::valid( $calls, $declared, $call_names, 'wp_get_ability' ) ) {
 					self::throw_user_facing( __( 'Workspace function call response is invalid.', 'npcink-cloud-addon' ) );

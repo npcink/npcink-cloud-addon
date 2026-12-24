@@ -1,6 +1,32 @@
 # WordPress AI 1.6.0 工作区：函数调用与只读验证
 
-## 当前状态：仅本机只读试用
+## 开发站只读候选（119 官方消息接口已完成一次问答）
+
+119 的 WordPress 环境为 `development`，旧版只接受 `local` 探针。Addon 基线 `cc1ec80`、Toolkit 基线 `801bae7`。只扩展已有 `workspace_readonly` 接入，不修改 Cloud 合同、路由、正式环境或现有本机探针。原探针仍有隔离验证用途，开发站不会读取其凭据或在失败时切换到它。
+
+- 默认关闭。仅经单独授权在开发站开启 `NPCINK_WORKSPACE_READONLY_PILOT`。需要已验证并开启的 WordPress AI 连接、可用文本权益、`manage_options` 和官方工作区访问权限。模型发现不代表远端支持工具调用；现有 Cloud 主候选需支持 Responses。只在官方 `POST /ai/v1/workspace/messages` 本轮使用站点签名连接，保留官方连接器批准和 Cloud 执行检查。
+- Toolkit 沿用三个只读工具；公开搜索和正文另需 `NPCINK_WORKSPACE_PUBLIC_READS` 与有效的 Toolkit 公开读取策略。不要把有权查看的非公开内容放进问题或编辑器上下文。只读限制针对本连接器返回的工具，不接管官方插件或其他模型的操作。不要用真实旧会话验证。
+- 2026-12-24：两个插件本地 `composer test:all`、PHPStan 通过。119 五个运行文件与上述基线逐一比对后增量同步并校验，两个开关已开启，未开启历史问题。临时管理员浏览器工作区 HTTP 200、输入框可用，同身份发现只读模型、函数调用与公开读取策略；临时编辑 HTTP 404，三项均不可用。未合并、未做 CI 或生产部署。
+- 用临时管理员在 WP-CLI 内经 `rest_do_request` 调用官方 `POST /ai/v1/workspace/messages`，新会话要求搜索 WordPress 文章、概括正文并给出标题与链接。仅本次脚本限 3 次、每次请求体 48 KiB、输出 2048 token。首个 7503 字节请求返回 HTTP 403，工作区返回 500 `prompt_builder_error`，即停。无 run_id，核对当时 Flash 调用记录为零，模型费 0 元。未验证搜索、正文回传、答案、来源或成功计费。已核实清理本次临时私有测试对话和账号。
+- 119 WP edge 的 `articles.gate` 对 `/v1/runtime/execute` 仅放行 knowledge、selector、review。这是接入前的状态，后续验证见下。试点可通过撤回上述两个开关关闭；需恢复文件时先复核现场摘要，再按各 Git 基线还原。
+
+### 2026-12-24 复验：搜索、阅读、回答
+
+119 WP edge `7f8757cf` 复用一次性许可，规则见 Cloud `docs/engineering/wp119-edge.md`。浏览器临时管理员打开页面后，使用同身份经 WP-CLI 调用官方 REST 消息回调。新会话返回 HTTP 200、`complete`，依次观察到搜索和正文回传，最终 285 字符，标题与公开文章《Query Monitor – WordPress 的开发人员工具面板》及链接 `/22055` 匹配。未人工核对摘要准确度，未验浏览器输入到渲染的完整交互。临时账号和测试聊天清理完成。日/月核销为同笔，以下仅计一次。
+
+| DeepSeek Flash 运行 | 输入/输出 token | 人民币 |
+| --- | ---: | ---: |
+| `run_8ede512194a348028e039ecffce80091` | 1795/61 | 0.00282360 |
+| `run_2a0aa03829254ed5915fd337020fc28b` | 2295/65 | 0.00159768 |
+| `run_c48a3daae52f4b9f980f7512d0cf421e` | 3123/149 | 0.00292216 |
+
+合计 0.00734344 元，重试和备用调用均为零。许可已撤回，管理员日常直接发问仍受网关限制。后续本机先运行 `wp119-workspace` 免费预检。
+
+### 后续浏览器与知识检索试用
+
+`wp119-workspace-trial` 临时模式按管理员和窗口授权。仅 `development` 的官方消息请求、管理员和成功的搜索结果允许通过 `npcink_workspace_search_candidates` 补充候选。仍交给同一 Toolkit 策略复查公开性和本轮引用。未挂载试用代码时原搜索不变。119 已通过浏览器输入、点击发送、核对答案里的原文地址与标题；MCP Adapter 默认服务器 stdio 独立验证了五项公开候选，未验 TRAE 界面。回执和重开条件见 Toolbox `docs/platform/workspace-knowledge-p1.md`。关闭窗口即可撤销临时接线，网关仍默认拒绝无许可请求。
+
+## 原有 local 探针范围
 
 **当前试用合同：默认四项，公开读取另行开启。** 本地模型只检查联通，效果用 DeepSeek Flash；[评估及历史记录](wordpress-ai-workspace-flash-evaluation.md)。保留 Smart Ask 对照。以下旧挂载记录不是当前外发许可。
 
@@ -107,3 +133,13 @@ wp --path=/path/to/wordpress --skip-plugins --skip-themes eval-file "$PROBE_ADDO
 3. **P0 官方入口试用**。前置条件通过后，用新会话在 magick-ai.local 核对浏览器回答、实际模型、工具往返、用量及 run_id。只用现有预算的 DeepSeek Flash 评效果；失败即停，不切共享路由、不降级到本地模型。关闭试验开关并还原挂载可回退。
 4. **P1 按任务筛选**。第 10、12、16 题支持优先复验手写摘要与缺图比较。媒体治理、内链、诊断各先收集可复现失败和最小返回字段；现有能力能完成就不新增。官方入口优先通用交互，Smart Ask 保留有差异的结构化与批量任务，不以不同工具集的单轮结果淘汰入口。
 5. **P2 只做隔离提案模拟**。预览绑定用户、目标、版本与变更，明确确认后复核权限；取消、过期、重放、目标变化均不得应用。仅使用虚构对象和内存执行器，不向模型授予写权限，不改文章。
+
+### 119 P2.2 开发候选
+
+开发站的只读工作区沿用 `npcink_workspace_search_candidates` 与原公开性投影。`npcink_workspace_search_status` 只接受 available、degraded、unavailable 对应的固定状态说明，不接收任意提示词；检索失败不能视作无匹配。检索由 Toolbox 发起，Addon 不另查、不重试、不持有授权。`php tests/run.php` 通过，未验真实模型对状态说明的呈现。
+
+2026-12-24 119 切换回执：edge `9512643c`，已授权管理员的 Workspace REST 新会话完成，3 次文本和 2 次检索；MCP stdio 1 次检索。六次运行已核销，共 ¥0.01023363。详见 Toolbox `docs/platform/workspace-knowledge-p1.md`。未发生产。
+
+## P3 轮次收尾（2026-12-24，本地候选）
+
+仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；真实模型复验范围见 Toolbox `docs/platform/workspace-knowledge-p1.md` P3。
