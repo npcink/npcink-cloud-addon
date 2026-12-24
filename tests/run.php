@@ -27,6 +27,11 @@ foreach ( array( 'behavior-native-media.php', 'behavior-media-inventory.php' ) a
 	}
 }
 
+passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-workspace-development.php' ), $workspace_status );
+if ( 0 !== $workspace_status ) {
+	exit( $workspace_status );
+}
+
 $approval_command = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/behavior-wordpress-ai-approval.php' );
 passthru( $approval_command, $approval_status );
 if ( 0 !== $approval_status ) {

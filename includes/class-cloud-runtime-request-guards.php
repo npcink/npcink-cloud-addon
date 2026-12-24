@@ -188,8 +188,9 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$task          = sanitize_key( (string) ( $operation_contract['task'] ?? '' ) );
 			$scene_request = $operation_contract['request'];
 			if ( 'workspace_readonly' === $task ) {
-				$allowed = array( 'messages', 'tools', 'system_instruction', 'max_tokens' );
-				if ( array_diff( array_keys( $scene_request ), $allowed ) || ! is_array( $scene_request['messages'] ?? null ) || ! is_array( $scene_request['tools'] ?? null ) ) {
+				$allowed = array( 'messages', 'tools', 'system_instruction', 'max_tokens', 'final_answer' );
+				if ( ( array_key_exists( 'final_answer', $scene_request ) && true !== $scene_request['final_answer'] )
+					|| array_diff( array_keys( $scene_request ), $allowed ) || ! is_array( $scene_request['messages'] ?? null ) || ! is_array( $scene_request['tools'] ?? null ) ) {
 					return new WP_Error( 'cloud_wp_ai_workspace_contract_invalid', __( 'Workspace read-only requests require bounded messages and tools.', 'npcink-cloud-addon' ), array( 'status' => 400 ) );
 				}
 				if ( count( $scene_request['messages'] ) > 24 || count( $scene_request['tools'] ) > 7 ) {

@@ -177,11 +177,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			return $response;
 		}
 
-		/**
-		 * Reports whether the current call is the supported vision ability.
-		 *
-		 * @return bool
-		 */
+		/** Reports whether the current call is the supported vision ability. */
 		public static function has_alt_text_ability_context(): bool {
 			$context = self::current_text_ability_context();
 			return 'ai/alt-text-generation' === ( $context['ability_id'] ?? '' ) && ! empty( $context['input'] );
@@ -199,11 +195,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			return self::consume_text_ability_context()['input'];
 		}
 
-		/**
-		 * Clears any stale ability context.
-		 *
-		 * @return void
-		 */
+		/** Clears any stale ability context. */
 		public static function reset_wordpress_ai_ability_context(): void {
 			self::$rest_ability_context = array();
 			self::$text_ability_context = array();
@@ -211,11 +203,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			self::reset_runtime_failure_evidence();
 		}
 
-		/**
-		 * Returns the actual Cloud run ID from the current request, if available.
-		 *
-		 * @return string
-		 */
+		/** Returns the actual Cloud run ID from the current request, if available. */
 		public static function current_cloud_run_id(): string {
 			return self::$last_cloud_run_id;
 		}
@@ -571,6 +559,15 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			return $preferred_models;
 		}
 
+		/** Only the official Workspace turn may spend through the installed connection. */
+		public static function in_workspace_turn(): bool {
+			$scope = end( self::$rest_ability_context );
+			$request = $scope['request'] ?? null;
+			return $request instanceof \WP_REST_Request
+				&& 'POST' === $request->get_method()
+				&& '/ai/v1/workspace/messages' === rtrim( $request->get_route(), '/' );
+		}
+
 		/**
 		 * Maps fresh Cloud configuration evidence to this connector's fixed models.
 		 *
@@ -581,7 +578,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			if ( ! self::is_cloud_connector_available() || ! class_exists( 'Npcink_Cloud_Entitlement_Summary' ) ) {
 				return false;
 			}
-			if ( self::WORKSPACE_MODEL_ID === $model_id ) { return class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Model' ) && null !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::get(); }
+			if ( self::WORKSPACE_MODEL_ID === $model_id ) { return class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Model' ) && null !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport(); }
 			$mapping = array( self::MODEL_ID => 'text_generation', self::VISION_MODEL_ID => 'vision', self::IMAGE_MODEL_ID => 'image_generation' );
 			if ( ! isset( $mapping[ $model_id ] ) ) {
 				return false;
