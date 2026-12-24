@@ -235,6 +235,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 
 			if ( $cache_key !== self::status_cache_key() ) { return self::unavailable_status_summary( 'unavailable' ); }
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
+			// Capture only IDs while offline. A saved binding alone never permits dispatch.
+			if ( ! empty( $summary['article_delivery'] ) && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
+				update_option( 'npcink_cloud_native_article_scope', 'production:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope(), false );
+			}
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
 			}
@@ -314,8 +318,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				$room = $room && is_int( $limit ) && is_int( $used ) && $used >= 0 && $used < $limit;
 			}
 
+			$grant = $source['article_delivery'] ?? null;
+			$same_site = 'production' === wp_get_environment_type()
+				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
+				&& 'production' === ( $grant['environment'] ?? null )
+				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
 			return array(
 				'state' => 'fresh',
+				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
+				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,
 				'initial_available' => $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
 					&& empty( $indexed_post_ids_source ) && empty( $counts['post'] ) && empty( $counts['page'] ),

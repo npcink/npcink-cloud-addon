@@ -668,6 +668,71 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	} );
 }
 
+// Customer WP: only Cloud's same-site production response enables the existing writer.
+( static function (): void {
+	maca_reset_site_knowledge_bridge_state();
+	$GLOBALS['maca_wp_environment_type'] = 'production';
+	maca_seed_settings( true, 'https://1.1.1.1' ); // Mock transport, no DNS.
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$runtime = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::class;
+	$scope = $b::lifecycle_scope();
+	$markers = static fn() => get_option( $b::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $scope ]['articles'] ?? array();
+	maca_add_public_post_fixture( 42 );
+	maca_add_public_post_fixture( 43, 'page' );
+	$grant = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true );
+	$refresh = static function ( $value ) use ( $runtime ) {
+		maca_index_status();
+		$fixture = array_shift( $GLOBALS['maca_http_response_queue'] );
+		array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $fixture, $value ) {
+			$response = $fixture( $url, $args );
+			$data = json_decode( $response['body'], true );
+			$data['data']['result']['article_delivery'] = $value;
+			$response['body'] = wp_json_encode( $data );
+			return $response;
+		} );
+		$runtime::refresh_status_summary();
+	};
+	foreach ( array( array( 'environment' => 'development' ), array( 'enabled' => 'true' ), array( 'site_id' => 'other' ) ) as $wrong ) {
+		$refresh( $wrong + $grant );
+		$b::handle_saved_post( 42, get_post( 42 ) );
+		maca_assert( ! $markers() && ! $b::health_snapshot()['article_delivery_enabled'], 'Invalid production grant cannot authorize delivery.' );
+	}
+	$refresh( array( 'native_search' => true, 'enabled' => false ) + $grant );
+	maca_assert( $b::health_snapshot()['article_search_enabled'] && ! $b::health_snapshot()['article_delivery_enabled'], 'Search permission does not grant delivery.' );
+	$refresh( $grant );
+	maca_assert( ! $b::health_snapshot()['article_search_enabled'], 'Delivery permission does not grant search.' );
+	maca_assert( $b::health_snapshot()['article_delivery_enabled'], 'Same-site production grant needs no manual option.' );
+	$GLOBALS['maca_transients'] = array();
+	$before = count( $GLOBALS['maca_http_requests'] );
+	$b::handle_saved_post( 42, get_post( 42 ) );
+	$b::handle_saved_post( 43, get_post( 43 ) );
+	$pending = $markers();
+	maca_assert( array( 42 ) === array_keys( $pending ) && $before === count( $GLOBALS['maca_http_requests'] ), 'Offline capture is post-only without save-time HTTP.' );
+	$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'offline' );
+	$b::flush_buffer( 'native_article_change.v1' );
+	maca_assert( $markers() === $pending && $before + 1 === count( $GLOBALS['maca_http_requests'] ), 'An unavailable grant keeps the original revision without dispatch.' );
+	$refresh( array( 'enabled' => false ) + $grant );
+	$before = count( $GLOBALS['maca_http_requests'] );
+	$b::flush_buffer( 'native_article_change.v1' );
+	maca_assert( $markers() === $pending && $before === count( $GLOBALS['maca_http_requests'] ) && ! $b::health_snapshot()['article_delivery_enabled'], 'Revocation cannot send a retained post.' );
+	$refresh( $grant );
+	$GLOBALS['maca_article_reads'] = array();
+	$GLOBALS['maca_article_reply'] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array(
+		'id' => 42, 'link' => 'https://example.test/post/', 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => 'Title' ),
+		'content' => array( 'protected' => false, 'rendered' => '<p>Visible text</p>' ),
+	) ) );
+	$GLOBALS['maca_http_response_queue'][] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'data' => array( 'run_id' => 'production_one', 'status' => 'queued' ) ) ) );
+	$b::flush_buffer( 'native_article_change.v1' );
+	$request = end( $GLOBALS['maca_http_requests'] );
+	$body = json_decode( $request['args']['body'], true );
+	maca_assert( 'native_article_change.v1' === ( $body['input']['contract_version'] ?? '' ) && $pending[42]['revision'] === $body['input']['source_revision'] && 1 === count( $GLOBALS['maca_article_reads'] ), 'Recovery uses the original article writer and same revision.' );
+	maca_set_site_knowledge_delivery_enabled( false );
+	maca_assert( ! $b::health_snapshot()['article_delivery_enabled'], 'Local consent still wins over Cloud eligibility.' );
+	unset( $GLOBALS['maca_article_reads'], $GLOBALS['maca_article_reply'] );
+	$GLOBALS['maca_wp_environment_type'] = 'local';
+	maca_reset_site_knowledge_bridge_state();
+} )();
+
 // The retired selection UI must not weaken the remaining delivery boundary.
 ( static function (): void {
 	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
