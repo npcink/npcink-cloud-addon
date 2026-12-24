@@ -234,7 +234,23 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			if ( $cache_key !== self::status_cache_key() ) { return self::unavailable_status_summary( 'unavailable' ); }
+			$payload = self::runtime_result_payload( $result );
+			$media = self::media_grant( $payload );
+			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
+				$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+				$binding = get_option( 'npcink_cloud_native_media_scope', array() );
+				if ( ! $binding || isset( $binding['capture_scope'] ) || ( isset( $binding['production_scope'] ) && $scope !== $binding['production_scope'] ) ) {
+					$since = $scope === ( $binding['capture_scope'] ?? null ) ? $binding['since'] : gmdate( 'Y-m-d H:i:s' );
+					update_option( 'npcink_cloud_native_media_scope', array( 'production_scope' => $scope, 'since' => $since ), false );
+				}
+				$summary['media_search'] = $media['enabled'] && $media['native_search'];
+				$summary['media_bound'] = true;
+			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
+			// Capture only IDs while offline. A saved binding alone never permits dispatch.
+			if ( ! empty( $summary['article_delivery'] ) && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
+				update_option( 'npcink_cloud_native_article_scope', 'production:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope(), false );
+			}
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
 			}
@@ -314,8 +330,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				$room = $room && is_int( $limit ) && is_int( $used ) && $used >= 0 && $used < $limit;
 			}
 
+			$grant = $source['article_delivery'] ?? null;
+			$same_site = 'production' === wp_get_environment_type()
+				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
+				&& 'production' === ( $grant['environment'] ?? null )
+				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
 			return array(
 				'state' => 'fresh',
+				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
+				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,
 				'initial_available' => $room && $known && in_array( $source['status'], array( 'empty', 'ready' ), true )
 					&& empty( $indexed_post_ids_source ) && empty( $counts['post'] ) && empty( $counts['page'] ),
@@ -476,6 +499,30 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				&& self::ALLOWED_CONTRACTS[ $ability_name ] === $contract_version;
 		}
 
+		private static function media_grant( array $result ): ?array {
+			$grant = $result['media_delivery'] ?? null;
+			return 'production' === wp_get_environment_type() && 'site_knowledge_status.v1' === ( $result['contract_version'] ?? null )
+				&& is_array( $grant ) && 'production' === ( $grant['environment'] ?? null )
+				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null )
+				&& is_bool( $grant['enabled'] ?? null ) && is_bool( $grant['native_search'] ?? null )
+				&& is_string( $grant['generation'] ?? null ) && preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ) ? $grant : null;
+		}
+
+		public static function read_media_change( int $id ): ?array {
+			$result = self::dispatch_runtime( array(
+				'ability_name' => 'npcink-cloud/site-knowledge-status', 'contract_version' => 'site_knowledge_status.v1',
+				'execution_pattern' => 'inline', 'timeout_seconds' => 20, 'retry_max' => 0,
+				'input' => array( 'contract_version' => 'site_knowledge_status.v1', 'media_attachment_ids' => array( $id ), 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false ),
+			) );
+			if ( is_wp_error( $result ) || 'succeeded' !== ( $result['data']['status'] ?? null ) ) { return null; }
+			$grant = self::media_grant( self::runtime_result_payload( $result ) );
+			$item = $grant['items'][0] ?? null;
+			if ( ! is_array( $item ) || 1 !== count( $grant['items'] ) || $id !== ( $item['attachment_id'] ?? null )
+				|| ! array_key_exists( 'sha256', $item ) || ! is_bool( $item['indexed'] ?? null )
+				|| ( null === $item['sha256'] ? $item['indexed'] : ! is_string( $item['sha256'] ) || ! preg_match( '/^[a-f0-9]{64}$/D', $item['sha256'] ) ) ) { return null; }
+			return $grant;
+		}
+
 		/** Bounded, uncached Cloud identities for local source-existence checks. */
 		public static function read_media_source_page( int $after ) {
 			if ( $after < 0 ) { return new WP_Error( 'cloud_site_knowledge_media_page_invalid' ); }
@@ -498,6 +545,24 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 			if ( $page['has_more'] ? ( 100 !== count( $page['source_ids'] ) || $last !== $page['next_after_source_id'] ) : 0 !== $page['next_after_source_id'] ) {
 				return new WP_Error( 'cloud_site_knowledge_media_page_invalid' );
+			}
+			$source = self::runtime_result_payload( $result );
+			if ( isset( $source['media_delivery'] ) ) {
+				$grant = self::media_grant( $source );
+				$items = $grant['items'] ?? null;
+				if ( ! is_array( $items ) || count( $items ) > 100 || $after !== ( $grant['after_source_id'] ?? null ) || ! is_bool( $grant['has_more'] ?? null )
+					|| ( $grant['has_more'] && 100 !== count( $items ) ) ) { return new WP_Error( 'cloud_media_page_invalid' ); }
+				$last = $after;
+				$page['managed_ids'] = array();
+				foreach ( $items as $item ) {
+					$id = $item['attachment_id'] ?? null;
+					if ( ! is_int( $id ) || $id <= $last || $id > 2147483647 ) { return new WP_Error( 'cloud_media_page_invalid' ); }
+					$page['managed_ids'][] = $last = $id;
+				}
+				if ( ( $grant['has_more'] ? $last : 0 ) !== ( $grant['next_after_source_id'] ?? null ) ) { return new WP_Error( 'cloud_media_page_invalid' ); }
+				$page['managed_generation'] = $grant['generation'];
+				$page['next_after_source_id'] = $grant['next_after_source_id'];
+				$page['has_more'] = $grant['has_more'];
 			}
 			return $page;
 		}

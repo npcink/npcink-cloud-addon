@@ -77,8 +77,22 @@ final class Npcink_Cloud_Media_Inventory {
 		return ! $files;
 	}
 
-	/** A stale object cache or a failed lookup must not turn into removal authority. */
-	private static function matches_storage( array $seen, array $grant, array $connection ): bool {
+	/** Automatic uploads require current storage evidence; failure is not removal authority. */
+	public static function eligible_for_upload( int $id ): bool {
+		$seen = array();
+		return self::inspect( $id, $seen ) && self::matches_posts( $seen );
+	}
+
+	/** Unknown storage is never evidence that a published image has disappeared. */
+	public static function public_eligibility( int $id ): ?bool {
+		if ( $id < 1 || $id > 2147483647 ) { return null; }
+		$seen = array();
+		$eligible = self::inspect( $id, $seen ) && ! empty( $seen[ $id ]->post_parent )
+			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) );
+		return self::matches_posts( $seen ) ? $eligible : null;
+	}
+
+	private static function matches_posts( array $seen ): bool {
 		global $wpdb;
 		foreach ( array_chunk( $seen, self::PAGE_SIZE, true ) as $batch ) {
 			$slots = implode( ',', array_fill( 0, count( $batch ), '%d' ) );
@@ -99,6 +113,14 @@ final class Npcink_Cloud_Media_Inventory {
 			if ( array_filter( $batch ) ) {
 				return false;
 			}
+		}
+		return true;
+	}
+
+	private static function matches_storage( array $seen, array $grant, array $connection ): bool {
+		global $wpdb;
+		if ( ! self::matches_posts( $seen ) ) {
+			return false;
 		}
 		// Read both records in the same statement: consent can change without rotating the grant.
 		$name = Npcink_Cloud_Addon_Settings::option_name();

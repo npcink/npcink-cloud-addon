@@ -7,6 +7,10 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridg
 require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 use Npcink_Cloud_Native_Media_Transport as Media;
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['denied'] ?? '' ) && ! ( 15 === $id && $cap === ( $GLOBALS['parent_denied'] ?? '' ) ); }
+function wp_get_attachment_url( $id ) { return 'https://wordpress.example.test/photo.png'; }
+function wp_safe_remote_get( $url, $args ) {
+	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : array( array( 'id' => 7, 'post' => 15, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( 7 ) ) ) ) );
+}
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
 function get_attached_file( $id, $raw ) {
 	if ( isset( $GLOBALS['on_file'] ) ) {
@@ -28,9 +32,11 @@ function do_action( $hook, ...$args ) { $GLOBALS['fired'][] = array( $hook, $arg
 // Independent durable view allows simulation of stale request-local option caches.
 $wpdb = new class {
 	public $options = 'wp_options';
+	public $posts = 'wp_posts';
 	public $postmeta = 'wp_postmeta';
 	public $last_error = '';
 	public function prepare( $query, ...$names ) {
+		if ( str_contains( $query, 'FROM wp_posts ' ) ) { return array( 'ids' => $names[0] ); }
 		if ( str_contains( $query, 'FROM wp_postmeta' ) ) { return array( 'attachment' => $names[0] ); }
 		if ( str_starts_with( $query, 'UPDATE' ) ) {
 			maca_assert( str_contains( $query, 'HEX(option_value) = HEX(%s)' ), 'Fallback requires a byte-exact manifest match.' );
@@ -52,6 +58,11 @@ $wpdb = new class {
 		return 1;
 	}
 	public function get_results( $names ) {
+		if ( isset( $names['ids'] ) ) {
+			return array_map( static function ( $id ) {
+				return $GLOBALS['db_posts'][ $id ] ?? $GLOBALS['media_posts'][ $id ];
+			}, $names['ids'] );
+		}
 		if ( isset( $names['attachment'] ) ) {
 			if ( ! empty( $GLOBALS['fail_thumbnail_once'] ) ) { $GLOBALS['fail_thumbnail_once'] = false; return array(); }
 			$meta = $GLOBALS['stored_thumbnail'] ?? $GLOBALS['thumbnail_meta'][ $names['attachment'] ] ?? false;
@@ -88,7 +99,7 @@ maca_seed_settings( true );
 maca_assert( is_wp_error( Media::search( 'snow' ) ) && ! $GLOBALS['maca_http_requests'], 'No implicit grant.' );
 $test_file = tempnam( sys_get_temp_dir(), 'pxt' );
 register_shutdown_function( static function () use ( $test_file ) { unlink( $test_file ); } );
-$media_posts[7] = (object) array( 'post_status' => 'inherit', 'post_type' => 'attachment', 'post_password' => '', 'post_parent' => 0, 'post_mime_type' => 'image/png' );
+$media_posts[7] = (object) array( 'ID' => 7, 'post_status' => 'inherit', 'post_type' => 'attachment', 'post_password' => '', 'post_parent' => 0, 'post_mime_type' => 'image/png' );
 $jpeg = 'placeholder';
 file_put_contents( $test_file, 'fixture' );
 if ( function_exists( 'imagejpeg' ) && function_exists( 'imagepng' ) ) {
@@ -124,7 +135,7 @@ $denied = '';
 $media_posts[7]->post_parent = 15;
 $maca_http_response_queue[] = receipt( 'search', array( $row ) );
 maca_assert( array() === Media::search( 'snow' ), 'Missing parent excluded.' );
-$media_posts[15] = (object) array( 'ID' => 15, 'post_type' => 'post', 'post_password' => '' );
+$media_posts[15] = (object) array( 'ID' => 15, 'post_parent' => 0, 'post_mime_type' => '', 'post_type' => 'post', 'post_password' => '' );
 foreach ( array( 'publish', 'draft', 'pending', 'future', 'private', 'trash', 'auto-draft', 'custom' ) as $status ) {
 	$media_posts[15]->post_status = $status;
 	$allowed = in_array( $status, array( 'publish', 'draft', 'pending', 'future' ), true );
@@ -192,6 +203,55 @@ $media_posts[7]->post_parent = 0;
 if ( 'placeholder' !== $jpeg ) {
 	$artifact = array( 'artifact_id' => 'art_' . str_repeat( 'a', 32 ), 'media_kind' => 'image', 'status' => 'available', 'content_type' => 'image/jpeg', 'format' => 'jpeg', 'width' => 128, 'height' => 128, 'filesize_bytes' => strlen( $jpeg ), 'checksum' => 'sha256:' . $hash, 'expires_at' => gmdate( 'c', time() + 1800 ), 'purged_at' => null );
 	$upload = response_for( array( 'artifact_type' => 'media_upload_artifact', 'contract_version' => 'media_upload_result.v1', 'artifact' => $artifact ) );
+	$media_posts[7]->post_parent = 15;
+	$media_posts[15]->post_password = '';
+	$maca_wp_environment_type = 'production';
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	$media_posts[15]->post_status = 'publish';
+	update_option( 'npcink_cloud_native_media_scope', array( 'production_scope' => Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) );
+	$status_for = static function ( $digest, $indexed = false, $site = 'site_test' ) {
+		return response_for( array( 'contract_version' => 'site_knowledge_status.v1', 'media_delivery' => array(
+			'site_id' => $site, 'generation' => str_repeat( 'b', 32 ), 'environment' => 'production', 'enabled' => true, 'native_search' => false,
+			'items' => array( array( 'attachment_id' => 7, 'sha256' => $digest, 'indexed' => $indexed ) ),
+		) ) );
+	};
+	$check_change = static function ( $queue, $success, $name ) {
+		$before = count( $GLOBALS['maca_http_requests'] );
+		$GLOBALS['maca_http_response_queue'] = $queue;
+		$result = Media::deliver_change( 7 );
+		maca_assert( $success === ( true === $result ) && $before + count( $queue ) === count( $GLOBALS['maca_http_requests'] ) && ! $GLOBALS['maca_http_response_queue'], $name );
+	};
+	$check_change( array( $status_for( null, false, 'other' ) ), false, 'Foreign generation cannot authorize upload.' );
+	$guest_hidden = true;
+	$check_change( array( $status_for( null ) ), false, 'Missing anonymous proof never uploads or deletes.' );
+	$guest_hidden = false;
+	$check_change( array( $status_for( null ), $upload, receipt( 'index', array( $row ) ) ), true, 'One production upload and one signed index.' );
+	$check_change( array( $status_for( $hash, true ) ), true, 'Confirmed pixels need only status.' );
+	$check_change( array( $status_for( $hash ) ), false, 'Uncertain pixels never trigger another upload.' );
+	$media_posts[15]->post_status = 'private';
+	$check_change( array( $status_for( $hash, true ), receipt( 'withdraw', array() ) ), true, 'Private parent triggers only withdrawal.' );
+	$media_posts[15]->post_status = 'publish';
+	$check_change( array( $status_for( null ), static function () use ( $upload ) { $GLOBALS['media_posts'][15]->post_status = 'private'; return $upload; } ), false, 'A private parent after upload stops the index request.' );
+	unset( $maca_wp_environment_type );
+	maca_seed_settings( true );
+	update_option( 'npcink_cloud_native_media_scope', $grant );
+	$before = count( $maca_http_requests );
+	foreach ( array( 'draft', 'pending', 'future' ) as $state ) {
+		$media_posts[15]->post_status = $state;
+		maca_assert( is_wp_error( Media::deliver( 7, false, 'parentstatus' ) ) && $before === count( $maca_http_requests ), 'Editor preview cannot authorize automatic uploads: ' . $state );
+	}
+	$media_posts[15]->post_status = 'publish';
+	$hide = static function () {
+		$GLOBALS['db_posts'][15] = clone $GLOBALS['media_posts'][15];
+		$GLOBALS['db_posts'][15]->post_status = 'private';
+	};
+	$hide();
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'ownerchanged' ) ) && $before === count( $maca_http_requests ), 'Stale parent cannot authorize upload.' );
+	unset( $db_posts );
+	$maca_http_response_queue[] = static function () use ( $hide, $upload ) { $hide(); return $upload; };
+	maca_assert( is_wp_error( Media::deliver( 7, false, 'ownermidflight' ) ) && $before + 1 === count( $maca_http_requests ), 'Parent changed during upload prevents indexing.' );
+	unset( $db_posts );
+	$media_posts[7]->post_parent = 0;
 	foreach ( array( 'generation', 'connection', 'durable' ) as $change ) {
 		$rotate = static function () use ( $change, $grant ) {
 			if ( 'connection' === $change ) {
@@ -259,6 +319,7 @@ if ( 'placeholder' !== $jpeg ) {
 	imagefill( $size_image, 0, 0, 0xffffff );
 	imagepng( $size_image, $sub );
 	$media_posts[71] = clone $media_posts[7];
+	$media_posts[71]->ID = 71;
 	$original_pin = Media::fingerprint( 71 );
 	$meta = array( 'width' => 1600, 'height' => 800, 'file' => 'shot.png', 'filesize' => filesize( $test_file ), 'sizes' => array(
 		'medium_large' => array( 'file' => basename( $sub ), 'width' => 768, 'height' => 384, 'mime-type' => 'image/png', 'filesize' => filesize( $sub ) ),
