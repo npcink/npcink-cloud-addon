@@ -332,10 +332,10 @@ Npcink_Cloud_Site_Knowledge_Change_Bridge::handle_attachment_change( 501 ); maca
 $image_input = $cloud->mutations[0]['input'];
 maca_assert( isset( $image_input['media_items'] ) && ! isset( $image_input['post_ids'], $image_input['documents'] ), 'K01-08 actual image event uses media_items-only incremental refresh.' );
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
-$full = maca_legacy_full_cursor();
-maca_assert( 2 === $full['planned_items'] && 2 === count( $full['typed_batches'] ) && 'media' === $full['typed_batches'][1][0]['source_type'] && array( 42 ) === $full['post_ids'], 'K01-07 full typed cursor retains images after the first clear without putting them in post_ids.' );
 
+update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'start' );
+maca_assert( array( 42 ) === array_keys( typed_scope()['initial']['ids'] ), 'Only article IDs are planned; images retain their own permission.' );
 // Serialized CAS stale-owner path; the test branch models conditional SQL, not real MySQL.
 $cas = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'compare_and_swap_delivery_state' ); $cas->setAccessible( true );
 $old = typed_state(); $new = $old; $new['_lifecycle']['test_version'] = 1;
@@ -417,13 +417,6 @@ $old_entry = reset( typed_scope()['dispatches'] );
 typed_legacy_intent( 'exclude', typed_selection() ); typed_tick( 125 );
 $op = reset( typed_scope()['operations'] );
 maca_assert( 'blocked' === $op['status'] && $old_entry === typed_scope()['dispatches'][ $old_entry['key'] ] && 'pending_delete' === typed_scope()['sources']['post:42']['state'] && 1 === $cloud->delete_calls, 'K02-02 exhaustion preserves run ID, exact payload/key and suppression without C2.' );
-
-// Actual full cursor execution clears once, then sends image-only incremental batches.
-$cloud = typed_reset(); maca_add_public_post_fixture( 42 ); typed_image();
-Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
-for ( $i = 0; $i < 6; $i++ ) { maca_run_site_knowledge_flush(); }
-$inputs = array_column( $cloud->mutations, 'input' );
-maca_assert( count( $inputs ) === 2 && 'rebuild' === $inputs[0]['sync_mode'] && 'refresh' === $inputs[1]['sync_mode'] && isset( $inputs[1]['media_items'] ) && ! isset( $inputs[1]['post_ids'], $inputs[1]['documents'] ) && array() === maca_legacy_full_cursor(), 'K01-07 actual full cursor finishes text clear then pure-image refresh on stable guarded transport.' );
 
 // Pressure retirement: >500 actual distinct producer dispatches, preserving unresolved early writer.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
@@ -519,15 +512,9 @@ unset( $GLOBALS['wpdb'] );
 
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
 typed_legacy_intent( 'exclude', typed_selection() );
-$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
+update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'start' );
 maca_assert( is_wp_error( $result ) && array() === maca_legacy_full_cursor() && ! $cloud->mutations, 'REG-01 pending intent prevents a new full snapshot/clear in the same serialized CAS.' );
-typed_tick( 5 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
-// A fully excluded corpus may have no rebuild candidates; add a second public source.
-maca_add_public_post_fixture( 43 );
-Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
-$result = typed_legacy_intent( 'restore', typed_selection() );
-maca_assert( is_wp_error( $result ) && 'excluded' === typed_scope()['sources']['post:42']['state'], 'REG-01 unresolved full delivery prevents restore from racing a later site clear.' );
 unset( $GLOBALS['wpdb'] );
 
 // Metadata deletion and file replacement must reach the registered WP callbacks.
@@ -631,20 +618,6 @@ foreach ( array( 'pending_delete', 'excluded', 'restore_pending' ) as $state ) {
 	if ( 'pending_delete' !== $state ) { typed_tick( 4 ); }
 	if ( 'restore_pending' === $state ) { typed_legacy_intent( 'restore', typed_selection( 'media', 501 ) ); }
 	maca_assert( $state === typed_scope()['sources']['media:501']['state'], 'G1 persisted legacy intent establishes media ' . $state . ' without fabricating lifecycle state.' );
-	$snapshot = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'full_typed_batches' ); $snapshot->setAccessible( true );
-	$selected = array_merge( ...$snapshot->invoke( null, array( 42, 43 ) ) );
-	maca_assert( ! in_array( typed_selection( 'media', 501 )[0], $selected, true ) && in_array( typed_selection( 'media', 502 )[0], $selected, true ), 'G1 full snapshot omits ' . $state . ' media and retains the unselected media neighbor.' );
-	$before = count( $cloud->mutations );
-	$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::request_manual_index_operation( 'rebuild' );
-	if ( 'excluded' === $state ) {
-		maca_assert( ! is_wp_error( $result ), 'G1 an excluded media tombstone permits a real full cursor.' );
-		for ( $i = 0; $i < 8; $i++ ) { maca_run_site_knowledge_flush(); }
-		$inputs = array_column( array_slice( $cloud->mutations, $before ), 'input' );
-		maca_assert( 2 === count( $inputs ) && 'rebuild' === $inputs[0]['sync_mode'] && 'refresh' === $inputs[1]['sync_mode'] && array( 502 ) === array_column( $inputs[1]['media_items'], 'attachment_id' ) && array() === maca_legacy_full_cursor(), 'G1 completed full cursor clears text once then sends only unselected media; excluded media never enters either payload.' );
-		maca_assert( ! isset( $cloud->sources['media:501'] ) && isset( $cloud->sources['media:502'], $cloud->sources['post:42'], $cloud->sources['page:43'] ) && 'excluded' === typed_scope()['sources']['media:501']['state'], 'G1 full completion does not reintroduce excluded media, erase the tombstone or lose unselected sources in the recording Cloud double.' );
-	} else {
-		maca_assert( is_wp_error( $result ) && array() === maca_legacy_full_cursor() && $before === count( $cloud->mutations ), 'G1 ' . $state . ' blocks full clear before HTTP; completing a competing full is not a new requirement.' );
-	}
 	$builder = new ReflectionMethod( Npcink_Cloud_Site_Knowledge_Change_Bridge::class, 'operation_payload' ); $builder->setAccessible( true );
 	$payload = $builder->invoke( null, array( 'sync_mode' => 'refresh', 'media_items' => array( Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( typed_selection( 'media', 501 )[0] ), Npcink_Cloud_Site_Knowledge_Change_Bridge::public_source( typed_selection( 'media', 502 )[0] ) ) ) );
 	$result = Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_mutation( $payload );

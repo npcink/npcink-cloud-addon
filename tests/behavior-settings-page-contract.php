@@ -1095,6 +1095,10 @@ $GLOBALS['maca_transients'][ $status_cache_key ] = array(
 	'fresh_until' => gmdate( 'Y-m-d H:i:s', time() + 1800 ) . ' UTC',
 );
 ob_start();
+$site_knowledge_renderer->invoke( null, Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(), Npcink_Cloud_Addon_Settings::get_settings(), true );
+maca_assert( false === strpos( (string) ob_get_clean(), 'Start indexing' ), 'No initial writer offered without a matching article grant.' );
+update_option( 'npcink_cloud_native_article_scope', Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+ob_start();
 $site_knowledge_renderer->invoke(
 	null,
 	Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(),

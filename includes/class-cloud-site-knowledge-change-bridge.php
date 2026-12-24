@@ -52,7 +52,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 */
 		private static array $post_document_memo = array();
 		private static array $guest_media = array();
-		private static bool $guest_pressure = false;
 		private static bool $single_page_window = false;
 
 		/**
@@ -69,7 +68,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			add_action( 'deleted_post', array( __CLASS__, 'handle_deleted_attachment' ), 10, 2 );
 			add_action( self::FLUSH_HOOK, array( __CLASS__, 'flush_buffer' ) );
 			add_action( self::RECONCILE_HOOK, array( __CLASS__, 'buffer_recent_public_content' ) );
-			add_action( 'npcink_cloud_site_knowledge_status_refreshed', array( __CLASS__, 'maybe_schedule_automatic_rebuild' ) );
 
 			add_action( 'add_attachment', array( __CLASS__, 'handle_attachment_change' ) );
 			add_action( 'edit_attachment', array( __CLASS__, 'handle_attachment_change' ) );
@@ -108,7 +106,21 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			if ( '' !== $media_error && empty( $status['last_delivery_error'] ) ) {
 				$status = array_merge( $status, array( 'last_delivery_ok' => false, 'last_error_code' => $media_error, 'last_delivery_error' => __( 'Site Knowledge delete cleanup is waiting for a local retry.', 'npcink-cloud-addon' ) ) );
 			}
-			$maintenance = self::get_maintenance_cursor();
+			$initial = self::articles_enabled() ? ( self::article_scope()['initial'] ?? null ) : null;
+			$maintenance = array();
+			if ( $initial ) {
+				$total = count( $initial['ids'] ) + $initial['sent'];
+				$state = isset( $initial['pause_reason'] ) ? 'blocked' : ( $initial['sent'] ? 'delivering' : 'queued' );
+				$maintenance = array( 'status' => $state, 'operation' => 'start', 'planned_items' => $total,
+					'next_batch' => $initial['sent'], 'batch_count' => $total, 'pause_reason' => $initial['pause_reason'] ?? '' );
+				$status['last_index_action'] = 'start';
+				$status['last_index_action_status'] = $state;
+				$status['last_index_action_selected_count'] = $status['last_index_action_batch_count'] = $total;
+				$status['last_index_action_sent_count'] = $initial['sent'];
+			} elseif ( self::get_maintenance_cursor() ) {
+				$status['last_delivery_ok'] = false;
+				$status['last_error_code'] = 'full_index_delivery_blocked';
+			}
 			$next_flush = function_exists( 'wp_next_scheduled' ) ? wp_next_scheduled( self::FLUSH_HOOK ) : false;
 			$next_reconcile = function_exists( 'wp_next_scheduled' ) ? wp_next_scheduled( self::RECONCILE_HOOK ) : false;
 			$reconcile_overdue = false !== $next_reconcile && (int) $next_reconcile < ( time() - ( 2 * HOUR_IN_SECONDS ) );
@@ -123,7 +135,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 			$last_success_at = ! empty( $status['last_delivery_ok'] ) ? sanitize_text_field( (string) ( $status['last_delivered_at'] ?? '' ) ) : '';
 			$has_error = '' !== $media_error || empty( $status['last_delivery_ok'] ) && ( '' !== (string) ( $status['last_delivery_error'] ?? '' ) || '' !== (string) ( $status['last_error_code'] ?? '' ) );
-			$full_index_active = self::is_active_full_index_delivery( $maintenance );
+			$full_index_active = isset( $initial ) && ! isset( $initial['pause_reason'] );
 			$bridge_status = ! $configured ? 'not_configured' : ( ! $verified ? 'unverified' : ( ! $delivery_enabled ? 'disabled' : ( $has_error ? 'error' : ( $buffer_count > 0 || $full_index_active || $media_pending ? 'queued' : 'idle' ) ) ) );
 
 			return array(
@@ -134,6 +146,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				'preferred_count_field' => 'buffer_count',
 				'health_detail_version' => self::HEALTH_DETAIL_CONTRACT,
 				'enabled' => $delivery_enabled,
+				'article_delivery_enabled' => self::articles_enabled(),
 				'delivery_enabled' => $delivery_enabled,
 				'configured' => $configured,
 				'verified' => $verified,
@@ -335,17 +348,29 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$scope = $before['_lifecycle']['scopes'][ $namespace ] ?? array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
 				if ( null !== $expected && $expected !== ( $scope['articles'][ $id ] ?? null ) ) { return false; }
 				$old = $scope['articles'][ $id ]['key'] ?? '';
+				unset( $scope['articles'][ $id ] );
+				if ( isset( $scope['initial']['ids'][ $id ] ) ) {
+					if ( null === $expected || ! empty( $marker['withdraw'] ) ) {
+						// A real edit supersedes this planned snapshot, never its budget intent.
+						unset( $scope['initial']['ids'][ $id ] );
+					} elseif ( null === $marker ) {
+						unset( $scope['initial']['ids'][ $id ] );
+						++$scope['initial']['sent'];
+					} elseif ( isset( $marker['pause_reason'] ) ) {
+						$scope['initial']['pause_reason'] = $marker['pause_reason'];
+						$marker = null;
+					}
+				}
 				if ( $old !== ( $marker['key'] ?? '' ) && $old !== ( $before['_lifecycle']['owner']['key'] ?? '' )
 					&& 'article' === ( $scope['dispatches'][ $old ]['purpose'] ?? '' ) ) {
 					// Article dispatches are never generic source-operation witnesses.
 					unset( $scope['dispatches'][ $old ] );
 				}
-				unset( $scope['articles'][ $id ] );
 				if ( null !== $marker ) {
 					if ( count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) {
 						// Reclaim only inactive uploads. Never evict an in-flight writer or removal.
 						foreach ( $scope['articles'] as $other => $stale ) {
-							if ( $stale['withdraw'] || ( empty( $stale['failed'] ) && $stale['polls'] < self::MAX_RUN_POLLS )
+							if ( isset( $stale['operation_source'] ) || $stale['withdraw'] || ( empty( $stale['failed'] ) && $stale['polls'] < self::MAX_RUN_POLLS )
 								|| $stale['key'] === ( $before['_lifecycle']['owner']['key'] ?? '' ) ) { continue; }
 							unset( $scope['articles'][ $other ], $scope['dispatches'][ $stale['key'] ] );
 							$scope['retired_uploads'] = ( $scope['retired_uploads'] ?? 0 ) + 1;
@@ -360,6 +385,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					}
 					$scope['articles'][ $id ] = $marker;
 				}
+				self::advance_initial( $scope );
 				if ( empty( $scope['articles'] ) ) { unset( $scope['articles'] ); }
 				$next['_lifecycle']['scopes'][ $namespace ] = $scope;
 				if ( $next === $before || self::compare_and_swap_delivery_state( $before, $next ) ) { return true; }
@@ -415,6 +441,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					'documents' => $withdraw ? array() : array( $document ), 'withdrawn_post_ids' => $withdraw ? array( $id ) : array(),
 				) );
 				$payload['input']['contract_version'] = self::ARTICLE_CHANGE;
+				if ( isset( $marker['operation_source'] ) ) { $payload['input']['operation_source'] = $marker['operation_source']; }
+				$marker['truncated'] = ! empty( $document['delivery_evidence']['truncated'] );
 				$payload['policy']['allow_fallback'] = false;
 				self::dispatch_owned( $payload, $key, 'article', '' );
 				return $marker;
@@ -426,10 +454,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 					$marker['key'] = 'article_' . wp_generate_uuid4();
 				} else {
 					$marker['failed'] = true;
+					$code = $witness['error_code'] ?? '';
+					if ( isset( $marker['operation_source'] ) && in_array( $code, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) {
+						$marker['pause_reason'] = substr( $code, strlen( 'site_knowledge.' ) );
+					}
 				}
 				return $marker;
 			}
-			$confirmed = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_article_result( $entry['run_id'], $withdraw );
+			$confirmed = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_article_result( $entry['run_id'], $withdraw, ! empty( $marker['truncated'] ) );
 			if ( true === $confirmed ) { return null; }
 			if ( $withdraw && $marker['polls'] >= self::MAX_RUN_POLLS ) {
 				// Terminal success but no usable result (e.g. expired): repeat only an ID withdrawal.
@@ -541,7 +573,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$args['sslcertificates'] = $ca;
 			}
 			if ( '' !== $token ) {
-				self::$guest_pressure = true;
 				$args['headers'] += array( 'X-Npcink-Guest-Body' => $token, 'Accept' => 'text/html' );
 			} elseif ( isset( $target['query'] ) ) {
 				// Core uses ?rest_route=... when pretty permalinks are disabled.
@@ -553,7 +584,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$status = (int) wp_remote_retrieve_response_code( $response );
 			if ( 200 !== $status ) { return null; }
 			$bytes = wp_remote_retrieve_body( $response );
-			if ( strlen( $bytes ) >= 524288 ) { self::$guest_pressure = true; }
 			if ( strlen( $bytes ) >= $args['limit_response_size'] ) { $oversize = true; return null; }
 			return $bytes;
 		}
@@ -706,11 +736,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return self::record_delivery_result( false, 0, __( 'Site Knowledge delivery is disabled locally.', 'npcink-cloud-addon' ), 'cloud_site_knowledge_delivery_disabled' );
 			}
 
-			$maintenance_result = self::flush_full_index_delivery();
-			if ( null !== $maintenance_result ) {
-				return $maintenance_result;
-			}
-
 			$buffer = self::get_buffer();
 			if ( empty( $buffer['post_ids'] ) ) {
 				return self::record_delivery_result( true, 0, '' );
@@ -764,455 +789,55 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::record_delivery_result( true, count( $post_ids ), '' );
 		}
 
-		/**
-		 * Queues one administrator-requested index operation for bounded delivery.
-		 *
-		 * @param string $operation Operation: start, rebuild, or delete.
-		 * @return array<string,mixed>|WP_Error
-		 */
+		/** Explicit initial delivery uses exactly the edit writer and its receipt. */
 		public static function request_manual_index_operation( string $operation ) {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
-				return new WP_Error(
-					'cloud_site_knowledge_unverified',
-					__( 'Connect this site first.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
+				return new WP_Error( 'cloud_site_knowledge_unverified', __( 'Connect this site first.', 'npcink-cloud-addon' ) );
 			}
-
-			$operation = sanitize_key( $operation );
-			if ( ! in_array( $operation, array( 'start', 'rebuild', 'delete', 'continue' ), true ) ) {
-				return new WP_Error(
-					'cloud_site_knowledge_index_action_not_allowed',
-					__( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
+			if ( ! in_array( $operation, array( 'start', 'continue' ), true ) || ! self::articles_enabled() ) {
+				return new WP_Error( 'cloud_site_knowledge_index_action_not_allowed', __( 'The requested Site Knowledge index action is not supported.', 'npcink-cloud-addon' ) );
 			}
-
-			if ( 'delete' !== $operation && ! self::is_enabled() ) {
-				return new WP_Error(
-					'cloud_site_knowledge_delivery_disabled',
-					__( 'Site Knowledge delivery is disabled locally. Enable delivery before starting or rebuilding the index.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			$cursor = self::get_maintenance_cursor();
-			if ( self::is_active_full_index_delivery( $cursor ) ) {
-				return new WP_Error(
-					'cloud_site_knowledge_delivery_in_progress',
-					__( 'A Site Knowledge full-index delivery is already in progress.', 'npcink-cloud-addon' ),
-					array( 'status' => 409 )
-				);
-			}
-
-			if ( 'continue' === $operation ) {
-				$next = $cursor;
-				$next['operation_source'] = 'admin_continue';
-				$next['request_id'] = sanitize_key( wp_generate_uuid4() );
-				$next['status'] = 'queued';
-				$next['attempts'] = 0;
-				unset( $next['pause_reason'], $next['poll_generation'] );
-				if ( 'blocked' !== ( $cursor['status'] ?? '' ) || 'index_budget_exhausted' !== ( $cursor['pause_reason'] ?? '' )
-					|| ! self::compare_and_swap_full_index_delivery_cursor( $cursor, $next ) ) {
-					return new WP_Error( 'cloud_index_not_paused', __( 'Refresh the page to check indexing status.', 'npcink-cloud-addon' ) );
+			$namespace = self::lifecycle_scope();
+			$before = self::delivery_state();
+			$next = self::make_room_for_scope( $before, $namespace );
+			$scope = $before['_lifecycle']['scopes'][ $namespace ] ?? array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
+			$busy = new WP_Error( 'cloud_site_knowledge_delivery_in_progress', __( 'Refresh the page to check indexing status.', 'npcink-cloud-addon' ) );
+			if ( null === $next || self::get_maintenance_cursor() || ! empty( $before['_lifecycle']['owner'] ) || self::get_buffer()['post_ids'] ) { return $busy; }
+			if ( 'start' === $operation ) {
+				if ( isset( $scope['initial'] ) || ! empty( $scope['articles'] ) ) { return $busy; }
+				$ids = self::all_public_post_ids();
+				foreach ( $scope['sources'] as $source ) {
+					if ( 'excluded' !== $source['state'] ) { return $busy; }
+					if ( in_array( $source['source_type'], self::DEFAULT_POST_TYPES, true ) ) { unset( $ids[ $source['source_id'] ] ); }
 				}
-				self::schedule_flush( 1 );
-				return self::record_manual_operation_progress( $next, 'queued', 0, array_merge( self::get_status(), array( 'last_error_code' => '', 'last_delivery_error' => '' ) ) );
-			}
-
-			if ( 'delete' === $operation ) {
-				$cursor = array(
-					'status' => 'delivering',
-					'request_id' => sanitize_key( wp_generate_uuid4() ),
-					'operation' => 'delete',
-					'operation_source' => 'admin_delete',
-					'post_ids' => array(),
-					'next_batch' => 0,
-					'batch_count' => 0,
-					'attempts' => 0,
-					'created_at' => gmdate( 'c' ),
-				);
-				if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
-					return new WP_Error(
-						'cloud_site_knowledge_delivery_in_progress',
-						__( 'A Site Knowledge full-index delivery is already in progress.', 'npcink-cloud-addon' ),
-						array( 'status' => 409 )
-					);
+				if ( ! $ids ) {
+					return new WP_Error( 'cloud_site_knowledge_no_public_content', __( 'No public posts or pages were found for Site Knowledge indexing.', 'npcink-cloud-addon' ) );
 				}
-				$result = self::request_site_knowledge_sync( 'delete', array(), 'admin_delete' );
-				$released = self::compare_and_swap_full_index_delivery_cursor( $cursor, null );
-				if ( ! $released && self::get_maintenance_cursor() === $cursor ) {
-					self::schedule_flush( 1 );
-				}
-				if ( is_wp_error( $result ) ) {
-					self::record_manual_operation_result( $operation, false, 0, $result->get_error_message(), $result->get_error_code() );
-					return $result;
-				}
-
-				return self::record_manual_operation_result( $operation, true, 0, '', '', 1 );
-			}
-
-			$post_ids = self::all_public_post_ids();
-			$typed_batches = self::full_typed_batches( $post_ids );
-			if ( empty( $typed_batches ) ) {
-				return new WP_Error(
-					'cloud_site_knowledge_no_public_content',
-					__( 'No public posts or pages were found for Site Knowledge indexing.', 'npcink-cloud-addon' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			$batch_count = max( 1, count( $typed_batches ) );
-			$cursor = array(
-				'status' => 'queued',
-				'request_id' => sanitize_key( wp_generate_uuid4() ),
-				'operation' => $operation,
-				'operation_source' => 'admin_' . $operation,
-				'post_ids' => $post_ids,
-				'typed_batches' => $typed_batches,
-				'next_batch' => 0,
-				'batch_count' => $batch_count,
-				'attempts' => 0,
-				'created_at' => gmdate( 'c' ),
-			);
-			// Count the actual plan, including images and excluding opted-out items.
-			$cursor['planned_items'] = array_sum( array_map( 'count', $typed_batches ) );
-			if ( 'start' === $operation ) { $cursor['read_window'] = 12; }
-			if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
-				return new WP_Error(
-					'cloud_site_knowledge_delivery_in_progress',
-					__( 'A Site Knowledge full-index delivery is already in progress.', 'npcink-cloud-addon' ),
-					array( 'status' => 409 )
-				);
-			}
-			// WordPress 7 checks due events on shutdown, including low-traffic sites.
-			self::schedule_flush( 'start' === $operation ? 0 : 1 );
-
-			return self::record_manual_operation_queued( $operation, $cursor['planned_items'], $batch_count );
-		}
-
-		/**
-		 * Starts or resumes a Cloud-requested full public-content delivery.
-		 *
-		 * The cursor is delivery durability only. Cloud remains the index lifecycle
-		 * truth and WordPress remains the public content source.
-		 *
-		 * @param array<string,mixed> $summary Bounded Cloud status summary.
-		 * @return void
-		 */
-		public static function maybe_schedule_automatic_rebuild( array $summary ): void {
-			if ( ! self::is_enabled() || ! Npcink_Cloud_Addon_Settings::is_verified() || self::articles_enabled() ) {
-				return;
-			}
-			$maintenance = is_array( $summary['maintenance'] ?? null ) ? $summary['maintenance'] : array();
-			$request_id = sanitize_key( (string) ( $maintenance['request_id'] ?? '' ) );
-			$status = sanitize_key( (string) ( $maintenance['status'] ?? '' ) );
-			if (
-				'full_sync' !== (string) ( $maintenance['action'] ?? '' )
-				|| empty( $maintenance['automatic'] )
-				|| '' === $request_id
-				|| ! in_array( $status, array( 'awaiting_site', 'delivering', 'blocked' ), true )
-			) {
-				return;
-			}
-
-			$cursor = self::get_maintenance_cursor();
-			if ( ! empty( $cursor['pause_reason'] ) ) { return; }
-			if ( $request_id === (string) ( $cursor['request_id'] ?? '' ) ) {
-				if ( 'blocked' === (string) ( $cursor['status'] ?? '' ) ) {
-					return;
-				}
-				self::schedule_flush( self::BATCH_PAUSE );
-				return;
-			}
-			if ( self::is_active_full_index_delivery( $cursor ) ) {
-				return;
-			}
-
-			$post_ids = self::all_public_post_ids();
-			$typed_batches = self::full_typed_batches( $post_ids );
-			if ( ! $typed_batches && ! self::readable_post_types() ) { return; }
-			$batch_count = max( 1, count( $typed_batches ) );
-			$cursor = array(
-				'status' => 'queued',
-				'request_id' => $request_id,
-				'operation' => 'rebuild',
-				'operation_source' => 'automatic_rebuild',
-				'target_embedding_space_id' => sanitize_text_field( (string) ( $maintenance['target_embedding_space_id'] ?? '' ) ),
-				'post_ids' => $post_ids,
-				'typed_batches' => $typed_batches,
-				'next_batch' => 0,
-				'batch_count' => $batch_count,
-				'attempts' => 0,
-				'created_at' => gmdate( 'c' ),
-			);
-			if ( ! self::claim_full_index_delivery_cursor( $cursor ) ) {
-				return;
-			}
-			self::schedule_flush( self::BATCH_PAUSE );
-		}
-
-		/**
-		 * Sends one bounded full-index batch when a delivery cursor is active.
-		 *
-		 * @return array<string,mixed>|null
-		 */
-		private static function flush_full_index_delivery(): ?array {
-			$cursor = self::get_maintenance_cursor();
-			$request_id = sanitize_key( (string) ( $cursor['request_id'] ?? '' ) );
-			if ( '' === $request_id ) {
-				return null;
-			}
-			$raw_operation = sanitize_key( (string) ( $cursor['operation'] ?? '' ) );
-			$raw_operation_source = sanitize_key( (string) ( $cursor['operation_source'] ?? '' ) );
-			if ( 'delete' === $raw_operation && 'admin_delete' === $raw_operation_source ) {
-				if ( self::compare_and_swap_full_index_delivery_cursor( $cursor, null ) ) {
-					return null;
-				}
-				if ( self::get_maintenance_cursor() !== $cursor ) {
-					return self::get_status();
-				}
-				self::schedule_flush( self::RETRY_SECONDS );
-
-				return self::record_delivery_result(
-					false,
-					0,
-					__( 'Site Knowledge delete cleanup is waiting for a local retry.', 'npcink-cloud-addon' ),
-					'delete_cursor_cleanup_retry_scheduled'
-				);
-			}
-			if ( ! empty( $cursor['pause_reason'] ) ) { return null; }
-			if ( 'blocked' === sanitize_key( (string) ( $cursor['status'] ?? '' ) ) ) {
-				return self::record_delivery_result(
-					false,
-					0,
-					__( 'Site Knowledge full-index delivery is blocked after bounded retries.', 'npcink-cloud-addon' ),
-					'full_index_delivery_blocked'
-				);
-			}
-
-			$operation = sanitize_key( (string) ( $cursor['operation'] ?? 'rebuild' ) );
-			$operation = in_array( $operation, array( 'start', 'rebuild' ), true ) ? $operation : 'rebuild';
-			$operation_source = sanitize_key( (string) ( $cursor['operation_source'] ?? 'automatic_rebuild' ) );
-			$operation_source = in_array( $operation_source, array( 'admin_start', 'admin_rebuild', 'admin_continue', 'automatic_rebuild' ), true )
-				? $operation_source
-				: 'automatic_rebuild';
-
-			$post_ids = is_array( $cursor['post_ids'] ?? null )
-				? array_values( array_filter( array_map( 'absint', $cursor['post_ids'] ) ) )
-				: array();
-			$batch_index = absint( $cursor['next_batch'] ?? 0 );
-			$batch_count = max( 1, absint( $cursor['batch_count'] ?? 1 ) );
-			if ( $batch_index >= $batch_count ) {
-				$expected_cursor = $cursor;
-				$cursor['status'] = 'completed';
-				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, null ) ) {
-					return self::get_status();
-				}
-				self::schedule_buffer_after_full_index();
-				// This recovery branch also finalizes a completed full-index
-				// delivery, so it must clear dropped changes like the main path.
-				self::clear_dropped_changes();
-				$status = self::record_delivery_result( true, 0, '' );
-
-				return self::record_manual_operation_progress( $cursor, 'completed', 0, $status );
-			}
-
-			if ( 'admin_start' === $operation_source && ! empty( $cursor['read_window'] ) && empty( $cursor['window_pinned'] )
-				&& empty( $cursor['pending_run_id'] ) && ! empty( $cursor['typed_batches'][ $batch_index ] ) ) {
-				if ( ! self::prepare_start_window( $cursor ) ) {
-					self::schedule_flush( self::RETRY_SECONDS );
-					return self::get_status();
-				}
-				$batch_count = $cursor['batch_count'];
-			}
-			$typed_batch = $cursor['typed_batches'][ $batch_index ] ?? array();
-			$batch = empty( $typed_batch ) ? array_slice( $post_ids, $batch_index * self::MANUAL_INDEX_POSTS, self::MANUAL_INDEX_POSTS ) : array_column( $typed_batch, 'source_id' );
-			$raw_pending_run_id = $cursor['pending_run_id'] ?? '';
-			$pending_run_id = is_string( $raw_pending_run_id )
-				? self::normalize_cloud_run_id( $raw_pending_run_id )
-				: '';
-			if ( '' !== $raw_pending_run_id && '' === $pending_run_id ) {
-				return self::record_full_index_delivery_failure(
-					$cursor,
-					__( 'Cloud Site Knowledge run identifier is invalid.', 'npcink-cloud-addon' )
-				);
-			}
-			if ( '' !== $pending_run_id ) {
-				$client = new Npcink_Cloud_Runtime_Client();
-				$run = $client->get_run( $pending_run_id, 'trace_site_knowledge_full_index_status_' . wp_generate_uuid4() );
-				if ( is_wp_error( $run ) ) {
-					return self::record_full_index_delivery_failure( $cursor, $run->get_error_message() );
-				}
-				$run_status = self::cloud_run_status( is_array( $run ) ? $run : array() );
-				if ( in_array( $run_status, array( 'submitted', 'queued', 'running', 'processing', 'pending' ), true ) ) {
-					$poll_generation = absint( $cursor['poll_generation'] ?? 0 ) + 1;
-					if ( $poll_generation >= self::MAX_RUN_POLLS ) {
-						return self::record_full_index_delivery_failure(
-							$cursor,
-							__( 'Cloud Site Knowledge run did not finish within the bounded polling window.', 'npcink-cloud-addon' )
-						);
-					}
-					$expected_cursor = $cursor;
-					$cursor['status'] = 'delivering';
-					$cursor['poll_generation'] = $poll_generation;
-					$cursor['last_polled_at'] = gmdate( 'c' );
-					if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
-						return self::get_status();
-					}
-					self::schedule_flush( 30 );
-					$status = self::record_delivery_result( true, 0, '' );
-					return self::record_manual_operation_progress( $cursor, 'delivering', 0, $status );
-				}
-				if ( ! in_array( $run_status, array( 'succeeded', 'success', 'completed' ), true ) ) {
-					$code = $run['data']['run']['error_code'] ?? $run['data']['error_code'] ?? '';
-					if ( in_array( $code, array( 'site_knowledge.index_budget_exhausted', 'site_knowledge.capacity_exhausted' ), true ) ) {
-						$paused = $cursor;
-						$paused['status'] = 'blocked';
-						$paused['pause_reason'] = substr( $code, strlen( 'site_knowledge.' ) );
-						unset( $paused['pending_run_id'] );
-						if ( ! self::compare_and_swap_full_index_delivery_cursor( $cursor, $paused ) ) { return self::get_status(); }
-						return self::record_manual_operation_progress( $paused, 'blocked', 0, self::record_delivery_result( false, 0, '', $paused['pause_reason'] ) );
-					}
-					return self::record_full_index_delivery_failure(
-						$cursor,
-						__( 'Cloud Site Knowledge maintenance run failed.', 'npcink-cloud-addon' )
-					);
-				}
-
-				return self::complete_full_index_delivery_batch( $cursor, count( $batch ) );
-			}
-
-			$is_first_rebuild_batch = 'rebuild' === $operation && 0 === $batch_index;
-			$sync_mode = $is_first_rebuild_batch ? 'rebuild' : 'refresh';
-			$is_final = $batch_index === $batch_count - 1;
-			$maintenance = array();
-			if ( 'automatic_rebuild' === $operation_source ) {
-				$maintenance = array(
-					'action' => 'full_sync',
-					'request_id' => $request_id,
-					'batch_index' => $batch_index,
-					'batch_count' => $batch_count,
-					'is_final' => $is_final,
-				);
-			}
-			$dispatch_started = hrtime( true );
-			$result = self::request_site_knowledge_sync(
-				$sync_mode,
-				$is_first_rebuild_batch ? array() : $batch,
-				$operation_source,
-				$batch,
-				'site_knowledge_' . ( 'automatic_rebuild' === $operation_source ? 'automatic' : $operation_source ) . '_' . $request_id . '_' . $batch_index,
-				$maintenance,
-				$typed_batch
-			);
-			if ( is_wp_error( $result ) ) {
-				return self::record_full_index_delivery_failure( $cursor, $result->get_error_message() );
-			}
-
-			$result = is_array( $result ) ? $result : array();
-			$slow_dispatch = hrtime( true ) - $dispatch_started >= 2000000000;
-			$run_id = self::cloud_run_id( $result );
-			if ( self::has_cloud_run_id( $result ) && '' === $run_id ) {
-				return self::record_full_index_delivery_failure(
-					$cursor,
-					__( 'Cloud Site Knowledge run identifier is invalid.', 'npcink-cloud-addon' )
-				);
-			}
-			if ( '' !== $run_id ) {
-				$expected_cursor = $cursor;
-				if ( $slow_dispatch && isset( $cursor['read_window'] ) ) {
-					$cursor['read_pause'] = self::BATCH_PAUSE;
-					$cursor['read_window'] = self::BACKGROUND_ITEMS;
-					$cursor['fast_reads'] = 0;
-				}
-				$cursor['pending_run_id'] = $run_id;
-				$cursor['status'] = 'delivering';
-				$cursor['poll_generation'] = 0;
-				unset( $cursor['last_polled_at'] );
-				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
-					return self::get_status();
-				}
-				self::schedule_flush( ! empty( $cursor['window_pinned'] ) && 10 === $cursor['read_pause'] ? 10 : 30 );
-				$status = self::record_delivery_result( true, 0, '' );
-				return self::record_manual_operation_progress( $cursor, 'delivering', 0, $status );
-			}
-
-			return self::complete_full_index_delivery_batch( $cursor, count( $batch ), $slow_dispatch );
-		}
-
-		/**
-		 * Advances the local delivery cursor only after Cloud completed one run.
-		 *
-		 * @param array<string,mixed> $cursor Delivery cursor.
-		 * @param int                 $sent Sent public document count.
-		 * @param bool $slow_dispatch Whether submission took at least two seconds.
-		 * @return array<string,mixed>
-		 */
-		private static function complete_full_index_delivery_batch( array $cursor, int $sent, bool $slow_dispatch = false ): array {
-			$expected_cursor = $cursor;
-			$batch_index = absint( $cursor['next_batch'] ?? 0 );
-			$batch_count = max( 1, absint( $cursor['batch_count'] ?? 1 ) );
-			$is_final = $batch_index === $batch_count - 1;
-			$pause = $cursor['read_pause'] ?? self::BATCH_PAUSE;
-			if ( isset( $cursor['read_window'] ) && ( $slow_dispatch || ! empty( $cursor['attempts'] ) || ! empty( $cursor['poll_generation'] ) ) ) {
-				$cursor['fast_reads'] = 0;
-				$cursor['read_window'] = self::BACKGROUND_ITEMS;
-				$pause = self::BATCH_PAUSE;
-			}
-			unset( $cursor['window_pinned'], $cursor['read_pause'], $cursor['poll_generation'] );
-			$cursor['next_batch'] = $batch_index + 1;
-			$cursor['attempts'] = 0;
-			$cursor['status'] = $is_final ? 'completed' : 'delivering';
-			unset( $cursor['pending_run_id'] );
-			if ( $is_final ) {
-				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, null ) ) {
-					return self::get_status();
-				}
-				self::schedule_buffer_after_full_index();
-				// A completed full-index delivery has re-sent every public item,
-				// so previously dropped changes no longer need an attention row.
-				self::clear_dropped_changes();
+				$scope['initial'] = array( 'ids' => $ids, 'sent' => 0, 'source' => 'admin_start' );
 			} else {
-				if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
-					return self::get_status();
-				}
-				self::schedule_flush( $pause );
+				if ( 'index_budget_exhausted' !== ( $scope['initial']['pause_reason'] ?? '' ) ) { return $busy; }
+				unset( $scope['initial']['pause_reason'] );
+				$scope['initial']['source'] = 'admin_continue';
 			}
-
-			$status = self::record_delivery_result( true, $sent, '' );
-
-			return self::record_manual_operation_progress( $cursor, $is_final ? 'completed' : 'delivering', $sent, $status );
+			self::advance_initial( $scope );
+			$next['_lifecycle']['scopes'][ $namespace ] = $scope;
+			if ( ! self::articles_enabled() || $namespace !== self::lifecycle_scope() || ! self::compare_and_swap_delivery_state( $before, $next ) ) { return $busy; }
+			self::schedule_articles( 0 );
+			return self::health_snapshot();
 		}
 
-		/**
-		 * Records a bounded full-index delivery retry without dropping the cursor.
-		 *
-		 * @param array<string,mixed> $cursor Delivery cursor.
-		 * @param string              $error Error message.
-		 * @return array<string,mixed>
-		 */
-		private static function record_full_index_delivery_failure( array $cursor, string $error ): array {
-			$expected_cursor = $cursor;
-			$attempts = absint( $cursor['attempts'] ?? 0 ) + 1;
-			$cursor['attempts'] = $attempts;
-			$cursor['status'] = $attempts >= self::MAX_DELIVERY_ATTEMPTS ? 'blocked' : 'retrying';
-			unset( $cursor['pending_run_id'] );
-			if ( ! self::compare_and_swap_full_index_delivery_cursor( $expected_cursor, $cursor ) ) {
-				return self::get_status();
+		/** Called inside the marker CAS. Only one planned ID occupies a queue slot. */
+		private static function advance_initial( array &$scope ): void {
+			if ( ! isset( $scope['initial'] ) ) { return; }
+			$id = array_key_first( $scope['initial']['ids'] );
+			if ( null === $id ) {
+				unset( $scope['initial'] );
+				return;
 			}
-			if ( $attempts < self::MAX_DELIVERY_ATTEMPTS ) {
-				self::schedule_flush( self::RETRY_SECONDS );
-			}
-
-			$status = self::record_delivery_result(
-				false,
-				0,
-				$error,
-				$attempts >= self::MAX_DELIVERY_ATTEMPTS ? 'full_index_delivery_blocked' : 'full_index_delivery_retry_scheduled'
-			);
-
-			return self::record_manual_operation_progress( $cursor, (string) $cursor['status'], 0, $status );
+			if ( isset( $scope['initial']['pause_reason'] ) || isset( $scope['articles'][ $id ] ) || count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) { return; }
+			$scope['article_revision'] = max( (int) ( microtime( true ) * 1000000 ), ( $scope['article_revision'] ?? 0 ) + 1 );
+			$scope['articles'][ $id ] = array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => false, 'polls' => 0,
+				'revision' => $scope['article_revision'], 'operation_source' => $scope['initial']['source'] );
 		}
 
 			/**
@@ -1229,18 +854,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			/**
-			 * Determines whether the Cloud envelope explicitly contains a run id.
-			 *
-			 * @param array<string,mixed> $response Cloud response.
-			 * @return bool
-			 */
-			private static function has_cloud_run_id( array $response ): bool {
-				$data = is_array( $response['data'] ?? null ) ? $response['data'] : array();
-
-				return array_key_exists( 'run_id', $data ) || array_key_exists( 'run_id', $response );
-			}
-
-			/**
 			 * Normalizes a Cloud run id without changing its case.
 			 *
 			 * @param string $value Raw Cloud run id.
@@ -1248,19 +861,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			 */
 			private static function normalize_cloud_run_id( string $value ): string {
 				return 1 === preg_match( '/\A[A-Za-z0-9._:-]+\z/', $value ) ? $value : '';
-			}
-
-			/**
-			 * Reads a bounded Cloud run status from the standard envelope.
-			 *
-			 * @param array<string,mixed> $response Cloud response.
-			 * @return string
-			 */
-			private static function cloud_run_status( array $response ): string {
-				$data = is_array( $response['data'] ?? null ) ? $response['data'] : array();
-				$run = is_array( $data['run'] ?? null ) ? $data['run'] : array();
-
-				return sanitize_key( (string) ( $run['status'] ?? $data['status'] ?? $response['status'] ?? '' ) );
 			}
 
 		/**
@@ -1318,9 +918,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return;
 			}
 
-			$cursor = self::get_maintenance_cursor();
 			$buffer = self::get_buffer();
-			if ( self::is_active_full_index_delivery( $cursor ) || ! empty( $buffer['post_ids'] ) || self::has_pending_source_operations() ) {
+			if ( ! empty( $buffer['post_ids'] ) || self::has_pending_source_operations() ) {
 				self::schedule_flush( 1 );
 			}
 		}
@@ -1633,10 +1232,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			/**
 			 * Returns bounded public post/page ids for manual index operations.
 			 *
-			 * @return array<int,int>
+			 * @return array<int,true>
 			 */
 			private static function all_public_post_ids(): array {
-				$types = self::readable_post_types();
+				$types = array_values( array_filter( self::readable_post_types(), array( self::class, 'article_type_allowed' ) ) );
 				if ( ! $types || ! function_exists( 'get_posts' ) ) {
 					return array();
 				}
@@ -1655,7 +1254,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				);
 
 				return is_array( $posts )
-					? array_slice( array_values( array_unique( array_filter( array_map( 'absint', $posts ) ) ) ), 0, self::MANUAL_MAX_POSTS )
+					? array_fill_keys( array_filter( array_map( 'absint', $posts ) ), true )
 					: array();
 			}
 
@@ -1941,126 +1540,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/**
-		 * Clears the dropped-change attention fact after a successful full-index
-		 * delivery has re-sent all public content.
-		 *
-		 * @return void
-		 */
-		private static function clear_dropped_changes(): void {
-			$status = self::get_status();
-			if ( empty( $status['dropped_count'] ) && '' === (string) ( $status['last_dropped_at'] ?? '' ) ) {
-				return;
-			}
-
-			$status['dropped_count'] = 0;
-			$status['last_dropped_at'] = '';
-			update_option( self::STATUS_OPTION, $status, false );
-		}
-
-		/**
-		 * Records the latest administrator index action.
-		 *
-		 * @param string $operation Operation slug.
-		 * @param bool   $ok Whether Cloud accepted the request.
-		 * @param int    $sent Public post count sent.
-		 * @param string $error Error message.
-		 * @param string $error_code Error code.
-		 * @param int    $batch_count Number of bounded Cloud delivery batches.
-		 * @return array<string,mixed>
-		 */
-		private static function record_manual_operation_result( string $operation, bool $ok, int $sent, string $error, string $error_code = '', int $batch_count = 1 ): array {
-			$status = self::record_delivery_result( $ok, $sent, $error, $error_code );
-			$status = array_merge(
-				$status,
-				array(
-					'last_index_action' => sanitize_key( $operation ),
-					'last_index_action_at' => gmdate( 'c' ),
-					'last_index_action_status' => $ok ? 'completed' : 'failed',
-					'last_index_action_selected_count' => max( 0, $sent ),
-					'last_index_action_sent_count' => max( 0, $sent ),
-					'last_index_action_batch_count' => max( 0, $batch_count ),
-				)
-			);
-			update_option( self::STATUS_OPTION, $status, false );
-
-			return $status;
-		}
-
-		/**
-		 * Records a manual full-index request without claiming delivery completed.
-		 *
-		 * @param string $operation Operation slug.
-		 * @param int    $selected Public post count selected for delivery.
-		 * @param int    $batch_count Number of bounded delivery batches.
-		 * @return array<string,mixed>
-		 */
-		private static function record_manual_operation_queued( string $operation, int $selected, int $batch_count ): array {
-			$status = array_merge(
-				self::get_status(),
-				array(
-					'last_index_action' => sanitize_key( $operation ),
-					'last_index_action_at' => gmdate( 'c' ),
-					'last_index_action_status' => 'queued',
-					'last_index_action_selected_count' => max( 0, $selected ),
-					'last_index_action_sent_count' => 0,
-					'last_index_action_batch_count' => max( 1, $batch_count ),
-				)
-			);
-			update_option( self::STATUS_OPTION, $status, false );
-
-			return $status;
-		}
-
-		/**
-		 * Updates shallow administrator progress for a manual delivery cursor.
-		 *
-		 * @param array<string,mixed> $cursor Delivery cursor.
-		 * @param string              $state Progress state.
-		 * @param int                 $sent_delta Newly completed public documents.
-		 * @param array<string,mixed> $status Latest delivery status.
-		 * @return array<string,mixed>
-		 */
-		private static function record_manual_operation_progress( array $cursor, string $state, int $sent_delta, array $status ): array {
-			$operation_source = sanitize_key( (string) ( $cursor['operation_source'] ?? '' ) );
-			if ( ! in_array( $operation_source, array( 'admin_start', 'admin_rebuild', 'admin_continue' ), true ) ) {
-				return $status;
-			}
-
-			$operation = sanitize_key( (string) ( $cursor['operation'] ?? '' ) );
-			$selected = $cursor['planned_items'] ?? count( (array) ( $cursor['post_ids'] ?? array() ) );
-			$status = array_merge(
-				$status,
-				array(
-					'last_index_action' => in_array( $operation, array( 'start', 'rebuild' ), true ) ? $operation : 'rebuild',
-					'last_index_action_status' => sanitize_key( $state ),
-					'last_index_action_selected_count' => $selected,
-					'last_index_action_sent_count' => $sent_delta > 0
-						? min(
-							$selected,
-							absint( $status['last_index_action_sent_count'] ?? 0 ) + $sent_delta
-						)
-						: absint( $status['last_index_action_sent_count'] ?? 0 ),
-					'last_index_action_batch_count' => max( 1, absint( $cursor['batch_count'] ?? 1 ) ),
-				)
-			);
-			update_option( self::STATUS_OPTION, $status, false );
-
-			return $status;
-		}
-
-		/**
-		 * Resumes ordinary change delivery after a full-index cursor completes.
-		 *
-		 * @return void
-		 */
-		private static function schedule_buffer_after_full_index(): void {
-			$buffer = self::get_buffer();
-			if ( ! empty( $buffer['post_ids'] ) ) {
-				self::schedule_flush( 1 );
-			}
-		}
-
-		/**
 		 * Returns buffered post ids and attempts.
 		 *
 		 * @return array<string,mixed>
@@ -2129,25 +1608,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$status = get_option( self::STATUS_OPTION, array() );
 
 			return is_array( $status ) ? $status : array();
-		}
-
-		/**
-		 * Replaces only the matching legacy full cursor, retaining durable typed records.
-		 *
-		 * @return bool
-		 */
-		private static function compare_and_swap_full_index_delivery_cursor( array $expected, ?array $replacement ): bool {
-			$current = self::delivery_state();
-			$full = $current;
-			unset( $full['_lifecycle'] );
-			if ( $full !== $expected ) {
-				return false;
-			}
-			$next = $replacement ?? array();
-			if ( isset( $current['_lifecycle'] ) ) {
-				$next['_lifecycle'] = $current['_lifecycle'];
-			}
-			return self::compare_and_swap_delivery_state( $current, empty( $next ) ? null : $next );
 		}
 
 		/** One durable envelope shares the existing maintenance option and SQL CAS. */
@@ -2347,6 +1807,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$marker = $scope['articles'][ $id ] ?? array();
 				$type = $payload['input']['documents'][0]['post_type'] ?? '';
 				if ( 'article' !== $purpose || ! self::articles_enabled() || ! $marker || $key !== $marker['key']
+					|| ( $marker['operation_source'] ?? null ) !== ( $payload['input']['operation_source'] ?? null )
 					|| $marker['revision'] !== ( $payload['input']['source_revision'] ?? null )
 					|| $marker['withdraw'] !== empty( $payload['input']['documents'] )
 					|| ( ! $marker['withdraw'] && ( ! self::article_type_allowed( $type ) || isset( $scope['sources'][ $type . ':' . $id ] ) ) ) ) {
@@ -3042,91 +2503,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return $payloads;
 		}
 
-		/** Plan with IDs only. Do not populate the object cache with a site's entire corpus. */
-		private static function full_typed_batches( array $post_ids ): array {
-			$sources = self::source_lifecycle_summary()['items'];
-			$base = array( 'posts_per_page' => self::MANUAL_MAX_POSTS, 'fields' => 'ids', 'no_found_rows' => true, 'has_password' => false, 'orderby' => 'ID', 'order' => 'ASC' );
-			$types = array();
-			if ( $post_ids ) {
-				foreach ( self::readable_post_types() as $type ) {
-					$selected = get_posts( array( 'post_type' => $type, 'post__in' => $post_ids, 'post_status' => 'publish' ) + $base );
-					foreach ( $selected as $id ) { $types[ $id ] = $type; }
-				}
-			}
-			$posts = array();
-			foreach ( $post_ids as $id ) {
-				if ( isset( $types[ $id ] ) && ! isset( $sources[ $types[ $id ] . ':' . $id ] ) ) {
-					$posts[] = array( 'source_type' => $types[ $id ], 'source_id' => $id );
-				}
-			}
-			$batches = array_chunk( $posts, self::BACKGROUND_ITEMS );
-			if ( count( $posts ) >= self::MANUAL_MAX_POSTS ) { return $batches; }
-			$images = get_posts( array( 'post_type' => 'attachment', 'post_status' => array( 'inherit', 'publish' ),
-				'fields' => 'id=>parent', 'post_mime_type' => implode( ',', self::IMAGE_TYPES ), 'post_parent__not_in' => array( 0 ) ) + $base );
-			if ( ! $images ) { return $batches; }
-			$readable = self::readable_post_types();
-			if ( ! $readable ) { return $batches; }
-			$parents = get_posts( array( 'post_type' => $readable, 'post_status' => 'publish', 'post__in' => array_values( array_unique( $images ) ) ) + $base );
-			$public = array_fill_keys( $parents, true );
-			$remaining = self::MANUAL_MAX_POSTS - count( $posts );
-			foreach ( $images as $id => $parent ) {
-				if ( ! isset( $public[ $parent ] ) || isset( $sources[ 'media:' . $id ] ) ) { continue; }
-				// A local image can require a separate 8 MiB upload. Never group these.
-				$batches[] = array( array( 'source_type' => 'media', 'source_id' => (int) $id ) );
-				if ( 0 === --$remaining ) { break; }
-			}
-			return $batches;
-		}
-
-		/** Combine only unsent refresh slices. Maintenance counts and attempted keys never move. */
-		private static function prepare_start_window( array &$cursor ): bool {
-			$index = $cursor['next_batch'];
-			$first = $cursor['typed_batches'][ $index ];
-			if ( 'media' === $first[0]['source_type'] ) { return true; }
-			$expected = $cursor;
-			$window = $first;
-			$slices = 1;
-			$type = $first[0]['source_type'];
-			$limit = min( 20, (int) $cursor['read_window'] );
-			// Only speculate on a single REST collection. Never multiply page requests.
-			if ( 1 === count( array_unique( array_column( $first, 'source_type' ) ) ) ) {
-				for ( $i = $index + 1; $i < $cursor['batch_count']; ++$i ) {
-					$more = $cursor['typed_batches'][ $i ];
-					if ( count( $window ) + count( $more ) > $limit || array_diff( array_column( $more, 'source_type' ), array( $type ) ) ) { break; }
-					$window = array_merge( $window, $more );
-					++$slices;
-				}
-			}
-			self::$single_page_window = self::$guest_pressure = false;
-			$started = hrtime( true );
-			self::prime_documents( array_column( $window, 'source_id' ), array_column( $first, 'source_id' ) );
-			$elapsed = hrtime( true ) - $started;
-			$pressure = self::$single_page_window || self::$guest_pressure || $elapsed >= 800000000;
-			$accepted = 0;
-			$bytes = 0;
-			foreach ( $window as $item ) {
-				$doc = self::$post_document_memo[ $item['source_id'] ] ?? null;
-				if ( ! $doc ) { break; }
-				$bytes += strlen( (string) wp_json_encode( $doc ) ) + 32;
-				if ( $bytes > 600000 ) { break; }
-				++$accepted;
-			}
-			$pressure = $pressure || $accepted < count( $window );
-			if ( self::$single_page_window && count( $first ) > 1 ) {
-				array_splice( $cursor['typed_batches'], $index, 1, array( array( $first[0] ), array_slice( $first, 1 ) ) );
-				$cursor['batch_count'] = count( $cursor['typed_batches'] );
-			} elseif ( ! $pressure && $slices > 1 ) {
-				array_splice( $cursor['typed_batches'], $index, $slices, array( $window ) );
-				$cursor['batch_count'] = count( $cursor['typed_batches'] );
-			}
-			$fast = ! $pressure && $elapsed < 350000000 && $bytes < 300000;
-			$cursor['fast_reads'] = $fast ? min( 2, ( $cursor['fast_reads'] ?? 0 ) + 1 ) : 0;
-			$cursor['read_window'] = $pressure ? self::BACKGROUND_ITEMS : ( 2 === $cursor['fast_reads'] ? 20 : 12 );
-			$cursor['read_pause'] = $pressure ? self::BATCH_PAUSE : ( $fast ? 10 : 25 );
-			$cursor['window_pinned'] = true;
-			return self::compare_and_swap_full_index_delivery_cursor( $expected, $cursor );
-		}
-
 		/** Pack only the current edit slice against actual escaped wire bytes. */
 		private static function buffered_slice( array $ids ): array {
 			$batch = array();
@@ -3249,29 +2625,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/**
-		 * Claims the existing cursor option without overwriting active delivery.
-		 *
-		 * `add_option()` gives the normal empty-cursor path an atomic database claim.
-		 * A blocked or otherwise inactive cursor may be replaced by an explicit new
-		 * request without adding a second lock option.
-		 *
-		 * @param array<string,mixed> $cursor New delivery cursor.
-		 * @return bool
-		 */
-		private static function claim_full_index_delivery_cursor( array $cursor ): bool {
-			$before = self::delivery_state();
-			$sources = $before['_lifecycle']['scopes'][ self::lifecycle_scope() ]['sources'] ?? array();
-			foreach ( $sources as $source ) {
-				if ( 'excluded' !== $source['state'] ) { return false; }
-			}
-			$current = $before;
-			unset( $current['_lifecycle'] );
-			if ( self::is_active_full_index_delivery( $current ) ) { return false; }
-			if ( isset( $before['_lifecycle'] ) ) { $cursor['_lifecycle'] = $before['_lifecycle']; }
-			return self::compare_and_swap_delivery_state( $before, $cursor );
-		}
-
-		/**
 		 * Replaces or deletes exactly the cursor version read by the caller.
 		 *
 		 * The real WordPress path uses one conditional SQL write so a stale Cron
@@ -3341,19 +2694,6 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 			return update_option( self::MAINTENANCE_OPTION, $replacement, false );
-		}
-
-		/**
-		 * Returns whether one bounded full-index delivery currently owns the cursor.
-		 *
-		 * @param array<string,mixed> $cursor Delivery cursor.
-		 * @return bool
-		 */
-		private static function is_active_full_index_delivery( array $cursor ): bool {
-			$request_id = sanitize_key( (string) ( $cursor['request_id'] ?? '' ) );
-			$status = sanitize_key( (string) ( $cursor['status'] ?? '' ) );
-
-			return '' !== $request_id && in_array( $status, array( 'queued', 'delivering', 'retrying' ), true );
 		}
 
 		/**

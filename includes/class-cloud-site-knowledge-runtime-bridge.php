@@ -568,7 +568,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			// Automatic absence repair can rescan after a late write. A failed
 			// record with an exact identity still does not prove executor exit.
 			if ( $allow_unverified_exit && 'failed' === $status && is_string( $error ) && '' !== $error ) {
-				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'exit_unverified' => true );
+				return array( 'run_id' => $id, 'status' => $status, 'succeeded' => false, 'exit_unverified' => true, 'error_code' => $error );
 			}
 			return new WP_Error( 'cloud_site_knowledge_writer_unknown' );
 		}
@@ -580,11 +580,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			return self::read_sync_completion( $run_id, $expected, false );
 		}
 
-		public static function read_article_result( string $run_id, bool $withdraw ) {
-			return self::read_sync_completion( $run_id, $withdraw ? 0 : 1, true );
+		public static function read_article_result( string $run_id, bool $withdraw, bool $truncated = false ) {
+			return self::read_sync_completion( $run_id, $withdraw ? 0 : 1, true, $truncated );
 		}
 
-		private static function read_sync_completion( string $run_id, int $expected, bool $article ) {
+		private static function read_sync_completion( string $run_id, int $expected, bool $article, bool $truncated = false ) {
 			$client = new Npcink_Cloud_Runtime_Client();
 			$response = $client->get_run_result( $run_id, 'trace_site_knowledge_restore_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) || ! is_array( $response ) ) {
@@ -601,7 +601,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 					return new WP_Error( 'cloud_site_knowledge_restore_result_unknown' );
 				}
 			}
-			if ( $article && ( 0 !== ( $sync['truncated_documents'] ?? null ) || ( 0 === $expected && ( ! is_int( $sync['deleted_entries'] ?? null ) || $sync['deleted_entries'] < 0 ) ) ) ) {
+			if ( $article && ( (int) ( $expected && $truncated ) !== ( $sync['truncated_documents'] ?? null ) || ( 0 === $expected && ( ! is_int( $sync['deleted_entries'] ?? null ) || $sync['deleted_entries'] < 0 ) ) ) ) {
 				return new WP_Error( 'cloud_site_knowledge_restore_incomplete' );
 			}
 			if ( ( ! $article && $expected < 1 ) || $expected !== $sync['accepted_documents'] || $expected !== $sync['indexed_documents'] + $sync['unchanged_documents'] || $sync['failed_documents'] || $sync['skipped_documents'] || $sync['skipped_due_to_quota'] ) {

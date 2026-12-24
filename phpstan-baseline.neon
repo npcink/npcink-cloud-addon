@@ -114,11 +114,6 @@ parameters:
 			count: 1
 			path: includes/class-cloud-settings-page.php
 
-		-
-			message: '#^Call to function is_array\(\) with array\<mixed\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: includes/class-cloud-site-knowledge-admin-actions.php
 
 		-
 			message: '#^Action callback returns array\<string, mixed\> but should not return anything\.$#'

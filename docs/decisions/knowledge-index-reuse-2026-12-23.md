@@ -116,3 +116,5 @@ Toolbox `7b23752f` 已退役手工正文；`Provider_Client` 与 `Provider_Media
 ### 首建、继续与无入口操作退役决策（待验证）
 
 基线 6d3b76e。settings-page 仅展示 start/continue；settings-actions → admin-actions → request_manual_index_operation 仍允许伪造表单执行 rebuild/delete，状态刷新另能触发 automatic_rebuild。旧 full_index_delivery 游标将文章、页面、附件编成普通批次，与受管单篇写冲突。退役这些额外操作、确认词和普通全文写入；管理员确认的首次投递只保留同作用域 ID 进度，复用文章标记、版本、定时器和回执。图片仍按媒体授权处理。不自动扫库，不改历史数据；遇到旧游标或未知回执不得重新派发。验证授权、并发编辑、撤回优先、预算停续、失败与旧入口拒绝。出错停发，配对回退基线，不重放；只有真实新增需求及权限、成本、恢复证明齐备才重开。
+
+**阶段验证**：配对 Cloud `ece83f4a`，首建 605 个 ID 仅占一个投递标记，编辑取代历史 ID，撤回不携带预算意图。已验证预算失败不重发、显式继续重签、终态身份和计数匹配才结束；并发测试发现暂停时未释放旧回执引用，调整同一次 CAS 后复测通过。Addon test:all、stan、i18n:check、打包验包通过，文章和页面两条 PHP → 离线 Cloud 用例通过。未上线，未做真实首建、计费或共享网关变更。

@@ -1310,7 +1310,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 			// The initial full-index manifest is the bootstrap for existing
 			// content; offer it once, while the index has never been built.
-			$show_start_indexing = $delivery_enabled
+			$show_start_indexing = $delivery_enabled && ! empty( $site_knowledge['article_delivery_enabled'] )
 				&& $cloud_status_current
 				&& ! $update_in_progress
 				&& ! $local_delivery_needs_attention
