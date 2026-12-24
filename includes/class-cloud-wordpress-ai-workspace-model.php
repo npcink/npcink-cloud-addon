@@ -255,11 +255,13 @@ final class Npcink_Cloud_Workspace_Batch {
 			// A development host may add public candidates before the same turn-local policy rechecks every ID.
 			if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability && 'development' === wp_get_environment_type()
 				&& is_array( $data['results'] ?? null ) && current_user_can( 'manage_options' )
-				&& Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) {
+				&& Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn()
+				&& array() === Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport() ) {
 				$data['results'] = apply_filters( 'npcink_workspace_search_candidates', $data['results'], $arguments );
 			}
 			$out = Npcink_Cloud_Workspace_Public_Reads::project( $ability, $data );
-			if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability && is_array( $out ) && is_string( $arguments['search'] ?? null ) ) {
+			if ( Npcink_Cloud_Workspace_Public_Reads::SEARCH === $ability && 'development' === wp_get_environment_type()
+				&& Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() && array() === Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport() && is_array( $out ) && is_string( $arguments['search'] ?? null ) ) {
 				foreach ( $out['results'] as $i => $item ) {
 					if ( $i >= 5 ) { break; }
 					$match = apply_filters( 'npcink_workspace_public_match', null, $item['id'], $arguments['search'] );
@@ -371,6 +373,8 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			Npcink_Cloud_WordPress_AI_Connector::record_cloud_run_id( '' );
 			Npcink_Cloud_WordPress_AI_Connector::reset_runtime_failure_evidence();
 			self::assert_connector_approved();
+			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport();
+			if ( null === $config || ( array() === $config && ! Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
 			if ( null !== $this->config->getWebSearch() || count( $prompt ) < 1 || count( $prompt ) > 24 ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
 			$declared = array(); $tools = array(); $search_default = 5;
 			foreach ( (array) $this->config->getFunctionDeclarations() as $declaration ) {

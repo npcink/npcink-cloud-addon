@@ -22,6 +22,7 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Workspace_Local_Config' ) ) {
 				return self::get();
 			}
 			if ( ! defined( 'NPCINK_WORKSPACE_READONLY_PILOT' ) || true !== NPCINK_WORKSPACE_READONLY_PILOT
+				|| 'http://127.0.0.1:18010' !== Npcink_Cloud_Addon_Settings::get_effective_base_url()
 				|| ! current_user_can( 'manage_options' )
 				|| ! class_exists( \WordPress\AI\Experiments\AI_Workspace\AI_Workspace::class )
 				|| ! is_callable( array( \WordPress\AI\Experiments\AI_Workspace\AI_Workspace::class, 'user_can_use' ) )

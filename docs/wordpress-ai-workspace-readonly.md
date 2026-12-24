@@ -4,7 +4,7 @@
 
 119 的 WordPress 环境为 `development`，旧版只接受 `local` 探针。Addon 基线 `cc1ec80`、Toolkit 基线 `801bae7`。只扩展已有 `workspace_readonly` 接入，不修改 Cloud 合同、路由、正式环境或现有本机探针。原探针仍有隔离验证用途，开发站不会读取其凭据或在失败时切换到它。
 
-- 默认关闭。仅经单独授权在开发站开启 `NPCINK_WORKSPACE_READONLY_PILOT`。需要已验证并开启的 WordPress AI 连接、可用文本权益、`manage_options` 和官方工作区访问权限。模型发现不代表远端支持工具调用；现有 Cloud 主候选需支持 Responses。只在官方 `POST /ai/v1/workspace/messages` 本轮使用站点签名连接，保留官方连接器批准和 Cloud 执行检查。
+- 默认关闭。仅经单独授权在开发站开启 `NPCINK_WORKSPACE_READONLY_PILOT`。仅允许 119 配对网关 `http://127.0.0.1:18010`，不继承直连地址。历史投影前、候选搜索前及发送前复核，避免最终拒绝时已发生检索。需要已验证并开启的 WordPress AI 连接、可用文本权益、`manage_options` 和官方工作区访问权限。模型发现不代表远端支持工具调用；现有 Cloud 主候选需支持 Responses。只在官方 `POST /ai/v1/workspace/messages` 本轮使用站点签名连接，保留官方连接器批准和 Cloud 执行检查。
 - Toolkit 沿用三个只读工具；公开搜索和正文另需 `NPCINK_WORKSPACE_PUBLIC_READS` 与有效的 Toolkit 公开读取策略。不要把有权查看的非公开内容放进问题或编辑器上下文。只读限制针对本连接器返回的工具，不接管官方插件或其他模型的操作。不要用真实旧会话验证。
 - 2026-12-24：两个插件本地 `composer test:all`、PHPStan 通过。119 五个运行文件与上述基线逐一比对后增量同步并校验，两个开关已开启，未开启历史问题。临时管理员浏览器工作区 HTTP 200、输入框可用，同身份发现只读模型、函数调用与公开读取策略；临时编辑 HTTP 404，三项均不可用。未合并、未做 CI 或生产部署。
 - 用临时管理员在 WP-CLI 内经 `rest_do_request` 调用官方 `POST /ai/v1/workspace/messages`，新会话要求搜索 WordPress 文章、概括正文并给出标题与链接。仅本次脚本限 3 次、每次请求体 48 KiB、输出 2048 token。首个 7503 字节请求返回 HTTP 403，工作区返回 500 `prompt_builder_error`，即停。无 run_id，核对当时 Flash 调用记录为零，模型费 0 元。未验证搜索、正文回传、答案、来源或成功计费。已核实清理本次临时私有测试对话和账号。
@@ -16,15 +16,15 @@
 
 | DeepSeek Flash 运行 | 输入/输出 token | 人民币 |
 | --- | ---: | ---: |
-| `run_8ede512194a348028e039ecffce80091` | 1795/61 | 0.00282360 |
-| `run_2a0aa03829254ed5915fd337020fc28b` | 2295/65 | 0.00159768 |
-| `run_c48a3daae52f4b9f980f7512d0cf421e` | 3123/149 | 0.00292216 |
+| `历史样本` | 1795/61 | 0.00282360 |
+| `历史样本` | 2295/65 | 0.00159768 |
+| `历史样本` | 3123/149 | 0.00292216 |
 
 合计 0.00734344 元，重试和备用调用均为零。许可已撤回，管理员日常直接发问仍受网关限制。后续本机先运行 `wp119-workspace` 免费预检。
 
 ### 后续浏览器与知识检索试用
 
-`wp119-workspace-trial` 临时模式按管理员和窗口授权。仅 `development` 的官方消息请求、管理员和成功的搜索结果允许通过 `npcink_workspace_search_candidates` 补充候选。仍交给同一 Toolkit 策略复查公开性和本轮引用。未挂载试用代码时原搜索不变。119 已通过浏览器输入、点击发送、核对答案里的原文地址与标题；MCP Adapter 默认服务器 stdio 独立验证了五项公开候选，未验 TRAE 界面。回执和重开条件见 Toolbox `docs/platform/workspace-knowledge-p1.md`。关闭窗口即可撤销临时接线，网关仍默认拒绝无许可请求。
+`wp119-workspace-trial` 临时模式按管理员和窗口授权。仅 `development` 的官方消息请求、管理员和成功的搜索结果允许通过 `npcink_workspace_search_candidates` 补充候选。仍交给同一 Toolkit 策略复查公开性和本轮引用。未挂载试用代码时原搜索不变。119 已通过浏览器输入、点击发送、核对答案里的原文地址与标题；MCP Adapter 默认服务器 stdio 独立验证了五项公开候选，未验 TRAE 界面。回执和重开条件见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。关闭窗口即可撤销临时接线，网关仍默认拒绝无许可请求。
 
 ## 原有 local 探针范围
 
@@ -73,7 +73,7 @@
 | 帮我在本站搜索 Query Monitor，列出最相关的一篇已发布文章的标题和链接。 | 成功，4.48 秒 | HTTP 200 但没有答案，4.54 秒 |
 | 新会话单独问同一搜索题 | 成功，6.15 秒；链接与 WordPress 固定链接一致 | 成功，5.96 秒；显示标题链接及 4 项只读查询 |
 
-时间从提交至接口响应体结束，不含页面渲染。工作区连续三题对应本机 Cloud 5 次成功推理（2、1、2）；Smart Ask 的查询项数不是模型调用数。两端不是受控的同模型、同预算实验，不能做速度、成本或总体胜率排名。Smart Ask 连续搜索失败 `run_6ae4778032304b119d15d8a3ef31d569`，新会话成功 `run_6b17827eedf14784b164d440daedb796`。先查这两次资料选择和回答阶段的差异，不按题加规则，不把相关性当因果。
+时间从提交至接口响应体结束，不含页面渲染。工作区连续三题对应本机 Cloud 5 次成功推理（2、1、2）；Smart Ask 的查询项数不是模型调用数。两端不是受控的同模型、同预算实验，不能做速度、成本或总体胜率排名。Smart Ask 连续搜索失败 `历史样本`，新会话成功 `历史样本`。先查这两次资料选择和回答阶段的差异，不按题加规则，不把相关性当因果。
 
 **决策**：通用站点问答和搜索先用官方入口试用；保留 Smart Ask 作对照，下一轮选择官方没有、能验证用户价值的只读任务，再决定是否接入现有能力。不要因一次样本移除 Smart Ask 或复制整套编排。
 
@@ -81,7 +81,7 @@
 
 早期运行进程一度与磁盘源码不一致，不能以原进程健康代替恢复验收。恢复后另起 18764 实例，补齐本机 `wp-ai.short-text` 测试路由，先做签名两轮检查，再把测试站点切到已校验的 Addon 包和独立 Cloud 源码快照。未更改站点原有 Cloud 凭据。工作区的 Git 改动不会自动同步到该候选。
 
-- 挂载后连续三题均成功，接口响应耗时约 2.74、0.61、4.28 秒，Cloud 产生五条成功记录。再次重启该实例后独立搜索成功，页面锚点与已发布文章固定链接相同；对应 `run_9ba5e1dc850040f5beca14bd0bc809a8` 和 `run_5739704a4c87460f993621293843ca2d`。
+- 挂载后连续三题均成功，接口响应耗时约 2.74、0.61、4.28 秒，Cloud 产生五条成功记录。再次重启该实例后独立搜索成功，页面锚点与已发布文章固定链接相同；对应 `历史样本` 和 `历史样本`。
 - 本机以 `magick-ai/app/public/wp-content/plugins/npcink-cloud-addon` 实际软链接的目标目录为准，目标的上级目录有 `README.md`、`restart-cloud.sh` 和带路径检查的 `switch.py`。旧 18763 仅用于临时回退；本次验证的是手工重启，不保证重启电脑后自动恢复。
 - 该候选仍是开发用测试实例。不要把本机已验证解读为 GitHub exact-SHA CI、真实供应商计费、人工确认或发布。
 
@@ -138,8 +138,8 @@ wp --path=/path/to/wordpress --skip-plugins --skip-themes eval-file "$PROBE_ADDO
 
 开发站的只读工作区沿用 `npcink_workspace_search_candidates` 与原公开性投影。`npcink_workspace_search_status` 只接受 available、degraded、unavailable 对应的固定状态说明，不接收任意提示词；检索失败不能视作无匹配。检索由 Toolbox 发起，Addon 不另查、不重试、不持有授权。`php tests/run.php` 通过，未验真实模型对状态说明的呈现。
 
-2026-12-24 119 切换回执：edge `9512643c`，已授权管理员的 Workspace REST 新会话完成，3 次文本和 2 次检索；MCP stdio 1 次检索。六次运行已核销，共 ¥0.01023363。详见 Toolbox `docs/platform/workspace-knowledge-p1.md`。未发生产。
+2026-12-24 119 切换回执：edge `9512643c`，已授权管理员的 Workspace REST 新会话完成，3 次文本和 2 次检索；MCP stdio 1 次检索。六次运行已核销，共 ¥0.01023363。详见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。未发生产。
 
 ## P3 轮次收尾（2026-12-24，本地候选）
 
-仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；真实模型复验范围见 Toolbox `docs/platform/workspace-knowledge-p1.md` P3。
+仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；真实模型复验范围见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md` P3。
