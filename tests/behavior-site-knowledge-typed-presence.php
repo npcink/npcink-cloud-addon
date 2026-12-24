@@ -251,6 +251,57 @@ maca_assert( 1 === $cloud->delete_calls && isset( typed_scope()['sources']['medi
 typed_tick( 9 );
 maca_assert( 2 === $cloud->delete_calls && ! isset( typed_scope()['sources']['media:598'] ), 'One compensation after all nine receipts and fresh absence.' );
 
+// Same durable scope: media acceptance is not a terminal witness, and history is not an active writer.
+( static function (): void {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	foreach ( array( 'success', 'running', 'lost', 'unknown', 'wrong_key', 'wrong_site', 'failed', 'revoked', 'withdraw', 'race', 'withdrawn' ) as $case ) {
+		$cloud = typed_reset();
+		maca_add_public_post_fixture( 42 );
+		update_option( 'npcink_cloud_native_article_scope', $b::lifecycle_scope() );
+		typed_media_writer();
+		$entry = reset( typed_scope()['dispatches'] );
+		$run = &$cloud->runs[ $entry['run_id'] ];
+		maca_assert( 'accepted' === $entry['send_state'] && 'succeeded' === $run['status'] && empty( typed_state()['_lifecycle']['owner'] ) && ! $b::health_snapshot()['buffer_count'], 'Joint: successful media receipt retained without owner or buffer.' );
+		if ( 'running' === $case || 'lost' === $case ) {
+			$GLOBALS['typed_media_alt'][599] = 'Another version';
+			$cloud->hold_producers = 'running' === $case;
+			$cloud->lose_next = 'lost' === $case;
+			typed_media_writer();
+		}
+		if ( 'unknown' === $case ) { unset( $cloud->runs[ $entry['run_id'] ] ); }
+		if ( 'wrong_key' === $case ) { $run['idempotency_key'] = 'another-key'; }
+		if ( 'wrong_site' === $case ) { $run['site_id'] = 'another-site'; }
+		if ( 'failed' === $case ) { $run['status'] = 'failed'; $run['error_code'] = 'site_knowledge.embedding_invalid'; }
+		unset( $run );
+		if ( 'revoked' === $case ) { $cloud->during_send = static function () { maca_set_site_knowledge_delivery_enabled( false ); }; }
+		if ( 'race' === $case ) { $cloud->during_send = 'typed_remove'; }
+		if ( 'withdraw' === $case || 'withdrawn' === $case ) {
+			typed_remove();
+			if ( 'withdrawn' === $case ) { typed_tick( 8 ); }
+		}
+		$before = typed_state();
+		$history = typed_scope()['dispatches'];
+		$writes = count( $cloud->mutations );
+		$reads = count( $GLOBALS['maca_http_requests'] );
+		$allowed = in_array( $case, array( 'success', 'withdrawn' ), true );
+		if ( $allowed ) {
+			maca_index_status( 0, 1 );
+			$coverage = array_shift( $GLOBALS['maca_http_response_queue'] );
+			$GLOBALS['maca_http_response_queue'] = array_fill( 0, count( $history ), array( $cloud, 'request' ) );
+			$GLOBALS['maca_http_response_queue'][] = $coverage;
+		}
+		$start = $b::request_manual_index_operation( 'start' );
+		if ( $allowed ) {
+			maca_assert( ! is_wp_error( $start ) && array( 42 ) === array_keys( typed_scope()['initial']['ids'] ) && is_wp_error( $b::request_manual_index_operation( 'start' ) )
+				&& $reads + count( $history ) + 1 === count( $GLOBALS['maca_http_requests'] ), 'Joint: exact terminal history permits one start: ' . $case );
+		} else {
+			maca_assert( is_wp_error( $start ) && empty( typed_scope()['initial'] ) && ( 'race' === $case ? isset( typed_scope()['sources']['media:598'] ) : $before === typed_state() ), 'Joint: no start: ' . $case );
+		}
+		maca_assert( $history === typed_scope()['dispatches'] && $writes === count( $cloud->mutations ) && ! $cloud->replays, 'Joint: no replay, mutation or receipt removal: ' . $case );
+	}
+	unset( $GLOBALS['wpdb'] );
+} )();
+
 // Pressure retirement: >500 actual distinct producer dispatches, preserving unresolved early writer.
 $cloud = typed_reset(); maca_add_public_post_fixture( 42 );
 $cloud->hold_producers = true; typed_media_writer();

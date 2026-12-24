@@ -854,6 +854,26 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return self::record_delivery_result( true, count( $post_ids ), '' );
 		}
 
+		/** Retained media history is not a lock. Check only on explicit start; never replay or retire a writer here. */
+		private static function media_history_settled( array $scope, string $namespace ): bool {
+			if ( ! is_array( $scope['operations'] ?? array() ) || ! is_array( $scope['dispatches'] ?? array() ) ) { return false; }
+			foreach ( $scope['operations'] ?? array() as $op ) {
+				if ( 'withdraw_media' === ( $op['action'] ?? null ) && 'completed' !== ( $op['status'] ?? null ) ) { return false; }
+			}
+			foreach ( $scope['dispatches'] ?? array() as $key => $entry ) {
+				if ( ! is_string( $key ) || ! preg_match( '/\A[A-Za-z0-9._:-]{1,200}\z/', $key ) || $key !== ( $entry['key'] ?? null ) || 'accepted' !== ( $entry['send_state'] ?? null ) ) { return false; }
+				if ( 'withdraw_media' === ( $entry['purpose'] ?? null ) ) {
+					$id = $entry['operation'] ?? null;
+					$op = is_string( $id ) ? ( $scope['operations'][ $id ] ?? array() ) : array();
+					if ( $id !== ( $op['id'] ?? null ) || 'withdraw_media' !== ( $op['action'] ?? null ) || 'completed' !== ( $op['status'] ?? null ) ) { return false; }
+				} elseif ( 'producer' !== ( $entry['purpose'] ?? null ) || ! empty( $entry['operation'] ) ) { return false; }
+				$witness = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_writer_witness( $entry );
+				if ( is_wp_error( $witness ) || ! $witness['succeeded'] || $namespace !== self::lifecycle_scope()
+					|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! self::articles_enabled() ) { return false; }
+			}
+			return true;
+		}
+
 		/** Explicit initial delivery uses exactly the edit writer and its receipt. */
 		public static function request_manual_index_operation( string $operation, string $pause_id = '' ) {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
@@ -878,7 +898,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( ! $ids ) {
 					return new WP_Error( 'cloud_site_knowledge_no_public_content', __( 'No public posts or pages were found for Site Knowledge indexing.', 'npcink-cloud-addon' ) );
 				}
-				if ( empty( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary()['initial_available'] ) ) { return $busy; }
+				if ( ! self::media_history_settled( $scope, $namespace ) || $before !== self::delivery_state() ) { return $busy; }
+				$ids = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::missing_articles( $ids );
+				if ( null === $ids ) { return $busy; }
+				if ( ! $ids ) {
+					return new WP_Error( 'cloud_site_knowledge_no_missing_content', __( 'No public posts or pages were found for Site Knowledge indexing.', 'npcink-cloud-addon' ) );
+				}
 				$scope['initial'] = array( 'ids' => $ids, 'sent' => 0, 'source' => 'admin_start' );
 			} else {
 				$reason = $scope['initial']['pause_reason'] ?? '';
@@ -1184,12 +1209,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				return 'site_knowledge_change_' . substr( hash( 'sha256', $encoded ), 0, 32 );
 			}
 
+		/** The status sample can also include pages, password-protected and excluded posts. */
+		public static function has_initial_candidate( array $indexed ): bool {
+			foreach ( self::article_scope()['sources'] ?? array() as $source ) {
+				if ( in_array( $source['source_type'], self::DEFAULT_POST_TYPES, true ) ) { $indexed[] = $source['source_id']; }
+			}
+			return (bool) self::all_public_post_ids( $indexed, 1 );
+		}
+
 		/**
 			 * Returns bounded public post/page ids for manual index operations.
 			 *
 			 * @return array<int,true>
 			 */
-			private static function all_public_post_ids(): array {
+			private static function all_public_post_ids( array $skip = array(), int $limit = self::MANUAL_MAX_POSTS ): array {
 				$types = array_values( array_filter( self::readable_post_types(), array( self::class, 'article_type_allowed' ) ) );
 				if ( ! $types || ! function_exists( 'get_posts' ) ) {
 					return array();
@@ -1200,7 +1233,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 						'post_type' => $types,
 						'has_password' => false,
 						'post_status' => 'publish',
-						'posts_per_page' => self::MANUAL_MAX_POSTS,
+						'posts_per_page' => $limit,
+						'post__not_in' => $skip,
 						'orderby' => 'modified',
 						'order' => 'DESC',
 						'fields' => 'ids',
