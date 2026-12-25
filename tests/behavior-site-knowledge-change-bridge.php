@@ -737,6 +737,133 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$GLOBALS['maca_wp_environment_type'] = 'local';
 })();
 
+// Production: capture after local consent, never deliver on the strength of that consent.
+( static function (): void {
+	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$args = array( 'native_article_change.v1' );
+	foreach ( array( 'grant', 'disable', 'private', 'denied', 'switch', 'offline', 'denied_storage', 'missing', 'late', 'storage', 'edit_during_read' ) as $case ) {
+		maca_reset_site_knowledge_bridge_state();
+		$GLOBALS['maca_wp_environment_type'] = 'production';
+		maca_seed_settings( true, 'https://1.1.1.1' );
+		$b::register();
+		$scope = $b::lifecycle_scope();
+		$marks = static fn() => get_option( $b::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $scope ]['articles'] ?? array();
+		maca_add_public_post_fixture( 42 );
+		maca_add_public_post_fixture( 43, 'page' );
+		$GLOBALS['maca_article_reads'] = array();
+		$b::handle_saved_post( 42, get_post( 42 ) );
+		$first = $marks()[42] ?? null;
+		maca_assert( isset( $first['capture'] ), 'First grant: public edit retained before first status.' );
+		$b::handle_saved_post( 42, get_post( 42 ) );
+		$b::handle_saved_post( 43, get_post( 43 ) );
+		$latest = $marks()[42];
+		$b::flush_buffer( $args[0] );
+		maca_assert( array( 42 ) === array_keys( $marks() ) && $latest['revision'] > $first['revision'] && ! wp_next_scheduled( $b::FLUSH_HOOK, $args )
+			&& ! $GLOBALS['maca_http_requests'] && ! $GLOBALS['maca_article_reads'] && ! str_contains( serialize( $latest ), 'Public content' ), 'First grant: post-only coalescing without dispatch, body or read.' );
+		if ( 'private' === $case ) {
+			$GLOBALS['maca_posts'][42]->post_status = 'private';
+			$b::handle_post_status_transition( 'private', 'publish', get_post( 42 ) );
+		} elseif ( 'disable' === $case ) {
+			maca_set_site_knowledge_delivery_enabled( false );
+			$b::sync_schedule();
+			maca_set_site_knowledge_delivery_enabled( true );
+			$b::sync_schedule();
+		} elseif ( 'switch' === $case ) {
+			maca_seed_settings( true, 'https://2.2.2.2' );
+			$b::sync_schedule();
+			maca_seed_settings( true, 'https://1.1.1.1' );
+			$b::sync_schedule();
+		} elseif ( 'storage' === $case ) {
+			$GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_scope'] = true;
+			maca_index_status( 0, 0, 10000, array(), true );
+			$b::buffer_recent_public_content();
+			unset( $GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_scope'] );
+			maca_assert( $latest === $marks()[42] && ! wp_next_scheduled( $b::FLUSH_HOOK, $args ), 'First grant: failed binding cannot promote a marker.' );
+		} elseif ( 'edit_during_read' === $case ) {
+			maca_index_status( 0, 0, 10000, array(), true );
+			$fixture = array_shift( $GLOBALS['maca_http_response_queue'] );
+			$GLOBALS['maca_http_response_queue'][] = static function ( $url, $args ) use ( $fixture, $b, $marks, &$latest ) {
+				$b::handle_saved_post( 42, get_post( 42 ) );
+				maca_assert( $latest['revision'] < $marks()[42]['revision'], 'First grant: edit during status read supersedes the snapshot.' );
+				$latest = $marks()[42];
+				return $fixture( $url, $args );
+			};
+			$b::buffer_recent_public_content();
+		} elseif ( 'missing' === $case ) {
+			maca_index_status();
+			$b::buffer_recent_public_content();
+			maca_assert( $latest === $marks()[42], 'First grant: missing permission is not explicit denial.' );
+		} elseif ( in_array( $case, array( 'denied', 'denied_storage', 'late' ), true ) ) {
+			if ( 'denied_storage' === $case ) {
+				$GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_scope'] = true;
+				$GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_capture'] = true;
+			}
+			maca_index_status( 0, 0, 10000, array(), true );
+			$fixture = array_shift( $GLOBALS['maca_http_response_queue'] );
+			$GLOBALS['maca_http_response_queue'][] = static function ( $url, $args ) use ( $fixture, $case, $b ) {
+				$response = $fixture( $url, $args );
+				if ( 'late' === $case ) {
+					maca_set_site_knowledge_delivery_enabled( false );
+					$b::sync_schedule();
+					maca_set_site_knowledge_delivery_enabled( true );
+					$b::sync_schedule();
+				} else {
+					$data = json_decode( $response['body'], true );
+					$data['data']['result']['article_delivery']['enabled'] = false;
+					$response['body'] = wp_json_encode( $data );
+				}
+				return $response;
+			};
+			$b::buffer_recent_public_content();
+			if ( 'denied_storage' === $case ) {
+				unset( $GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_scope'], $GLOBALS['maca_option_update_failures']['npcink_cloud_native_article_capture'] );
+				maca_assert( ! $marks(), 'First grant: explicit denial cancels the generation even on binding write failure.' );
+			}
+		} elseif ( 'offline' === $case ) {
+			$GLOBALS['maca_http_response_queue'][] = new WP_Error( 'offline' );
+			$b::buffer_recent_public_content();
+			maca_assert( $latest === $marks()[42], 'First grant: unavailable status is not denial.' );
+		}
+		maca_index_status( 0, 0, 10000, array(), true );
+		$b::buffer_recent_public_content();
+		$allowed = in_array( $case, array( 'grant', 'offline', 'missing', 'storage', 'edit_during_read' ), true );
+		maca_assert( $allowed === (bool) wp_next_scheduled( $b::FLUSH_HOOK, $args ) && ! $GLOBALS['maca_article_reads']
+			&& ( $allowed ? $latest['key'] === $marks()[42]['key'] && ! isset( $marks()[42]['capture'] ) : ! $marks() ), 'First grant: same consent and same site only: ' . $case );
+	}
+	foreach ( array( 'private', 'password', 'deleted' ) as $case ) {
+		maca_reset_site_knowledge_bridge_state();
+		$GLOBALS['maca_wp_environment_type'] = 'production';
+		maca_seed_settings( true, 'https://1.1.1.1' );
+		$b::register();
+		maca_add_public_post_fixture( 42 );
+		$scope = $b::lifecycle_scope();
+		maca_index_status( 0, 0, 10000, array(), true );
+		$b::buffer_recent_public_content();
+		maca_seed_settings( true, 'https://2.2.2.2' );
+		$b::sync_schedule();
+		maca_seed_settings( true, 'https://1.1.1.1' );
+		$b::sync_schedule();
+		$GLOBALS['maca_transients'] = array();
+		$old = clone get_post( 42 );
+		if ( 'deleted' === $case ) {
+			unset( $GLOBALS['maca_posts'][42] );
+			$b::handle_deleted_post( 42, $old );
+		} elseif ( 'password' === $case ) {
+			$GLOBALS['maca_posts'][42]->post_password = 'protected';
+			$b::handle_password_added( 42, get_post( 42 ), $old );
+		} else {
+			$GLOBALS['maca_posts'][42]->post_status = 'private';
+			$b::handle_post_status_transition( 'private', 'publish', get_post( 42 ) );
+		}
+		maca_index_status( 0, 0, 10000, array(), true );
+		$b::buffer_recent_public_content();
+		$pending = get_option( $b::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $scope ]['articles'] ?? array();
+		maca_assert( array( 42 ) === array_keys( $pending ) && $pending[42]['withdraw'] && wp_next_scheduled( $b::FLUSH_HOOK, $args ), 'Returning to an established site retains one removal: ' . $case );
+	}
+	unset( $GLOBALS['maca_article_reads'] );
+	maca_reset_site_knowledge_bridge_state();
+} )();
+
 // Customer WP: only Cloud's same-site production response enables the existing writer.
 ( static function (): void {
 	maca_reset_site_knowledge_bridge_state();

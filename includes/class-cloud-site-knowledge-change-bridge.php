@@ -136,7 +136,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$next_flush = wp_next_scheduled( self::FLUSH_HOOK, array( self::ARTICLE_CHANGE ) );
 			}
 			$buffer_count = count( $buffer['post_ids'] ) + count( $markers );
-			if ( $markers && empty( $status['last_error_code'] ) && count( self::ready_articles() ) < count( $markers ) ) {
+			if ( $markers && empty( $status['last_error_code'] ) && count( self::ready_articles() ) < count( array_filter( $markers, static fn( $m ) => ! isset( $m['capture'] ) ) ) ) {
 				$status['last_delivery_ok'] = false;
 				$status['last_error_code'] = 'delivery_attempts_exhausted';
 			}
@@ -355,12 +355,83 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 		}
 
+		/** Never replace the last established binding merely by visiting another site. */
+		private static function sync_article_capture(): void {
+			$option = 'npcink_cloud_native_article_capture';
+			$generation = (string) get_option( $option, '' );
+			$scope = self::lifecycle_scope();
+			if ( ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) {
+				if ( '' !== $generation ) { delete_option( $option ); }
+				return;
+			}
+			if ( str_starts_with( $generation, 'capture:' . $scope . ':' ) || 'denied:' . $scope === $generation ) { return; }
+			if ( '' !== $generation ) { delete_option( $option ); }
+			if ( ! self::articles_enabled() ) {
+				add_option( $option, 'capture:' . $scope . ':' . wp_generate_uuid4(), '', false );
+			}
+		}
+
+		/** Bind before promotion. A missed queue CAS can resume on the next fresh status. */
+		public static function resolve_article_capture( string $generation, bool $allowed ): void {
+			if ( 'production' !== wp_get_environment_type() || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
+			$scope = self::lifecycle_scope();
+			$option = 'npcink_cloud_native_article_capture';
+			if ( $generation !== get_option( $option, '' ) ) { return; }
+			if ( $allowed && ! self::articles_enabled() ) {
+				if ( ! update_option( 'npcink_cloud_native_article_scope', 'production:' . $scope, false ) ) { return; }
+			}
+			if ( '' === $generation && self::articles_enabled() && ! array_column( self::article_scope()['articles'] ?? array(), 'capture' ) ) { return; }
+			$closing = $generation;
+			if ( ! $allowed ) {
+				$closing = 'denied:' . $scope;
+				if ( $generation !== $closing && ! update_option( $option, $closing, false ) ) {
+					// A failed binding write must not preserve an explicitly refused batch.
+					if ( $generation !== get_option( $option, '' ) ) { return; }
+					delete_option( $option );
+					$closing = (string) get_option( $option, '' );
+				}
+			}
+			$capture = str_starts_with( $generation, 'capture:' . $scope . ':' ) ? $generation : '';
+			for ( $i = 0; $i < 4; ++$i ) {
+				$before = self::delivery_state();
+				$after = $before;
+				foreach ( $before['_lifecycle']['scopes'][ $scope ]['articles'] ?? array() as $id => $marker ) {
+					if ( ! isset( $marker['capture'] ) ) { continue; }
+					if ( $allowed && '' !== $capture && $capture === $marker['capture'] ) {
+						unset( $after['_lifecycle']['scopes'][ $scope ]['articles'][ $id ]['capture'] );
+					} else {
+						unset( $after['_lifecycle']['scopes'][ $scope ]['articles'][ $id ] );
+					}
+				}
+				if ( $closing !== get_option( $option, '' ) || ! self::is_enabled() ) { return; }
+				if ( $before === $after || self::compare_and_swap_delivery_state( $before, $after ) ) {
+					if ( $allowed && $closing === get_option( $option, '' ) && self::articles_enabled() ) {
+						if ( '' !== $closing ) { delete_option( $option ); }
+						self::schedule_articles();
+					}
+					return;
+				}
+			}
+		}
+
 		private static function mark_article( int $id, $post, bool $withdraw ): void {
-			if ( $id < 1 || $id !== self::post_id_from_value( $post ) || ! self::articles_enabled() || ! in_array( $post->post_type, self::DEFAULT_POST_TYPES, true )
+			if ( $id < 1 || $id !== self::post_id_from_value( $post ) || ! in_array( $post->post_type, self::DEFAULT_POST_TYPES, true )
 				|| ( ! self::article_type_allowed( $post->post_type ) && ! ( $withdraw && isset( self::article_scope()['articles'][ $id ] ) ) ) ) {
 				return;
 			}
 			$marker = array( 'key' => 'article_' . wp_generate_uuid4(), 'withdraw' => $withdraw, 'polls' => 0 );
+			if ( ! self::articles_enabled() ) {
+				if ( 'production' !== wp_get_environment_type() || 'post' !== $post->post_type || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
+				$binding = (string) get_option( 'npcink_cloud_native_article_capture', '' );
+				if ( ! str_starts_with( $binding, 'capture:' . self::lifecycle_scope() . ':' ) ) { return; }
+				$prior = self::article_scope()['articles'][ $id ] ?? null;
+				if ( $withdraw ) {
+					if ( isset( $prior['capture'] ) ) { self::store_article( $id, $prior, null ); }
+					return;
+				}
+				if ( ! empty( Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary()['article_delivery_denied'] ) ) { return; }
+				$marker['capture'] = $binding;
+			}
 			if ( ! self::store_article( $id, null, $marker ) ) {
 				self::record_dropped_changes( 1 );
 			}
@@ -377,6 +448,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( null === $next ) { return false; }
 				$scope = $before['_lifecycle']['scopes'][ $namespace ] ?? array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
 				if ( null !== $expected && $expected !== ( $scope['articles'][ $id ] ?? null ) ) { return false; }
+				if ( isset( $marker['capture'] ) && ( self::articles_enabled() || $marker['capture'] !== get_option( 'npcink_cloud_native_article_capture', '' )
+					|| isset( $scope['initial'] ) || ( isset( $scope['articles'][ $id ] ) && ! isset( $scope['articles'][ $id ]['capture'] ) ) ) ) { return false; }
 				$old = $scope['articles'][ $id ]['key'] ?? '';
 				unset( $scope['articles'][ $id ] );
 				if ( isset( $scope['initial']['ids'][ $id ] ) ) {
@@ -407,6 +480,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				if ( null !== $marker ) {
 					if ( count( $scope['articles'] ?? array() ) >= self::MAX_BUFFER_ITEMS ) {
+						if ( isset( $marker['capture'] ) ) { return false; }
 						// Reclaim only inactive uploads. Never evict an in-flight writer or removal.
 						foreach ( $scope['articles'] as $other => $stale ) {
 							if ( isset( $stale['operation_source'] ) || $stale['withdraw'] || ( empty( $stale['failed'] ) && $stale['polls'] < self::MAX_RUN_POLLS )
@@ -433,7 +507,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		private static function ready_articles(): array {
-			return array_filter( self::article_scope()['articles'] ?? array(), static fn( $m ) => $m['withdraw'] || ( empty( $m['failed'] ) && $m['polls'] < self::MAX_RUN_POLLS ) );
+			return array_filter( self::article_scope()['articles'] ?? array(), static fn( $m ) => ! isset( $m['capture'] ) && ( $m['withdraw'] || ( empty( $m['failed'] ) && $m['polls'] < self::MAX_RUN_POLLS ) ) );
 		}
 
 		private static function flush_articles(): void {
@@ -973,6 +1047,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			public static function sync_schedule(): void {
 			// Record consent before the first hourly status succeeds. This does not grant delivery.
 			if ( 'production' === wp_get_environment_type() ) {
+				self::sync_article_capture();
 				$binding = get_option( 'npcink_cloud_native_media_scope', array() );
 				if ( self::is_enabled() ) {
 					$scope = self::lifecycle_scope();
@@ -1764,7 +1839,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$id = $payload['input']['post_ids'][0] ?? 0;
 				$marker = $scope['articles'][ $id ] ?? array();
 				$type = $payload['input']['documents'][0]['post_type'] ?? '';
-				if ( 'article' !== $purpose || ! self::article_dispatch_allowed() || ! $marker || $key !== $marker['key']
+				if ( 'article' !== $purpose || ! self::article_dispatch_allowed() || ! $marker || isset( $marker['capture'] ) || $key !== $marker['key']
 					|| ( $marker['operation_source'] ?? null ) !== ( $payload['input']['operation_source'] ?? null )
 					|| $marker['revision'] !== ( $payload['input']['source_revision'] ?? null )
 					|| $marker['withdraw'] !== empty( $payload['input']['documents'] )

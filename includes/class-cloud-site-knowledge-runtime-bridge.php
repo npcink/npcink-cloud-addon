@@ -244,6 +244,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return self::unavailable_status_summary( 'refreshing' );
 			}
 
+			$article_generation = (string) get_option( 'npcink_cloud_native_article_capture', '' );
 			$post_id_selection = self::local_public_post_ids();
 			$post_ids = $post_id_selection['post_ids'];
 			$result = null;
@@ -271,7 +272,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return $summary;
 			}
 
-			if ( $cache_key !== self::status_cache_key() ) { return self::unavailable_status_summary( 'unavailable' ); }
+			if ( $cache_key !== self::status_cache_key() || $article_generation !== get_option( 'npcink_cloud_native_article_capture', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
 			$payload = self::runtime_result_payload( $result );
 			$media = self::media_grant( $payload );
 			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
@@ -285,9 +286,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				$summary['media_bound'] = true;
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
-			// Capture only IDs while offline. A saved binding alone never permits dispatch.
-			if ( ! empty( $summary['article_delivery'] ) && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
-				update_option( 'npcink_cloud_native_article_scope', 'production:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope(), false );
+			if ( ! empty( $summary['article_delivery'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
+				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_generation, $summary['article_delivery'] );
 			}
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
@@ -385,6 +385,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
 			return array(
 				'state' => 'fresh',
+				'article_delivery_denied' => $same_site && false === ( $grant['enabled'] ?? null ),
 				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
 				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,

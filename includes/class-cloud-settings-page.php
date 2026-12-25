@@ -1092,7 +1092,11 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			} elseif ( $site_knowledge_needs_attention || $entitlement_unavailable || $site_knowledge_status_unavailable ) {
 				$tone = 'bad';
 				$message = __( 'Something needs attention.', 'npcink-cloud-addon' );
-				$hint = __( 'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.', 'npcink-cloud-addon' );
+				$hint = ! empty( $site_knowledge['delivery_enabled'] ) && ! empty( $site_knowledge['reconcile_overdue'] )
+					&& ! $media_cleanup_overdue && ! self::is_media_removal_blocked( $site_knowledge )
+					&& empty( $site_knowledge['dropped_count'] ) && empty( $site_knowledge['last_delivery_error'] ) && empty( $site_knowledge['last_error_code'] )
+					? __( 'Automatic updates are delayed, so new content may be missing from AI references. Send feedback to support so we can investigate.', 'npcink-cloud-addon' )
+					: __( 'Your site may not have current AI service or Site Knowledge status. Send feedback to support so we can investigate it.', 'npcink-cloud-addon' );
 			} else {
 				$tone = 'ok';
 				$message = __( 'Everything looks connected.', 'npcink-cloud-addon' );
