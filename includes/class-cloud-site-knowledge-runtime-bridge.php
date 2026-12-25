@@ -244,7 +244,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return self::unavailable_status_summary( 'refreshing' );
 			}
 
-			$article_binding = (string) get_option( 'npcink_cloud_native_article_scope', '' );
+			$article_generation = (string) get_option( 'npcink_cloud_native_article_capture', '' );
 			$post_id_selection = self::local_public_post_ids();
 			$post_ids = $post_id_selection['post_ids'];
 			$result = null;
@@ -272,7 +272,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return $summary;
 			}
 
-			if ( $cache_key !== self::status_cache_key() || $article_binding !== get_option( 'npcink_cloud_native_article_scope', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
+			if ( $cache_key !== self::status_cache_key() || $article_generation !== get_option( 'npcink_cloud_native_article_capture', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
 			$payload = self::runtime_result_payload( $result );
 			$media = self::media_grant( $payload );
 			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
@@ -287,7 +287,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
 			if ( ! empty( $summary['article_delivery'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
-				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_binding, $summary['article_delivery'] );
+				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_generation, $summary['article_delivery'] );
 			}
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
