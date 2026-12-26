@@ -68,9 +68,9 @@ maca_assert(
 		'Connected, activation required',
 		'npcink-cloud-addon'
 	)
-	&& '高级连接' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Advanced connection',
-		'Advanced connection',
+	&& '开发者设置' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Developer settings',
+		'Developer settings',
 		'npcink-cloud-addon'
 	)
 	&& '使用此端点授权' === Npcink_Cloud_Addon_Localization::filter_gettext(
@@ -363,7 +363,7 @@ maca_assert(
 maca_assert(
 	'已有翻译' === Npcink_Cloud_Addon_Localization::filter_gettext(
 		'已有翻译',
-		'Advanced connection',
+		'Developer settings',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback preserves existing language-pack translations.'
@@ -371,9 +371,9 @@ maca_assert(
 
 $GLOBALS['maca_locale'] = 'en_US';
 maca_assert(
-	'Advanced connection' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Advanced connection',
-		'Advanced connection',
+	'Developer settings' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Developer settings',
+		'Developer settings',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback does not translate outside zh locales.'
@@ -381,9 +381,9 @@ maca_assert(
 
 $GLOBALS['maca_locale'] = 'zh_CN';
 maca_assert(
-	'Advanced connection' === Npcink_Cloud_Addon_Localization::filter_gettext(
-		'Advanced connection',
-		'Advanced connection',
+	'Developer settings' === Npcink_Cloud_Addon_Localization::filter_gettext(
+		'Developer settings',
+		'Developer settings',
 		'other-domain'
 	),
 	'Addon localization fallback is limited to the npcink-cloud-addon text domain.'
@@ -456,7 +456,7 @@ $GLOBALS['maca_is_admin'] = false;
 maca_assert(
 	'' === Npcink_Cloud_Addon_Localization::filter_gettext(
 		'',
-		'Advanced connection',
+		'Developer settings',
 		'npcink-cloud-addon'
 	)
 	&& false === Npcink_Cloud_Addon_Localization::should_localize(),
@@ -469,9 +469,9 @@ if ( ! defined( 'REST_REQUEST' ) ) {
 }
 maca_assert(
 	Npcink_Cloud_Addon_Localization::should_localize()
-	&& '高级连接' === Npcink_Cloud_Addon_Localization::filter_gettext(
+	&& '开发者设置' === Npcink_Cloud_Addon_Localization::filter_gettext(
 		'',
-		'Advanced connection',
+		'Developer settings',
 		'npcink-cloud-addon'
 	),
 	'Addon localization fallback covers editor-facing REST requests so Cloud errors stay localized without a language pack.'

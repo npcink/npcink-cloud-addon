@@ -886,8 +886,9 @@ maca_assert(
 	&& false !== strpos( $connection_rendered, 'Connected Cloud identity' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-checks-table' )
 	&& false !== strpos( $connection_rendered, 'npcink-cloud-connection-management' )
-	&& false !== strpos( $connection_rendered, 'Connection management' )
-	&& false === strpos( $connection_rendered, '<h3>Connection management</h3>' )
+	&& false !== strpos( $connection_rendered, 'Change account or disconnect' )
+	&& false === strpos( $connection_rendered, 'Connection management' )
+	&& false !== strpos( $connection_rendered, 'Developer settings' )
 	&& false !== strpos( $connection_rendered, 'npcink-cloud-manual-fallback' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-manual-fallback" open' )
 	&& false === strpos( $connection_rendered, 'npcink-cloud-manual-fallback open' )
@@ -961,7 +962,7 @@ $connection_management_renderer->invoke(
 $connection_management_rendered = (string) ob_get_clean();
 
 maca_assert(
-	false !== strpos( $connection_management_rendered, 'Connection management' )
+	false !== strpos( $connection_management_rendered, 'Change account or disconnect' )
 	&& false !== strpos( $connection_management_rendered, 'Change account' )
 	&& false !== strpos( $connection_management_rendered, 'npcink_cloud_addon_change_account' )
 	&& false !== strpos( $connection_management_rendered, 'button-link' )
