@@ -2195,3 +2195,23 @@ button.npcink-cloud-icon-button.button-link:focus {
 		margin-left: 0;
 	}
 }
+
+/* Utility pages use the available native admin column instead of a narrow app rail. */
+.npcink-cloud-addon .npcink-cloud-tab-panel.npcink-cloud-utility-panel,
+.npcink-cloud-addon .npcink-cloud-utility-panel,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-page-heading,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface,
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold {
+	max-width: 960px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-management,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-endpoint-advanced,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-advanced-detail {
+	width: 100%;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-settings-form {
+	max-width: 900px;
+}
