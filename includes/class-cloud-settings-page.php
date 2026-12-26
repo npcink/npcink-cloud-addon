@@ -259,12 +259,12 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					<?php self::render_overview_page( $settings, $state, $entitlement, $monitoring, $site_knowledge, $is_verified ); ?>
 				<?php elseif ( 'checks' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
-						<h2 class="screen-reader-text"><?php esc_html_e( 'Checks', 'npcink-cloud-addon' ); ?></h2>
+						<h2 class="npcink-cloud-page-heading"><?php esc_html_e( 'Checks', 'npcink-cloud-addon' ); ?></h2>
 						<?php self::render_diagnostic_checks( $settings, $state, $entitlement, $is_verified ); ?>
 					</section>
 				<?php elseif ( 'connection' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
-						<h2 class="screen-reader-text"><?php esc_html_e( 'Connection', 'npcink-cloud-addon' ); ?></h2>
+						<h2 class="npcink-cloud-page-heading"><?php esc_html_e( 'Connection management', 'npcink-cloud-addon' ); ?></h2>
 						<?php self::render_connection_page( $settings, $state, $is_verified, $entitlement, $site_knowledge ); ?>
 					</section>
 				<?php endif; ?>
@@ -714,7 +714,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<details class="npcink-cloud-connection-management npcink-cloud-fold npcink-cloud-fold--bottom">
 				<summary><?php esc_html_e( 'Connection management', 'npcink-cloud-addon' ); ?></summary>
 				<div class="npcink-cloud-connection-change">
-					<?php self::render_change_account_form( 'button-link' ); ?>
+					<?php self::render_change_account_form( 'button button-secondary' ); ?>
 					<p class="description"><?php esc_html_e( 'Switching accounts disconnects this site first.', 'npcink-cloud-addon' ); ?></p>
 				</div>
 				<div class="npcink-cloud-connection-danger">
@@ -876,66 +876,58 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function render_settings_form( array $settings ): void {
 			$base_url = Npcink_Cloud_Addon_Settings::get_effective_base_url( $settings );
 			?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="max-width: 720px;">
+			<form class="npcink-cloud-settings-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>
 				<input type="hidden" name="action" value="<?php echo esc_attr( Npcink_Cloud_Settings_Actions::ACTION_SAVE ); ?>" />
 				<input type="hidden" name="monitoring_enabled" value="<?php echo esc_attr( ! empty( $settings['monitoring_enabled'] ) ? '1' : '0' ); ?>" />
 				<input type="hidden" name="site_knowledge_delivery_enabled" value="<?php echo esc_attr( ! empty( $settings['site_knowledge_delivery_enabled'] ) ? '1' : '0' ); ?>" />
 				<input type="hidden" name="wordpress_ai_connector_enabled" value="<?php echo esc_attr( ! empty( $settings['wordpress_ai_connector_enabled'] ) ? '1' : '0' ); ?>" />
-				<table class="form-table" role="presentation">
-					<tbody>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
-								<input
-									type="url"
-									class="regular-text code"
-									id="npcink-cloud-base-url"
-									name="base_url"
-									value="<?php echo esc_attr( $base_url ); ?>"
-									placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
-									required
-								/>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
-								<input
-									type="password"
-									class="regular-text code"
-									id="npcink-cloud-api-key"
-									name="api_key"
-									value=""
-									autocomplete="new-password"
-									placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
-								/>
-								<p class="description"><?php esc_html_e( 'Leave blank to keep it unchanged.', 'npcink-cloud-addon' ); ?></p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row">
-								<label for="npcink-cloud-timeout"><?php esc_html_e( 'Wait time', 'npcink-cloud-addon' ); ?></label>
-							</th>
-							<td>
-								<input
-									type="number"
-									id="npcink-cloud-timeout"
-									name="timeout"
-									min="5"
-									max="60"
-									step="1"
-									value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>"
-								/>
-								<span><?php esc_html_e( 'seconds', 'npcink-cloud-addon' ); ?></span>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+				<div class="npcink-cloud-settings-fields">
+					<div class="npcink-cloud-settings-field">
+						<label for="npcink-cloud-base-url"><?php esc_html_e( 'Service address', 'npcink-cloud-addon' ); ?></label>
+						<div>
+							<input
+								type="url"
+								class="regular-text code"
+								id="npcink-cloud-base-url"
+								name="base_url"
+								value="<?php echo esc_attr( $base_url ); ?>"
+								placeholder="<?php echo esc_attr( Npcink_Cloud_Addon_Settings::get_default_base_url() ); ?>"
+								required
+							/>
+						</div>
+					</div>
+					<div class="npcink-cloud-settings-field">
+						<label for="npcink-cloud-api-key"><?php esc_html_e( 'Recovery code', 'npcink-cloud-addon' ); ?></label>
+						<div>
+							<input
+								type="password"
+								class="regular-text code"
+								id="npcink-cloud-api-key"
+								name="api_key"
+								value=""
+								autocomplete="new-password"
+								placeholder="<?php echo esc_attr__( 'Paste the recovery code from Npcink Cloud', 'npcink-cloud-addon' ); ?>"
+							/>
+							<p class="description"><?php esc_html_e( 'Leave blank to keep it unchanged.', 'npcink-cloud-addon' ); ?></p>
+						</div>
+					</div>
+					<div class="npcink-cloud-settings-field npcink-cloud-settings-field--compact">
+						<label for="npcink-cloud-timeout"><?php esc_html_e( 'Wait time', 'npcink-cloud-addon' ); ?></label>
+						<div class="npcink-cloud-settings-inline">
+							<input
+								type="number"
+								id="npcink-cloud-timeout"
+								name="timeout"
+								min="5"
+								max="60"
+								step="1"
+								value="<?php echo esc_attr( (string) $settings['timeout'] ); ?>"
+							/>
+							<span><?php esc_html_e( 'seconds', 'npcink-cloud-addon' ); ?></span>
+						</div>
+					</div>
+				</div>
 				<?php submit_button( __( 'Save', 'npcink-cloud-addon' ), 'secondary' ); ?>
 			</form>
 			<?php

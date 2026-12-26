@@ -2099,3 +2099,99 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-overview > .npcink-cloud-local-permissions__more > summary {
 	color: #646970;
 }
+
+/* Final settings-page polish: keep utility pages native, compact, and scannable. */
+.npcink-cloud-page-heading {
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.4;
+	margin: 0 0 16px;
+	max-width: 720px;
+}
+
+.npcink-cloud-connection-management .npcink-cloud-connection-change,
+.npcink-cloud-connection-management .npcink-cloud-connection-danger {
+	max-width: 640px;
+	padding: 12px 0 16px;
+}
+
+.npcink-cloud-connection-management .npcink-cloud-connection-change {
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.npcink-cloud-connection-management .npcink-cloud-connection-danger {
+	margin-top: 0;
+	padding-top: 16px;
+}
+
+.npcink-cloud-connection-management .npcink-cloud-change-account-form,
+.npcink-cloud-connection-management .npcink-cloud-disconnect-form {
+	margin: 0;
+}
+
+.npcink-cloud-connection-management .description {
+	margin: 8px 0 0;
+}
+
+.npcink-cloud-settings-form {
+	max-width: 720px;
+}
+
+.npcink-cloud-settings-fields {
+	display: grid;
+	gap: 18px;
+	margin-top: 12px;
+}
+
+.npcink-cloud-settings-field {
+	align-items: start;
+	display: grid;
+	gap: 16px;
+	grid-template-columns: minmax(130px, 150px) minmax(0, 1fr);
+}
+
+.npcink-cloud-settings-field > label {
+	font-weight: 600;
+	padding-top: 6px;
+}
+
+.npcink-cloud-settings-field input[type="url"],
+.npcink-cloud-settings-field input[type="password"] {
+	max-width: 520px;
+	width: 100%;
+}
+
+.npcink-cloud-settings-field .description {
+	margin: 6px 0 0;
+}
+
+.npcink-cloud-settings-inline {
+	align-items: center;
+	display: flex;
+	gap: 8px;
+}
+
+.npcink-cloud-settings-inline input[type="number"] {
+	width: 80px;
+}
+
+.npcink-cloud-settings-form p.submit {
+	margin: 20px 0 0 166px;
+	padding: 0;
+}
+
+@media screen and (max-width: 782px) {
+	.npcink-cloud-settings-field {
+		display: block;
+	}
+
+	.npcink-cloud-settings-field > label {
+		display: block;
+		margin-bottom: 6px;
+		padding-top: 0;
+	}
+
+	.npcink-cloud-settings-form p.submit {
+		margin-left: 0;
+	}
+}
