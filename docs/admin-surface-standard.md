@@ -576,9 +576,9 @@ The bounded source audit and browser evidence are recorded in
 - 进度以已确认批次的内容项数除以计划项数；没有可靠分母不编造百分比。等待时解释原因，自动重试时不鼓励重复点击，确需干预才显示恢复动作。100% 只说明投递完成，不承诺可检索。
 - 评审核对空站、首次启动、慢站、重试、阻塞、完成和重新打开页面；检查窄屏、读屏标签和错误优先级。复用现有刷新机制，不用高频轮询或模拟进度来缓解焦虑。参见[首篇选择器移除记录](site-knowledge-retrospective-2026-12-21.md)。
 
-### 2026-12-26 · Utility page layout revision (planned)
+### 2026-12-26 · Utility page layout revision (preview)
 
-Recovery point `fad933a` on `codex/admin-ui-polish-1226`: settings-page.php
+Recovery point `fad933a` on `codex/admin-ui-polish-1226`: `includes/class-cloud-settings-page.php`
 placed secondary navigation before the overview, repeated Connection management,
 and admin.css stacked 720/900/960px overrides. Screenshots show unequal right
 edges and a detached privacy checkbox. Replace those overrides with one column,
@@ -587,3 +587,12 @@ No action, consent, disclosure feedback, nonce, status or data contract is retir
 Check overview order, closed/open sections, failure feedback and narrow widths.
 Restore the matching template, styles, strings and tests from the recovery point
 only if navigation or access regresses; do not restore width overrides by default.
+
+Candidate `bed1f1c`: local fast tests, JS, translations, PHPStan and release
+package verification passed. Logged into a separate 119 WordPress 7.2 + MySQL
+preview with synthetic account/usage data. Checked Overview, Connection and
+Checks at 1366/1024/390/320 CSS pixels without document overflow. Verified
+secondary navigation after knowledge, expanded account/privacy panels and
+keyboard expansion of developer settings. The isolated site disables WP-Cron;
+the delay and feedback path is expected. No real Cloud connection, account
+switch, delivery, production rollout or human sign-off was tested here.
