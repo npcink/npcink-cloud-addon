@@ -239,12 +239,18 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			?>
 			<div class="wrap npcink-cloud-addon">
 				<h1><?php esc_html_e( 'Npcink Cloud Addon', 'npcink-cloud-addon' ); ?></h1>
-				<p class="description npcink-cloud-subtitle"><?php echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) ); ?></p>
+				<p class="description npcink-cloud-subtitle"><?php
+				if ( 'connection' === $active_tab ) {
+					esc_html_e( 'Manage the connection between this site and Npcink Cloud.', 'npcink-cloud-addon' );
+				} elseif ( 'checks' === $active_tab ) {
+					esc_html_e( 'Check the connection and Site Knowledge status.', 'npcink-cloud-addon' );
+				} else {
+					echo esc_html( $is_verified ? __( 'View AI service status, usage, and Site Knowledge settings.', 'npcink-cloud-addon' ) : __( 'Connect this site to Npcink Cloud to use AI features.', 'npcink-cloud-addon' ) );
+				}
+				?></p>
 				<?php self::render_admin_notice(); ?>
 
-				<?php if ( $is_verified && 'permissions' === $active_tab ) : ?>
-					<?php self::render_secondary_navigation( $settings ); ?>
-				<?php elseif ( $is_verified && in_array( $active_tab, array( 'checks', 'connection' ), true ) ) : ?>
+				<?php if ( $is_verified && in_array( $active_tab, array( 'checks', 'connection' ), true ) ) : ?>
 					<p class="npcink-cloud-back-link"><a href="<?php echo esc_url( self::tab_url( 'permissions' ) ); ?>">&larr; <?php esc_html_e( 'Back to Overview', 'npcink-cloud-addon' ); ?></a></p>
 				<?php elseif ( 'connection' === $active_tab ) : ?>
 					<p class="npcink-cloud-back-link"><a href="<?php echo esc_url( self::tab_url( 'connect' ) ); ?>">&larr; <?php esc_html_e( 'Back', 'npcink-cloud-addon' ); ?></a></p>
@@ -257,6 +263,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 					</section>
 				<?php elseif ( 'permissions' === $active_tab ) : ?>
 					<?php self::render_overview_page( $settings, $state, $entitlement, $monitoring, $site_knowledge, $is_verified ); ?>
+					<?php self::render_secondary_navigation( $settings ); ?>
 				<?php elseif ( 'checks' === $active_tab ) : ?>
 					<section class="npcink-cloud-section npcink-cloud-tab-panel npcink-cloud-utility-panel">
 						<h2 class="npcink-cloud-page-heading"><?php esc_html_e( 'Checks', 'npcink-cloud-addon' ); ?></h2>
@@ -712,7 +719,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			<?php endif; ?>
 			<?php if ( $close_card ) : ?></div><?php endif; ?>
 			<details class="npcink-cloud-connection-management npcink-cloud-fold npcink-cloud-fold--bottom">
-				<summary><?php esc_html_e( 'Connection management', 'npcink-cloud-addon' ); ?></summary>
+				<summary><?php esc_html_e( 'Change account or disconnect', 'npcink-cloud-addon' ); ?></summary>
 				<div class="npcink-cloud-connection-change">
 					<?php self::render_change_account_form( 'button button-secondary' ); ?>
 					<p class="description"><?php esc_html_e( 'Switching accounts disconnects this site first.', 'npcink-cloud-addon' ); ?></p>
@@ -805,7 +812,7 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 		private static function render_manual_connection_disclosure( array $settings ): void {
 			?>
 			<details class="npcink-cloud-advanced-detail npcink-cloud-manual-fallback npcink-cloud-fold npcink-cloud-fold--bottom">
-				<summary><?php esc_html_e( 'Advanced connection', 'npcink-cloud-addon' ); ?></summary>
+				<summary><?php esc_html_e( 'Developer settings', 'npcink-cloud-addon' ); ?> <small><?php esc_html_e( 'Usually not needed', 'npcink-cloud-addon' ); ?></small></summary>
 				<div class="npcink-cloud-advanced-detail__body">
 					<p class="description"><?php esc_html_e( 'Only use this if support asks you to, or if connecting through Npcink Cloud does not work.', 'npcink-cloud-addon' ); ?></p>
 					<p class="description"><?php esc_html_e( 'Free credits belong to the account you chose when connecting, not to this site.', 'npcink-cloud-addon' ); ?></p>

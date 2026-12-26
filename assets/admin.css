@@ -1443,7 +1443,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 /* Restrained layout: 8 / 16 / 24 spacing scale. */
 .npcink-cloud-addon .npcink-cloud-subtitle { margin: 8px 0 16px; }
-.npcink-cloud-secondary-navigation { margin: 8px 0 18px; max-width: 720px; }
+.npcink-cloud-secondary-navigation { margin: 16px 0; max-width: 720px; }
 .npcink-cloud-secondary-navigation summary { color: #1d2327; cursor: pointer; font-size: 13px; font-weight: 600; }
 .npcink-cloud-secondary-navigation nav { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0 0 18px; }
 .npcink-cloud-secondary-navigation a { color: #2271b1; }
@@ -1487,7 +1487,11 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 /* Overview: primary usage and knowledge settings, with support detail disclosed. */
 .npcink-cloud-overview-status {
-	margin: 0 0 20px;
+	margin: 0 0 12px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	align-items: baseline;
 }
 
 .npcink-cloud-overview-status .npcink-cloud-card__status {
@@ -1659,37 +1663,52 @@ button.npcink-cloud-icon-button.button-link:focus {
 	.npcink-cloud-overview .npcink-cloud-entitlement-more .npcink-cloud-entitlement-grid__item { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Checks and Connection use the same compact column as Overview. */
-.npcink-cloud-addon .npcink-cloud-utility-panel { max-width: 720px; }
+/* Keep all utility surfaces inside the same column as Overview. */
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface {
-	background: transparent;
-	border: 0;
-	box-shadow: none;
-	margin: 0 0 24px;
-	padding: 0;
+.npcink-cloud-utility-panel .npcink-cloud-connection-surface,
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-connection-management {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	box-sizing: border-box;
+	margin: 0 0 12px;
+	padding: 14px 18px;
 }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-card__status { font-size: 14px; margin: 0; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-card__meta,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple > .description { color: #646970; font-size: 12px; margin: 8px 0 0; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-status-dot--ok { height: 6px; width: 6px; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple--ok strong { font-weight: 400; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-summary__actions,
-.npcink-cloud-account-entry { margin: 16px 0 0; }
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary { color: #50575e; }
+.npcink-cloud-utility-panel .npcink-cloud-card__status,
+.npcink-cloud-utility-panel .npcink-cloud-account-entry { margin: 0; font-size: 14px; }
+.npcink-cloud-utility-panel .npcink-cloud-connection-identity {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+}
+.npcink-cloud-utility-panel .npcink-cloud-card__meta { margin: 0; }
+.npcink-cloud-utility-panel .npcink-cloud-status-dot--ok { width: 7px; height: 7px; }
+.npcink-cloud-utility-panel .npcink-cloud-checks-simple .npcink-cloud-summary__actions { margin-top: 12px; }
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary {
+	color: #1d2327;
+	font-weight: 600;
+	width: auto;
+}
 .npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary:hover { color: #2271b1; }
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold--bottom { margin-top: 24px; padding-top: 16px; }
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-identity { margin: 0; }
-.npcink-cloud-connection-management .npcink-cloud-connection-change { margin-top: 16px; }
-.npcink-cloud-connection-management .npcink-cloud-connection-danger { border-top: 1px solid #dcdcde; margin-top: 16px; padding-top: 16px; }
-.npcink-cloud-connection-management .description { font-size: 12px; margin: 6px 0 0; }
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-advanced-detail {
+	margin: 0;
+	padding: 12px 0;
+	border-top: 1px solid #dcdcde;
+}
+.npcink-cloud-utility-panel .npcink-cloud-local-permission__control {
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: start;
+	gap: 8px;
+}
+.npcink-cloud-utility-panel .npcink-ai-switch { margin: 2px 0 0; }
+.npcink-cloud-utility-panel .npcink-cloud-autosave-hint { margin-inline-start: 24px; }
 .npcink-cloud-connection-management .npcink-cloud-button-danger { color: #b32d2e; }
 .npcink-cloud-connection-management .npcink-cloud-button-danger:hover { color: #8a2424; }
 
 .npcink-cloud-utility-panel .npcink-cloud-monitoring-detail h3 { font-size: 13px; margin: 20px 0 12px; }
 
 /* Keep novice guidance beside its control, with results on a separate line. */
-.npcink-cloud-editor-entry { margin: 8px 0 0; }
+.npcink-cloud-editor-entry { margin: 0; }
 .npcink-cloud-editor-entry .npcink-cloud-text-action { font-size: 13px; }
 .npcink-cloud-autosave-hint { color: #646970; font-size: 12px; }
 .npcink-cloud-knowledge-control .npcink-cloud-local-permission { display: grid; grid-template-columns: 50px auto; align-items: center; gap: 8px 12px; }
@@ -1782,8 +1801,8 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 .npcink-cloud-addon .npcink-cloud-overview-entitlements .npcink-cloud-section-title {
 	align-items: baseline;
-	gap: 6px 18px;
-	margin: 0 0 20px;
+	gap: 6px 14px;
+	margin: 0 0 10px;
 }
 
 .npcink-cloud-addon .npcink-cloud-overview-entitlements .npcink-cloud-section-title h2 {
@@ -1800,12 +1819,12 @@ button.npcink-cloud-icon-button.button-link:focus {
 
 .npcink-cloud-addon .npcink-cloud-period-usage {
 	align-items: baseline;
-	gap: 10px 14px;
-	margin: 0 0 14px;
+	gap: 4px 10px;
+	margin: 0 0 6px;
 }
 
 .npcink-cloud-addon .npcink-cloud-period-usage__value {
-	font-size: 34px;
+	font-size: 26px;
 	font-weight: 600;
 	letter-spacing: -0.02em;
 	line-height: 1.15;
@@ -1897,11 +1916,11 @@ button.npcink-cloud-icon-button.button-link:focus {
 		align-items: flex-start;
 		flex-direction: column;
 		gap: 4px;
-		margin-bottom: 18px;
+		margin-bottom: 10px;
 	}
 
 	.npcink-cloud-addon .npcink-cloud-period-usage__value {
-		font-size: 32px;
+		font-size: 24px;
 	}
 
 	.npcink-cloud-addon .npcink-cloud-knowledge-control {
@@ -1994,7 +2013,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 	background: #fff;
 	border: 1px solid #dcdcde;
 	box-sizing: border-box;
-	padding: 20px;
+	padding: 14px 18px;
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-overview-entitlements {
@@ -2003,7 +2022,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 }
 
 .npcink-cloud-addon .npcink-cloud-overview > .npcink-cloud-knowledge-area {
-	padding-top: 20px;
+	padding-top: 14px;
 }
 
 .npcink-cloud-addon .npcink-cloud-knowledge-area .npcink-cloud-site-knowledge-summary {
@@ -2112,7 +2131,7 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-connection-management .npcink-cloud-connection-change,
 .npcink-cloud-connection-management .npcink-cloud-connection-danger {
 	max-width: 640px;
-	padding: 12px 0 16px;
+	padding: 4px 0;
 }
 
 .npcink-cloud-connection-management .npcink-cloud-connection-change {
@@ -2194,75 +2213,4 @@ button.npcink-cloud-icon-button.button-link:focus {
 	.npcink-cloud-settings-form p.submit {
 		margin-left: 0;
 	}
-}
-
-/* Utility pages use the available native admin column instead of a narrow app rail. */
-.npcink-cloud-addon .npcink-cloud-tab-panel.npcink-cloud-utility-panel,
-.npcink-cloud-addon .npcink-cloud-utility-panel,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-page-heading,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface,
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold {
-	max-width: 960px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-management,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-endpoint-advanced,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-advanced-detail {
-	width: 100%;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-settings-form {
-	max-width: 900px;
-}
-
-/* Give utility pages the same restrained white surface as native WordPress cards. */
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface {
-	background: #fff;
-	border: 1px solid #dcdcde;
-	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
-	box-sizing: border-box;
-	max-width: 900px;
-	padding: 20px 24px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple {
-	margin-bottom: 20px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface + details {
-	max-width: 900px;
-}
-
-/* Utility disclosures are separate native panels, not loose rules on the page background. */
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold {
-	background: #fff;
-	border: 1px solid #dcdcde;
-	box-sizing: border-box;
-	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
-	margin: 16px 0 0;
-	padding: 16px 24px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary {
-	color: #1d2327;
-	font-weight: 600;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold[open] > summary {
-	margin-bottom: 12px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold--bottom {
-	border-top: 1px solid #dcdcde;
-	margin-top: 16px;
-	padding-top: 16px;
-}
-
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > .description,
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > p,
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > div,
-.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > form {
-	margin-left: 0;
 }
