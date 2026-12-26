@@ -2234,3 +2234,35 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface + details {
 	max-width: 900px;
 }
+
+/* Utility disclosures are separate native panels, not loose rules on the page background. */
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	box-sizing: border-box;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+	margin: 16px 0 0;
+	padding: 16px 24px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > summary {
+	color: #1d2327;
+	font-weight: 600;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold[open] > summary {
+	margin-bottom: 12px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold--bottom {
+	border-top: 1px solid #dcdcde;
+	margin-top: 16px;
+	padding-top: 16px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > .description,
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > p,
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > div,
+.npcink-cloud-addon .npcink-cloud-utility-panel details.npcink-cloud-fold > form {
+	margin-left: 0;
+}
