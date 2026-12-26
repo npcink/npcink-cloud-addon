@@ -2215,3 +2215,22 @@ button.npcink-cloud-icon-button.button-link:focus {
 .npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-settings-form {
 	max-width: 900px;
 }
+
+/* Give utility pages the same restrained white surface as native WordPress cards. */
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple,
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+	box-sizing: border-box;
+	max-width: 900px;
+	padding: 20px 24px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-checks-simple {
+	margin-bottom: 20px;
+}
+
+.npcink-cloud-addon .npcink-cloud-utility-panel .npcink-cloud-connection-surface + details {
+	max-width: 900px;
+}
