@@ -321,14 +321,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Never perform a network read from a save hook or within the dispatch CAS. */
-		private static function article_dispatch_allowed( bool $refresh = false ): bool {
+		private static function article_dispatch_allowed( bool $refresh = false, bool $withdraw = false ): bool {
 			if ( ! self::articles_enabled() ) { return false; }
 			if ( 'production' !== wp_get_environment_type() ) { return true; }
 			$status = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary();
 			if ( $refresh && 'cached' !== $status['state'] ) {
 				$status = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
 			}
-			return true === ( $status['article_delivery'] ?? false ) && empty( $status['stale'] );
+			return empty( $status['stale'] ) && ( true === ( $status['article_delivery'] ?? false )
+				|| ( $withdraw && ! empty( $status['article_bound'] ) && 'paused' === ( $status['delivery_state']['article'] ?? '' ) ) );
 		}
 
 		/** A post-only site grant never implies permission to upload pages. */
@@ -519,7 +520,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$scope = self::article_scope();
 			$allowed = self::article_dispatch_allowed( true );
 			if ( ! $allowed ) {
-				$ready = array_filter( $ready, static fn( $m ) => isset( $scope['dispatches'][ $m['key'] ] ) );
+				$cleanup = self::article_dispatch_allowed( false, true );
+				$ready = array_filter( $ready, static fn( $m ) => ( $cleanup && $m['withdraw'] ) || isset( $scope['dispatches'][ $m['key'] ] ) );
 				if ( ! $ready ) { return; }
 			}
 			self::schedule_articles( self::RETRY_SECONDS );
@@ -553,7 +555,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				if ( '' === $entry['run_id'] ) { return $marker; }
 			}
 			if ( empty( $entry['run_id'] ) ) {
-				if ( ! self::article_dispatch_allowed() ) { return $scope['articles'][ $id ]; }
+				if ( ! self::article_dispatch_allowed( false, $withdraw ) ) { return $scope['articles'][ $id ]; }
 				$document = null;
 				if ( ! $withdraw ) {
 					$document = self::public_source( array( 'source_type' => $post->post_type, 'source_id' => $id ) );
@@ -1839,7 +1841,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$id = $payload['input']['post_ids'][0] ?? 0;
 				$marker = $scope['articles'][ $id ] ?? array();
 				$type = $payload['input']['documents'][0]['post_type'] ?? '';
-				if ( 'article' !== $purpose || ! self::article_dispatch_allowed() || ! $marker || isset( $marker['capture'] ) || $key !== $marker['key']
+				if ( 'article' !== $purpose || ! self::article_dispatch_allowed( false, ! empty( $marker['withdraw'] ) ) || ! $marker || isset( $marker['capture'] ) || $key !== $marker['key']
 					|| ( $marker['operation_source'] ?? null ) !== ( $payload['input']['operation_source'] ?? null )
 					|| $marker['revision'] !== ( $payload['input']['source_revision'] ?? null )
 					|| $marker['withdraw'] !== empty( $payload['input']['documents'] )

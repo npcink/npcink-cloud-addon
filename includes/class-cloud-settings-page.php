@@ -1288,7 +1288,15 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 				|| '' !== $last_delivery_error
 				|| '' !== (string) ( $site_knowledge['last_error_code'] ?? '' ) ) );
 			$pause = $site_knowledge['index_pause'] ?? '';
-			$show_continue = $delivery_enabled && ! $media_removal_blocked && ! empty( $site_knowledge['index_pause_id'] ) && (
+			$states = $cloud_status_current ? ( $status_summary['delivery_state'] ?? array() ) : array();
+			if ( $delivery_enabled && 'production' === wp_get_environment_type() && ! $states ) {
+				$states = array(
+					'article' => $cloud_status_current && ! empty( $status_summary['article_delivery'] ) ? 'ready' : 'unknown',
+					'media'   => 'unknown',
+				);
+			}
+			$article_blocked = isset( $states['article'] ) && 'ready' !== $states['article'];
+			$show_continue = $delivery_enabled && ! $article_blocked && ! $media_removal_blocked && ! empty( $site_knowledge['index_pause_id'] ) && (
 				in_array( $pause, array( 'index_budget_exhausted', 'delivery_failed', 'receipt_pending' ), true )
 				|| ( 'capacity_exhausted' === $pause && $cloud_status_current && ! empty( $status_summary['capacity_available'] ) )
 			);
@@ -1305,6 +1313,16 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			if ( $local_delivery_needs_attention || $capacity_needs_attention ) {
 				$badge_class = 'pending';
 				$badge_label = __( 'Needs attention', 'npcink-cloud-addon' );
+			} elseif ( $article_blocked || ( isset( $states['media'] ) && 'ready' !== $states['media'] ) ) {
+				$badge_class = 'pending';
+				$labels = array(
+					'ready' => __( 'Available', 'npcink-cloud-addon' ),
+					'unbound' => __( 'Not activated', 'npcink-cloud-addon' ),
+					'paused' => __( 'Paused', 'npcink-cloud-addon' ),
+				);
+				$unknown = __( 'Not confirmed', 'npcink-cloud-addon' );
+				/* translators: 1: article delivery availability, 2: media delivery availability. */
+				$badge_label = sprintf( __( 'Article updates: %1$s · Media updates: %2$s', 'npcink-cloud-addon' ), $labels[ $states['article'] ] ?? $unknown, $labels[ $states['media'] ] ?? $unknown );
 			} elseif ( $update_in_progress ) {
 				$badge_class = 'info';
 				$badge_label = $maintenance_active && 'delivering' === (string) ( $site_knowledge['maintenance_status'] ?? '' )
@@ -1316,13 +1334,13 @@ if ( ! class_exists( 'Npcink_Cloud_Settings_Page' ) ) {
 			}
 			// The initial full-index manifest is the bootstrap for existing
 			// content; offer it once, while the index has never been built.
-			$show_start_indexing = $delivery_enabled && ! empty( $site_knowledge['article_delivery_enabled'] )
+			$show_start_indexing = $delivery_enabled && ! $article_blocked && ! empty( $site_knowledge['article_delivery_enabled'] )
 				&& $cloud_status_current
 				&& ! $update_in_progress
 				&& ! $local_delivery_needs_attention
 				&& ! $capacity_needs_attention
 				&& ! empty( $status_summary['initial_available'] );
-			if ( $show_start_indexing ) {
+			if ( $show_start_indexing && 'pending' !== $badge_class ) {
 				$badge_class = 'muted';
 				$badge_label = __( 'Ready to index', 'npcink-cloud-addon' );
 			}

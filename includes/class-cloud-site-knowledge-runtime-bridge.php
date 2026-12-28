@@ -286,8 +286,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				$summary['media_bound'] = true;
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
-			if ( ! empty( $summary['article_delivery'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
-				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_generation, $summary['article_delivery'] );
+			if ( ! empty( $summary['article_bound'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
+				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_generation, $summary['article_bound'] );
 			}
 			if ( function_exists( 'do_action' ) ) {
 				do_action( 'npcink_cloud_site_knowledge_status_refreshed', $summary );
@@ -383,10 +383,23 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
 				&& 'production' === ( $grant['environment'] ?? null )
 				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
+			// A paid pause does not revoke the binding needed for capture and withdrawals.
+			$bound = $same_site && true === ( $grant['enabled'] ?? null );
+			$states = array();
+			if ( $same_site && array_key_exists( 'delivery_state', $source ) ) {
+				foreach ( array( 'article', 'media' ) as $kind ) {
+					$value = $source['delivery_state'][ $kind ] ?? null;
+					$states[ $kind ] = in_array( $value, array( 'ready', 'paused', 'unbound' ), true ) ? $value : 'unknown';
+				}
+				if ( 'ready' === $states['article'] && ! $bound ) { $states['article'] = 'unknown'; }
+				if ( 'ready' === $states['media'] && empty( self::media_grant( $source )['enabled'] ) ) { $states['media'] = 'unknown'; }
+			}
 			return array(
 				'state' => 'fresh',
 				'article_delivery_denied' => $same_site && false === ( $grant['enabled'] ?? null ),
-				'article_delivery' => $same_site && true === ( $grant['enabled'] ?? null ),
+				'delivery_state' => $states,
+				'article_bound' => $bound,
+				'article_delivery' => $bound && 'ready' === ( $states['article'] ?? 'ready' ),
 				'article_search' => $same_site && true === ( $grant['native_search'] ?? null ),
 				'capacity_available' => $room,
 				'text_count' => $text_count,
