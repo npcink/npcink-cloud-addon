@@ -17,6 +17,13 @@ Cloud runtimes reject v2 rather than silently claiming spacing-only success.
 
 Standalone WordPress plugin for connecting a local Npcink installation to `npcink-cloud`.
 
+This addon is the thin **Cloud Connector** for the official WordPress AI
+connection surface. It does not replace the WordPress editor, duplicate title,
+summary or selected-text rewrite features, or become a general Provider/key
+management plugin. WordPress keeps task semantics, prompt/context, result
+review and native save; the addon only adapts the selected Cloud transport. The existing official WordPress AI Provider path is the comparison path; a
+second local Connector is not part of this addon's current implementation.
+
 The addon is a thin Cloud connector. It stores the Cloud Base URL and the Cloud API Key signing credentials returned by Cloud site authorization, sends signed runtime requests, reads health and entitlement status, transports opt-in metadata-only plugin observability and Agent feedback data, bridges public Site Knowledge change hints to Cloud, and exposes a minimal PHP interface for local plugins. Signing credentials are persisted as one authenticated encrypted envelope rather than plaintext option fields.
 
 Cross-project platform coordination starts from
