@@ -876,13 +876,14 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	maca_add_public_post_fixture( 42 );
 	maca_add_public_post_fixture( 43, 'page' );
 	$grant = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true );
-	$refresh = static function ( $value ) use ( $runtime ) {
+	$refresh = static function ( $value, $states = null ) use ( $runtime ) {
 		maca_index_status();
 		$fixture = array_shift( $GLOBALS['maca_http_response_queue'] );
-		array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $fixture, $value ) {
+		array_unshift( $GLOBALS['maca_http_response_queue'], static function ( $url, $args ) use ( $fixture, $value, $states ) {
 			$response = $fixture( $url, $args );
 			$data = json_decode( $response['body'], true );
 			$data['data']['result']['article_delivery'] = $value;
+			if ( null !== $states ) { $data['data']['result']['delivery_state'] = $states; }
 			$response['body'] = wp_json_encode( $data );
 			return $response;
 		} );
@@ -920,7 +921,14 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$before = count( $GLOBALS['maca_http_requests'] );
 	$b::flush_buffer( 'native_article_change.v1' );
 	maca_assert( $markers() === $pending && $before === count( $GLOBALS['maca_http_requests'] ) && ! $b::health_snapshot()['article_delivery_enabled'], 'Revocation cannot send a retained post.' );
-	$refresh( $grant );
+	foreach ( array( 'paused', 'unexpected' ) as $state ) {
+		$refresh( $grant, array( 'article' => $state, 'media' => 'ready' ) );
+		$before = count( $GLOBALS['maca_http_requests'] );
+		$GLOBALS['maca_article_reads'] = array();
+		$b::flush_buffer( 'native_article_change.v1' );
+		maca_assert( ! $GLOBALS['maca_article_reads'] && $markers() === $pending && $before === count( $GLOBALS['maca_http_requests'] ) && ! $b::health_snapshot()['article_delivery_enabled'], 'Paused or unknown: no body read, request or lost revision.' );
+	}
+	$refresh( $grant, array( 'article' => 'ready', 'media' => 'unbound' ) );
 	$GLOBALS['maca_article_reads'] = array();
 	$GLOBALS['maca_article_reply'] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array(
 		'id' => 42, 'link' => 'https://example.test/post/', 'type' => 'post', 'status' => 'publish', 'title' => array( 'rendered' => 'Title' ),
@@ -931,6 +939,15 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$request = end( $GLOBALS['maca_http_requests'] );
 	$body = json_decode( $request['args']['body'], true );
 	maca_assert( 'native_article_change.v1' === ( $body['input']['contract_version'] ?? '' ) && $pending[42]['revision'] === $body['input']['source_revision'] && 1 === count( $GLOBALS['maca_article_reads'] ), 'Recovery uses the original article writer and same revision.' );
+	$refresh( $grant, array( 'article' => 'paused', 'media' => 'ready' ) );
+	$old = clone get_post( 42 );
+	unset( $GLOBALS['maca_posts'][42] );
+	$b::handle_deleted_post( 42, $old );
+	$GLOBALS['maca_http_response_queue'][] = array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'data' => array( 'run_id' => 'withdraw_one', 'status' => 'queued' ) ) ) );
+	$b::flush_buffer( 'native_article_change.v1' );
+	$request = end( $GLOBALS['maca_http_requests'] );
+	$body = json_decode( $request['args']['body'], true );
+	maca_assert( array( 42 ) === ( $body['input']['withdrawn_post_ids'] ?? null ) && array() === $body['input']['documents'] && 1 === count( $GLOBALS['maca_article_reads'] ), 'Paid pause still allows free withdrawal without reading the body.' );
 	maca_set_site_knowledge_delivery_enabled( false );
 	maca_assert( ! $b::health_snapshot()['article_delivery_enabled'], 'Local consent still wins over Cloud eligibility.' );
 	unset( $GLOBALS['maca_article_reads'], $GLOBALS['maca_article_reply'] );

@@ -596,3 +596,10 @@ secondary navigation after knowledge, expanded account/privacy panels and
 keyboard expansion of developer settings. The isolated site disables WP-Cron;
 the delay and feedback path is expected. No real Cloud connection, account
 switch, delivery, production rollout or human sign-off was tested here.
+
+
+### WordPress delivery availability (2026-12-28, local candidate)
+
+The existing Site Knowledge badge distinguishes article and media availability using the same site's signed `site_knowledge_status.v1` coverage response. `delivery_state` describes static readiness, not a grant or a guarantee of remaining funds. Missing or stale evidence is not confirmation. A legacy valid article grant remains usable without the new field; an unknown explicit article state blocks new submissions. Preserve the binding for capture, receipt checks and verified empty-body withdrawals during a paid pause. Local consent and Cloud enforcement still apply. Never issue a grant on refresh, submit a rebuild or ask the customer to run commands.
+
+Mocked PHP coverage: `behavior-site-knowledge-change-bridge.php` and `behavior-settings-page-contract.php`. No shared-site, browser or production acceptance. Deploy Cloud first, then Addon; roll back Addon first. No new local option or queue.

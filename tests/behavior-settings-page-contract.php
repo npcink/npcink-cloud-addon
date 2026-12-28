@@ -1154,6 +1154,20 @@ maca_assert(
 	'Behavior: the initial indexing bootstrap disappears once the knowledge base has been built.'
 );
 
+$GLOBALS['maca_transients'][ $status_cache_key ]['delivery_state'] = array( 'article' => 'paused', 'media' => 'unbound' );
+ob_start();
+$site_knowledge_renderer->invoke( null, Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(), Npcink_Cloud_Addon_Settings::get_settings(), true );
+$paused_html = (string) ob_get_clean();
+maca_assert( str_contains( $paused_html, 'Article updates: Paused · Media updates: Not activated' ) && ! str_contains( $paused_html, 'Automatic content updates are enabled.' ), 'A connection is not a delivery grant.' );
+unset( $GLOBALS['maca_transients'][ $status_cache_key ]['delivery_state'] );
+$previous_environment = $GLOBALS['maca_wp_environment_type'] ?? 'local';
+$GLOBALS['maca_wp_environment_type'] = 'production';
+ob_start();
+$site_knowledge_renderer->invoke( null, Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot(), Npcink_Cloud_Addon_Settings::get_settings(), true );
+$unknown_html = (string) ob_get_clean();
+maca_assert( str_contains( $unknown_html, 'Article updates: Not confirmed · Media updates: Not confirmed' ), 'Absence of status is not a rejection or a successful activation.' );
+$GLOBALS['maca_wp_environment_type'] = $previous_environment;
+
 // A Cloud sample gap is not proof that a job is running; excluded content can be absent.
 $GLOBALS['maca_transients'][ $status_cache_key ]['article_coverage'] = array( 'not_indexed_count' => 1, 'has_more' => true );
 $idle_delivery = Npcink_Cloud_Site_Knowledge_Change_Bridge::health_snapshot();
