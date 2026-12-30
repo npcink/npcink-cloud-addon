@@ -1,6 +1,7 @@
 <?php
 /**
  * CLI only, no sockets except explicit --shared loopback on a test port. php tests/managed-agent-harness.php [--stdio]
+ * --g2 [TOOLBOX] checks keyed search receipts with the fixture or a trusted checkout.
  * --shared TOOLBOX TOOLKIT [case] uses trusted local checkouts instead of tool stubs.
  * JSONL: input Toolbox start/poll; for each output {http:{method,path,headers,body}}
  * input one {status:"ok",data:...}; {result:...} or {error:...} ends the step.
@@ -8,24 +9,6 @@
  */
 declare(strict_types=1);
 
-namespace Npcink_Toolbox {
-	if ( '--shared' !== ( $argv[1] ?? '' ) ) {
-		final class Native_Article_Search {
-			public function public_matches( string $query, callable $grant ): ?array {
-				++$GLOBALS['searches'];
-				if ( ! $grant() || ! \is_wp_error( \apply_filters( 'pre_http_request', false ) ) ) {
-					throw new \RuntimeException( 'Missing offline guard' );
-				}
-				return match ( $query ) {
-					'error' => null,
-					'batch' => array( 'ids' => array( 1, 2, 3, 4 ), 'degraded' => false ),
-					'empty' => array( 'ids' => array(), 'degraded' => false ),
-					default => array( 'ids' => array( 1, 2 ), 'degraded' => true ),
-				};
-			}
-		}
-	}
-}
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	if ( '--shared' !== ( $argv[1] ?? '' ) ) {
 		final class Smart_Ask_Projection {
@@ -48,6 +31,17 @@ namespace {
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridge.php';
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-managed-agent.php';
 	$shared = '--shared' === ( $argv[1] ?? '' );
+	$g2 = '--g2' === ( $argv[1] ?? '' );
+	if ( ! $shared && ( ! $g2 || ! isset( $argv[2] ) ) ) {
+		require __DIR__ . '/managed-agent-native-fixture.php';
+	} elseif ( $g2 ) {
+		foreach ( array( 'Toolbox_Asset_Paths', 'Article_Credential_Rules', 'Native_Article_Search' ) as $file ) {
+			require_once $argv[2] . '/includes/' . $file . '.php';
+		}
+		function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload ) {
+			return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
+		}
+	}
 	if ( $shared ) {
 		$includes = $argv[2] . '/includes/';
 		require_once $includes . 'Toolbox_Asset_Paths.php';
@@ -123,6 +117,35 @@ namespace {
 		if ( 'POST' !== $method || hash_hmac( 'sha256', $canonical, str_repeat( 'T', 32 ) ) !== $headers['X-Npcink-Signature'] ) {
 			throw new RuntimeException( 'Invalid signature or route' );
 		}
+		if ( '/v1/runtime/execute' === $path && ! $GLOBALS['g2'] && ! $GLOBALS['stdio'] ) {
+			++$GLOBALS['searches'];
+			if ( 'managed-search-' . $GLOBALS['id'] !== $key || ! is_wp_error( apply_filters( 'pre_http_request', false ) ) ) {
+				throw new RuntimeException( 'Wrong search key or missing offline guard' );
+			}
+			$query = json_decode( $body, true )['input']['query'];
+			if ( 'error' === $query ) { return new WP_Error( 'http_request_failed' ); }
+			$ids = match ( $query ) { 'empty' => array(), 'batch' => array( 1, 2, 3, 4 ), default => array( 1, 2 ) };
+			array_unshift( $GLOBALS['replies'], array(
+				'status' => 'succeeded', 'run_id' => 'run_' . $GLOBALS['id'],
+				'result' => array(
+					'results' => array_map( static fn( $id ) => array( 'post_id' => $id ), $ids ),
+					'rerank' => array( 'status' => 'topic' === $query ? 'failed' : 'disabled' ),
+				),
+			) );
+		}
+		if ( $GLOBALS['g2'] ) {
+			$frame = json_decode( $body, true );
+			$action = $frame['action'] ?? 'execute';
+			$GLOBALS['events'][] = $action;
+			if ( 'execute' === $action ) {
+				if ( '/v1/runtime/execute' !== $path || ( null === $GLOBALS['expected_key'] ? ! str_starts_with( $key, 'site_knowledge_site_knowledge_search_v1_' ) : $GLOBALS['expected_key'] !== $key ) || str_contains( $body, 'managed-search-' ) || 'topic' !== $frame['input']['query'] ) {
+					throw new RuntimeException( 'Wrong signed execute' );
+				}
+				if ( 'revoke' === $GLOBALS['case'] ) { maca_set_site_knowledge_delivery_enabled( false ); }
+			} elseif ( 'submit' === $action && 'lost' === $GLOBALS['case'] ) {
+				return new WP_Error( 'http_request_failed' );
+			}
+		}
 		if ( $GLOBALS['loopback'] ) {
 			// Use the exact Addon URL and signed bytes. No redirects, proxies or external hosts.
 			$http = curl_init( $url );
@@ -168,7 +191,9 @@ namespace {
 	}
 	function last_body() { return json_decode( end( $GLOBALS['maca_http_requests'] )['args']['body'], true ); }
 	function waiting( $name, $input, $call = 'call1' ) {
-		return array( 'task_id' => $GLOBALS['id'], 'status' => 'waiting', 'calls' => array( array( 'name' => $name, 'id' => $call, 'input' => $input ) ) );
+		$tool = array( 'name' => $name, 'id' => $call, 'input' => $input );
+		if ( 'search_articles' === $name ) { $tool['search_key'] = 'managed-search-' . $GLOBALS['id']; }
+		return array( 'task_id' => $GLOBALS['id'], 'status' => 'waiting', 'calls' => array( $tool ) );
 	}
 	maca_reset_test_state();
 	$loopback = $shared && 'loopback' === ( $argv[4] ?? '' );
@@ -190,9 +215,8 @@ namespace {
 	$blog = 1;
 	$searches = 0;
 	$reads = array();
-	$routes = array( $base . '/v1/runtime/managed-agent' );
+	$routes = array( $base . '/v1/runtime/managed-agent', $base . '/v1/runtime/execute' );
 	if ( $shared ) {
-		$routes[] = $base . '/v1/runtime/execute';
 		$articles = isset( $argv[5] ) ? json_decode( $argv[5], true, 8, JSON_THROW_ON_ERROR ) : array(
 			1 => array( 'title' => '图片优化：首屏横幅', 'text' => '首屏横幅不要开启懒加载。' ),
 		);
@@ -226,6 +250,10 @@ namespace {
 	foreach ( array( $poll, $start + array( 'actor' => 'x' ), $poll + array( 'task' => 'x' ), array( 'action' => 'submit', 'results' => array() ) + $poll, array( 'task_id' => strtoupper( $id ) ) + $start ) as $bad ) {
 		maca_assert( is_wp_error( step( $bad ) ) && ! $maca_http_requests, 'Invalid client input or no local session before signing' );
 	}
+	if ( $g2 ) {
+		require __DIR__ . '/managed-agent-g2.php';
+		exit;
+	}
 	$running = array( 'task_id' => $id, 'status' => 'running' );
 	$search = waiting( 'search_articles', array( 'query' => 'topic' ) );
 	$read = waiting( 'get_article', array( 'ids' => array( 2, 1 ) ), 'call2' );
@@ -233,9 +261,9 @@ namespace {
 	$r = step( $start, $search, $running );
 	$submit = last_body();
 	$first = json_decode( $maca_http_requests[0]['args']['body'], true );
-	maca_assert( $running === $r && 2 === count( $maca_http_requests ) && 1 === $searches && preg_match( '/^[a-f0-9]{64}$/', $first['actor'] ) && $first['actor'] === $submit['actor'] && 'submit' === $submit['action'] && ! isset( $submit['task'] ) && 'First' === $submit['results'][0]['data']['matches'][0]['title'] && $submit['results'][0]['data']['degraded'], 'Signed start + one semantic search + signed submit' );
+	maca_assert( $running === $r && 3 === count( $maca_http_requests ) && 1 === $searches && preg_match( '/^[a-f0-9]{64}$/', $first['actor'] ) && $first['actor'] === $submit['actor'] && 'submit' === $submit['action'] && 'run_' . $id === $submit['results'][0]['search_run_id'] && ! isset( $submit['task'] ) && 'First' === $submit['results'][0]['data']['matches'][0]['title'] && $submit['results'][0]['data']['degraded'], 'Signed start + one semantic search + signed submit' );
 	maca_set_site_knowledge_delivery_enabled( false );
-	maca_assert( is_wp_error( step( $poll ) ) && 2 === count( $maca_http_requests ), 'Revoked consent prevents polling' );
+	maca_assert( is_wp_error( step( $poll ) ) && 3 === count( $maca_http_requests ), 'Revoked consent prevents polling' );
 	maca_set_site_knowledge_delivery_enabled( true );
 	add_option( 'npcink_ma_' . $id . '_lock', 1 );
 	maca_assert( 'managed_agent_busy' === step( $poll )->get_error_code(), 'Parallel request cannot read' );
@@ -244,14 +272,14 @@ namespace {
 	maca_assert( is_wp_error( step( $poll ) ), 'Different blog rejected' );
 	$blog = 1;
 	$maca_current_user_id = 2;
-	maca_assert( is_wp_error( step( $poll ) ) && 2 === count( $maca_http_requests ), 'Different admin rejected before signing' );
+	maca_assert( is_wp_error( step( $poll ) ) && 3 === count( $maca_http_requests ), 'Different admin rejected before signing' );
 	$maca_current_user_id = 1;
 	foreach ( array( $search, waiting( 'search_articles', array( 'query' => 'another' ), 'new' ), waiting( 'get_article', array( 'ids' => array( 3 ) ), 'other' ), waiting( 'get_article', array( 'ids' => array( 1, 1 ) ), 'other' ), waiting( 'write', array( 'query' => 'a' ) ), array( 'task_id' => 'wrong' ) + $read ) as $bad ) {
 		maca_assert( is_wp_error( step( $poll, $bad ) ) && 1 === $searches && ! $reads && 'poll' === last_body()['action'], 'Reject replay, miss, duplicate, unsupported or mismatched call' );
 	}
 	$r = step( $poll, $read, $done );
 	$rows = last_body()['results'][0]['data']['articles'];
-	maca_assert( $done === $r && array( 2, 1 ) === $reads && $reads === array_column( $rows, 'id' ) && 2000 === mb_strlen( $rows[1]['text'] ) && $rows[1]['truncated'] && ! $rows[0]['truncated'], 'All requested IDs in order, bounded Unicode text' );
+	maca_assert( $done === $r && ! array_key_exists( 'search_run_id', last_body()['results'][0] ) && array( 2, 1 ) === $reads && $reads === array_column( $rows, 'id' ) && 2000 === mb_strlen( $rows[1]['text'] ) && $rows[1]['truncated'] && ! $rows[0]['truncated'], 'All requested IDs in order, bounded Unicode text' );
 	maca_assert( is_wp_error( step( $poll, waiting( 'get_article', array( 'ids' => array( 1 ) ), 'again' ) ) ) && 2 === count( $reads ), 'Changed call ID cannot cause a repeated read' );
 	$id = md5( 'batch' );
 	$start['task_id'] = $poll['task_id'] = $running['task_id'] = $id;
@@ -270,7 +298,7 @@ namespace {
 		if ( 'empty' === $case ) {
 			maca_assert( $running === $r && array() === last_body()['results'][0]['data']['matches'], 'Empty result submitted' );
 		} elseif ( 'error' === $case ) {
-			maca_assert( is_wp_error( $r ) && 'start' === last_body()['action'], 'Unavailable search is not a miss' );
+			maca_assert( is_wp_error( $r ) && 'npcink-cloud/site-knowledge-search' === last_body()['ability_name'], 'Unavailable search is not a miss' );
 		} else {
 			$reads = array();
 			$posts[1]->post_password = 'password' === $case ? 'locked' : '';

@@ -63,7 +63,7 @@ final class Npcink_Cloud_Managed_Agent {
 					return new WP_Error( 'managed_agent_denied' );
 				}
 				$result = 'search_articles' === $call['name']
-					? self::search( $call['input']['query'], $actor )
+					? self::search( $call['input']['query'], $actor, $call['search_key'] )
 					: self::articles( $call['input']['ids'], $actor );
 				if ( null === $result ) {
 					return new WP_Error( 'managed_agent_tool_unavailable' );
@@ -71,7 +71,12 @@ final class Npcink_Cloud_Managed_Agent {
 				foreach ( $result['matches'] ?? $result['articles'] as $row ) {
 					$check[ $row['id'] ] = true;
 				}
-				$results[] = array( 'id' => $call['id'], 'data' => $result );
+				$entry = array( 'id' => $call['id'] );
+				if ( 'search_articles' === $call['name'] ) {
+					$entry['search_run_id'] = $result['search_run_id'];
+					unset( $result['search_run_id'] );
+				}
+				$results[] = $entry + array( 'data' => $result );
 			}
 			foreach ( $check as $post_id => $_ ) {
 				if ( self::actor() !== $actor || ! self::visible( $post_id ) ) {
@@ -129,7 +134,8 @@ final class Npcink_Cloud_Managed_Agent {
 		foreach ( $calls as $call ) {
 			$id = $call['id'] ?? null;
 			$input = $call['input'] ?? null;
-			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || 1 !== count( $input ) || 3 !== count( $call ) ) {
+			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || 1 !== count( $input )
+				|| ( 'search_articles' === ( $call['name'] ?? null ) ? 4 : 3 ) !== count( $call ) ) {
 				return false;
 			}
 			$keys = array( 'call:' . hash( 'sha256', $id ) );
@@ -138,7 +144,8 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( ! is_string( $query ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
 					return false;
 				}
-				if ( $state['seen'] ) {
+				if ( $state['seen'] || ! is_string( $call['search_key'] ?? null )
+					|| ! preg_match( '/\Amanaged-search-[a-f0-9]{32}\z/', $call['search_key'] ) ) {
 					return false;
 				}
 			} elseif ( 'get_article' === ( $call['name'] ?? null ) ) {
@@ -177,15 +184,63 @@ final class Npcink_Cloud_Managed_Agent {
 			&& '' === $post->post_password && is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) ? $post : null;
 	}
 
-	private static function search( string $query, string $actor ): ?array {
+	/** Request-local only: Toolbox dispatches synchronously via the existing Addon facade. */
+	private static ?array $pending = null;
+
+	public static function has_pending_search(): bool {
+		return null !== self::$pending;
+	}
+
+	/** Never accept a key from the public runtime payload. Consume the pending slot once. */
+	public static function dispatch_search( Npcink_Cloud_Runtime_Client $client, array $payload, string $trace ) {
+		if ( null === self::$pending || 'npcink-cloud/site-knowledge-search' !== ( $payload['ability_name'] ?? null )
+			|| 'site_knowledge_search.v1' !== ( $payload['contract_version'] ?? null ) ) {
+			return new WP_Error( 'managed_agent_search_denied' );
+		}
+		$slot = self::$pending;
+		self::$pending['used'] = true;
+		$input = $payload['input'] ?? null;
+		if ( $slot['used'] || $slot['actor'] !== self::actor()
+			|| $slot['query'] !== ( $input['query'] ?? null )
+			|| 'wordpress_native_articles_v1' !== ( $input['search_surface'] ?? null )
+			|| 'document' !== ( $input['result_granularity'] ?? null )
+			|| 'site_search' !== ( $input['intent'] ?? null ) || 5 !== ( $input['max_results'] ?? null ) ) {
+			return new WP_Error( 'managed_agent_search_denied' );
+		}
+		$result = $client->execute_runtime( $payload, $trace, $slot['key'] );
+		if ( is_array( $result ) && 'ok' === ( $result['status'] ?? null )
+			&& 'succeeded' === ( $result['data']['status'] ?? null ) && $slot['actor'] === self::actor() ) {
+			self::$pending['run'] = $result['data']['run_id'] ?? null;
+			self::$pending['rows'] = $result['data']['result']['results'] ?? null;
+		}
+		return $result;
+	}
+
+	/** @phpstan-impure Read the receipt populated by the synchronous Toolbox callback. */
+	private static function search_receipt(): array {
+		return array( self::$pending['run'] ?? null, self::$pending['rows'] ?? null );
+	}
+
+	private static function search( string $query, string $actor, string $key ): ?array {
 		$class = 'Npcink_Toolbox\Native_Article_Search';
 		if ( ! class_exists( $class ) ) {
 			return null;
 		}
 		$grant = static fn() => self::actor() === $actor;
-		$found = ( new $class() )->public_matches( $query, $grant );
+		if ( null !== self::$pending || sanitize_text_field( $query ) !== $query ) {
+			return null;
+		}
+		self::$pending = compact( 'query', 'actor', 'key' ) + array( 'used' => false );
+		try {
+			$found = ( new $class() )->public_matches( $query, $grant );
+			list( $run, $rows ) = self::search_receipt();
+		} finally {
+			self::$pending = null;
+		}
 		$ids = $found['ids'] ?? null;
-		if ( ! $grant() || ! is_array( $ids ) || count( $ids ) > 5 || ! is_bool( $found['degraded'] ?? null ) ) {
+		if ( ! $grant() || ! is_array( $ids ) || count( $ids ) > 5 || ! is_bool( $found['degraded'] ?? null )
+			|| ! is_string( $run ) || '' === trim( $run ) || strlen( $run ) > 191 || ! is_array( $rows )
+			|| array_column( $rows, 'post_id' ) !== $ids ) {
 			return null;
 		}
 		$matches = array();
@@ -198,7 +253,10 @@ final class Npcink_Cloud_Managed_Agent {
 				$matches[] = array( 'id' => $id, 'title' => wp_strip_all_tags( $post->post_title ) );
 			}
 		}
-		return array( 'matches' => $matches, 'degraded' => $found['degraded'] );
+		if ( count( $matches ) !== count( $rows ) ) {
+			return null;
+		}
+		return array( 'search_run_id' => $run, 'matches' => $matches, 'degraded' => $found['degraded'] );
 	}
 
 	private static function articles( array $ids, string $actor ): ?array {
