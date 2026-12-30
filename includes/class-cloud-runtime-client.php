@@ -16,6 +16,26 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 	 * Signs and dispatches requests to the Npcink Cloud runtime plane.
 	 */
 	final class Npcink_Cloud_Runtime_Client {
+		/** Only the local bridge can construct a signed submit. */
+		public static function managed_agent_step( $default = null, $request = array() ) {
+			if ( null !== $default ) {
+				return $default;
+			}
+			return Npcink_Cloud_Managed_Agent::step( $request, static function ( array $body ) {
+				$client = Npcink_Cloud_Runtime_Client_Factory::configured();
+				if ( ! $client ) {
+					return new WP_Error( 'cloud_runtime_unconfigured' );
+				}
+				$batch = match ( $body['action'] ) {
+					'poll' => wp_generate_uuid4(),
+					'submit' => wp_json_encode( array_column( $body['results'], 'id' ) ),
+					default => '',
+				};
+				$key = 'ma_' . $body['action'] . '_' . hash( 'sha256', $body['actor'] . $body['task_id'] . $batch );
+				return $client->request( 'POST', '/v1/runtime/managed-agent', $body, $key );
+			} );
+		}
+
 		private const MAX_JSON_RESPONSE_BYTES = 1048576;
 		private const MAX_DOWNLOAD_BYTES = 26214400;
 		private const MEDIA_DELIVERY_ID_PATTERN = '/^mdl_[0-9a-f]{32}$/';

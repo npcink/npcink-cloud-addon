@@ -118,6 +118,7 @@ get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
 get_run_result(string $run_id, string $trace_id = '')
 is_configured(): bool
+managed_agent_step($default = NULL, $request = [])
 manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')
@@ -880,3 +881,9 @@ Toolbox 判定类别、语境和证据充分性并生成原只读报告；不搜
 `tests/managed-agent-harness.php` is a CLI fixture, not a plugin entry point. This test-only change does not ship the managed-agent runtime. Use the paired Cloud `test_managed_agent_shared.py` on trusted **candidate** checkouts with PHP cURL, the Addon managed-agent filter/client and endpoint policy, Toolbox Smart Ask managed entry and Toolkit public article projection. A standalone checkout without the Addon candidate must fail before any request. Do not register this fixture in the release manifest.
 
 The `--shared` loopback case uses synthetic settings, a WordPress HTTP test callback and the signed Addon body. Only the two fixture paths on the local Cloud test port may receive it; no proxy, redirect, live provider or real credentials. Check both normal delivery and the emergency-stop 403. The fixture does not establish native WordPress HTTP delivery, actual Zhipu charges or WordPress review and adoption. Keep the offline guard and prior hosts until those contracts and pending receipts are verified. Rollback removes only the fixture and this note.
+
+### G1: signed WordPress HTTP API, simulated Cloud only
+
+The preceding test-only note describes #462. This Addon candidate supplies the `npcink_managed_agent_step` filter. It rejects requests unless the development pilot is explicitly enabled, WordPress is local/development, the user is an administrator with `manage_options`, and the verified connection has Site Knowledge consent. Caller inputs are `task_id`, `action` (`start` or `poll`) and `task` on start only. Only the Addon constructs tool submissions. A late `pre_http_request` guard rejects unhandled requests; this is not live dispatch. A transport failure with unconfirmed dispatch returns `managed_agent_receipt_unknown`, not a successful or empty result. Do not retry start or resubmit tools; poll the original task while local state is available. Revocation blocks delivery.
+
+With the repository Playground CLI and WordPress cache available, `bash tests/playground/managed-agent.sh` boots disposable WordPress 7.0.4 / PHP 8.2 and mocks Cloud at the Core HTTP filter. It checks signatures, default denial, HTTP 403, lost receipt, poll-only recovery and in-request revocation. No actual Cloud, provider, billing, persistent parent linkage or editor adoption is tested. To withdraw, stop new starts, reconcile pending receipts and revert this candidate; keep the prior hosts and tests.

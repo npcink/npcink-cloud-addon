@@ -1,0 +1,62 @@
+<?php
+/** Disposable Playground only. Exercise Core WP_Http with synthetic Cloud replies. */
+declare(strict_types=1);
+
+if ( ! defined( 'NPCINK_G1_FIXTURE' ) || true !== NPCINK_G1_FIXTURE || 'local' !== wp_get_environment_type() ) {
+	throw new RuntimeException( 'G1: isolated fixture required' );
+}
+$check = static function ( bool $ok, string $label ): void {
+	if ( ! $ok ) { throw new RuntimeException( 'G1: ' . $label ); }
+};
+$admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+wp_set_current_user( (int) $admin[0] );
+$base = 'http://127.0.0.1:1';
+$settings = array(
+	'base_url' => $base, 'site_id' => 'site_test', 'key_id' => 'key_test',
+	'secret' => str_repeat( 'T', 32 ), 'verified' => true, 'site_knowledge_delivery_enabled' => true,
+);
+$check( Npcink_Cloud_Addon_Settings::write_settings( $settings ), 'fixture settings' );
+$actions = array();
+$mode = 'ok';
+add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$actions, &$mode, $settings, $base, $check ) {
+	$check( false === $pre && $base . '/v1/runtime/managed-agent' === $url, 'unexpected target' );
+	$check( 'POST' === $args['method'] && 0 === $args['redirection'] && empty( $args['cookies'] ), 'unsafe request' );
+	$h = $args['headers'];
+	$canonical = implode( "\n", array( 'POST', '/v1/runtime/managed-agent', 'site_test', 'key_test', $h['X-Npcink-Timestamp'], $h['X-Npcink-Nonce'], $h['Idempotency-Key'], $h['traceparent'], hash( 'sha256', $args['body'] ) ) );
+	$check( hash_equals( hash_hmac( 'sha256', $canonical, $settings['secret'] ), $h['X-Npcink-Signature'] ), 'signature' );
+	$body = json_decode( $args['body'], true, 16, JSON_THROW_ON_ERROR );
+	$actions[] = $body['action'];
+	if ( 'lost' === $mode ) { return new WP_Error( 'http_request_failed', 'lost receipt' ); }
+	if ( 'revoke' === $mode ) {
+		$settings['site_knowledge_delivery_enabled'] = false;
+		Npcink_Cloud_Addon_Settings::write_settings( $settings );
+	}
+	$denied = 'denied' === $mode;
+	return array(
+		'headers' => array( 'content-type' => 'application/json' ),
+		'response' => array( 'code' => $denied ? 403 : 200 ),
+		'body' => wp_json_encode( $denied ? array( 'status' => 'error', 'error_code' => 'managed_agent.disabled' ) : array(
+			'status' => 'ok', 'data' => array( 'task_id' => $body['task_id'], 'status' => 'running' ),
+		) ),
+	);
+}, 10, 3 );
+$send = static function ( string $id, string $action = 'start' ) {
+	$input = array( 'task_id' => md5( $id ), 'action' => $action );
+	if ( 'start' === $action ) { $input['task'] = 'Review the fixture articles'; }
+	return apply_filters( 'npcink_managed_agent_step', null, $input );
+};
+$check( is_wp_error( $send( 'default' ) ) && ! $actions, 'disabled by default' );
+define( 'NPCINK_MANAGED_AGENT_PILOT', true );
+$check( 'running' === ( $send( 'normal' )['status'] ?? '' ), 'start' );
+$mode = 'denied';
+$check( 'cloud_managed_agent_disabled' === $send( 'blocked' )->get_error_code(), '403' );
+$mode = 'lost';
+$check( 'managed_agent_receipt_unknown' === $send( 'lost' )->get_error_code(), 'unknown' );
+$check( is_wp_error( $send( 'lost' ) ) && 3 === count( $actions ), 'no duplicate start' );
+$mode = 'ok';
+$check( 'running' === ( $send( 'lost', 'poll' )['status'] ?? '' ), 'poll only' );
+$mode = 'revoke';
+$check( 'managed_agent_denied' === $send( 'normal', 'poll' )->get_error_code(), 'discard after revocation' );
+$check( is_wp_error( $send( 'normal', 'poll' ) ) && array( 'start', 'start', 'start', 'poll', 'poll' ) === $actions, 'no dispatch after revocation' );
+$check( ! has_filter( 'pre_http_request', 'wire' ), 'no harness relay' );
+file_put_contents( '/g1-evidence/result.json', wp_json_encode( array( 'wp' => get_bloginfo( 'version' ), 'actions' => $actions, 'passed' => true ) ) );

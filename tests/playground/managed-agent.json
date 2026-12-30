@@ -1,0 +1,7 @@
+{
+  "steps": [
+    {"step":"defineWpConfigConsts","consts":{"WP_ENVIRONMENT_TYPE":"local","NPCINK_G1_FIXTURE":true}},
+    {"step":"activatePlugin","pluginPath":"/wordpress/wp-content/plugins/npcink-cloud-addon/npcink-cloud-addon.php"},
+    {"step":"runPHP","code":"<?php require '/wordpress/wp-load.php'; require WP_PLUGIN_DIR . '/npcink-cloud-addon/tests/playground/managed-agent.php';"}
+  ]
+}

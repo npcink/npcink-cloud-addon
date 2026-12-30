@@ -1,0 +1,222 @@
+<?php
+/** Offline development bridge. Cloud owns the task; never persist results or prompts. */
+declare(strict_types=1);
+
+defined( 'ABSPATH' ) || exit;
+
+final class Npcink_Cloud_Managed_Agent {
+	/** @phpstan-impure Recheck identity, connection and consent across each external call. */
+	private static function actor(): string {
+		if ( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ) || true !== NPCINK_MANAGED_AGENT_PILOT
+			|| ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
+			|| get_current_user_id() < 1 || ! current_user_can( 'manage_options' )
+			|| ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) {
+			return '';
+		}
+		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+		return hash_hmac( 'sha256', "managed-agent:$scope:" . get_current_blog_id() . ':' . get_current_user_id(), wp_salt() );
+	}
+
+	public static function step( $request, callable $send ) {
+		$actor = self::actor();
+		if ( '' === $actor ) {
+			return new WP_Error( 'managed_agent_denied' );
+		}
+		$id = $request['task_id'] ?? null;
+		$action = $request['action'] ?? null;
+		if ( ! is_array( $request ) || ! is_string( $id ) || ! preg_match( '/\A[a-f0-9]{32}\z/', $id )
+			|| ! in_array( $action, array( 'start', 'poll' ), true )
+			|| ( 'start' === $action ? ( 3 !== count( $request ) || ! is_string( $request['task'] ?? null ) || '' === trim( $request['task'] ) ) : 2 !== count( $request ) ) ) {
+			return new WP_Error( 'managed_agent_invalid' );
+		}
+		$key = 'npcink_ma_' . $id;
+		$lock = $key . '_lock';
+		if ( ! add_option( $lock, 1, '', false ) ) {
+			return new WP_Error( 'managed_agent_busy' );
+		}
+		// No live model, search or body HTTP. Only an injected response may proceed.
+		$offline = static fn( $pre ) => false === $pre ? new WP_Error( 'managed_agent_offline' ) : $pre;
+		add_filter( 'pre_http_request', $offline, PHP_INT_MAX );
+		try {
+			$state = get_transient( $key );
+			if ( 'start' === $action && false === $state ) {
+				$state = array( 'actor' => $actor, 'hits' => array(), 'seen' => array() );
+				if ( ! set_transient( $key, $state, 900 ) ) {
+					return new WP_Error( 'managed_agent_storage' );
+				}
+			} elseif ( 'poll' !== $action || ( $state['actor'] ?? null ) !== $actor ) {
+				return new WP_Error( 'managed_agent_session' );
+			}
+			$request['actor'] = $actor;
+			$data = self::exchange( $send, $request );
+			if ( is_wp_error( $data ) || 'waiting' !== $data['status'] ) {
+				return $data;
+			}
+			$calls = $data['calls'];
+			if ( ! self::reserve( $calls, $state ) || ! set_transient( $key, $state, 900 ) ) {
+				return new WP_Error( 'managed_agent_call_rejected' );
+			}
+			$results = array();
+			$check = array();
+			foreach ( $calls as $call ) {
+				if ( self::actor() !== $actor ) {
+					return new WP_Error( 'managed_agent_denied' );
+				}
+				$result = 'search_articles' === $call['name']
+					? self::search( $call['input']['query'], $actor )
+					: self::articles( $call['input']['ids'], $actor );
+				if ( null === $result ) {
+					return new WP_Error( 'managed_agent_tool_unavailable' );
+				}
+				foreach ( $result['matches'] ?? $result['articles'] as $row ) {
+					$check[ $row['id'] ] = true;
+				}
+				$results[] = array( 'id' => $call['id'], 'data' => $result );
+			}
+			foreach ( $check as $post_id => $_ ) {
+				if ( self::actor() !== $actor || ! self::visible( $post_id ) ) {
+					return new WP_Error( 'managed_agent_denied' );
+				}
+			}
+			if ( array_diff_key( $check, $state['hits'] ) ) {
+				$state['hits'] += $check;
+				if ( ! set_transient( $key, $state, 900 ) ) {
+					return new WP_Error( 'managed_agent_storage' );
+				}
+			}
+			// At most one tool batch per browser step. Poll for the next batch.
+			$data = self::exchange( $send, compact( 'actor', 'results' ) + array( 'task_id' => $id, 'action' => 'submit' ) );
+			if ( ! is_wp_error( $data ) ) {
+				unset( $data['calls'] );
+			}
+			return $data;
+		} finally {
+			remove_filter( 'pre_http_request', $offline, PHP_INT_MAX );
+			delete_option( $lock );
+		}
+	}
+
+	private static function exchange( callable $send, array $body ) {
+		if ( self::actor() !== $body['actor'] ) {
+			return new WP_Error( 'managed_agent_denied' );
+		}
+		$reply = $send( $body );
+		if ( self::actor() !== $body['actor'] ) {
+			return new WP_Error( 'managed_agent_denied' );
+		}
+		if ( is_wp_error( $reply ) ) {
+			$error = $reply->get_error_data();
+			if ( ! empty( $error['dispatch_unconfirmed'] ) ) {
+				return new WP_Error( 'managed_agent_receipt_unknown' );
+			}
+			return new WP_Error( $reply->get_error_code() );
+		}
+		$data = $reply['data'] ?? null;
+		if ( 'ok' !== ( $reply['status'] ?? null ) || ! is_array( $data ) || $body['task_id'] !== ( $data['task_id'] ?? null )
+			|| ! in_array( $data['status'] ?? null, array( 'running', 'waiting', 'succeeded', 'failed' ), true )
+			|| ( 'waiting' === $data['status'] ? ! is_array( $data['calls'] ?? null ) || ! $data['calls'] : array_key_exists( 'calls', $data ) )
+			|| ! is_string( $data['answer'] ?? '' ) || ! is_string( $data['code'] ?? '' ) ) {
+			return new WP_Error( 'managed_agent_response' );
+		}
+		return array_intersect_key( $data, array_flip( array( 'task_id', 'status', 'calls', 'answer', 'code' ) ) );
+	}
+
+	/** Reserve the entire batch before any reads. Unknown submit outcomes never trigger rereads. */
+	private static function reserve( array $calls, array &$state ): bool {
+		if ( 1 !== count( $calls ) || array_values( $calls ) !== $calls ) {
+			return false;
+		}
+		foreach ( $calls as $call ) {
+			$id = $call['id'] ?? null;
+			$input = $call['input'] ?? null;
+			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || 1 !== count( $input ) || 3 !== count( $call ) ) {
+				return false;
+			}
+			$keys = array( 'call:' . hash( 'sha256', $id ) );
+			if ( 'search_articles' === ( $call['name'] ?? null ) ) {
+				$query = $input['query'] ?? null;
+				if ( ! is_string( $query ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
+					return false;
+				}
+				if ( $state['seen'] ) {
+					return false;
+				}
+			} elseif ( 'get_article' === ( $call['name'] ?? null ) ) {
+				$ids = $input['ids'] ?? null;
+				if ( ! is_array( $ids ) || ! $ids || count( $ids ) > 3 || array_values( $ids ) !== $ids ) {
+					return false;
+				}
+				// A previous batch reserves the whole read, including unconfirmed results.
+				foreach ( array_keys( $state['seen'] ) as $marker ) {
+					if ( str_starts_with( $marker, 'post:' ) ) {
+						return false;
+					}
+				}
+				foreach ( $ids as $post_id ) {
+					if ( ! is_int( $post_id ) || ! isset( $state['hits'][ $post_id ] ) ) {
+						return false;
+					}
+					$keys[] = 'post:' . $post_id;
+				}
+			} else {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				if ( isset( $state['seen'][ $key ] ) ) {
+					return false;
+				}
+				$state['seen'][ $key ] = true;
+			}
+		}
+		return true;
+	}
+
+	private static function visible( int $id ): ?WP_Post {
+		$post = get_post( $id );
+		return $post instanceof WP_Post && 'post' === $post->post_type && 'publish' === $post->post_status
+			&& '' === $post->post_password && is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) ? $post : null;
+	}
+
+	private static function search( string $query, string $actor ): ?array {
+		$class = 'Npcink_Toolbox\Native_Article_Search';
+		if ( ! class_exists( $class ) ) {
+			return null;
+		}
+		$grant = static fn() => self::actor() === $actor;
+		$found = ( new $class() )->public_matches( $query, $grant );
+		$ids = $found['ids'] ?? null;
+		if ( ! $grant() || ! is_array( $ids ) || count( $ids ) > 5 || ! is_bool( $found['degraded'] ?? null ) ) {
+			return null;
+		}
+		$matches = array();
+		foreach ( $ids as $id ) {
+			if ( ! is_int( $id ) || $id < 1 || ! $grant() ) {
+				return null;
+			}
+			$post = self::visible( $id );
+			if ( $post ) {
+				$matches[] = array( 'id' => $id, 'title' => wp_strip_all_tags( $post->post_title ) );
+			}
+		}
+		return array( 'matches' => $matches, 'degraded' => $found['degraded'] );
+	}
+
+	private static function articles( array $ids, string $actor ): ?array {
+		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_text' );
+		if ( ! is_callable( $read ) || ! function_exists( 'mb_substr' ) ) {
+			return null;
+		}
+		$articles = array();
+		foreach ( $ids as $id ) {
+			if ( self::actor() !== $actor || ! self::visible( $id ) ) {
+				return null;
+			}
+			$text = $read( $id );
+			if ( ! is_string( $text ) || '' === trim( $text ) || self::actor() !== $actor ) {
+				return null;
+			}
+			$articles[] = array( 'id' => $id, 'text' => mb_substr( $text, 0, 2000, 'UTF-8' ), 'truncated' => mb_strlen( $text, 'UTF-8' ) > 2000 );
+		}
+		return array( 'articles' => $articles );
+	}
+}
