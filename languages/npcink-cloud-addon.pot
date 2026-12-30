@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-28T07:16:07+00:00\n"
+"POT-Creation-Date: 2026-12-30T03:21:19+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -102,82 +102,82 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:247
+#: includes/class-cloud-addon-settings.php:256
 msgid "Not connected"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:248
+#: includes/class-cloud-addon-settings.php:257
 #: includes/class-cloud-settings-page.php:1085
 #: includes/class-cloud-settings-page.php:1176
 msgid "This site is not connected yet."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:260
+#: includes/class-cloud-addon-settings.php:269
 msgid "Site connected"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:261
+#: includes/class-cloud-addon-settings.php:270
 msgid "This site is connected to Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:273
+#: includes/class-cloud-addon-settings.php:282
 #: includes/class-cloud-runtime-diagnostics.php:86
 msgid "This site needs to be turned on in Npcink Cloud"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:274
+#: includes/class-cloud-addon-settings.php:283
 msgid "Open Npcink Cloud, turn this site on, then come back here."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:285
+#: includes/class-cloud-addon-settings.php:294
 msgid "The connection has a problem"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:285
+#: includes/class-cloud-addon-settings.php:294
 msgid "Connection not finished"
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:286
+#: includes/class-cloud-addon-settings.php:295
 #: includes/class-cloud-settings-page.php:1089
 msgid "The connection needs attention."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:286
+#: includes/class-cloud-addon-settings.php:295
 msgid "Click Reconnect to finish connecting in Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:310
+#: includes/class-cloud-addon-settings.php:319
 #: includes/class-cloud-settings-actions.php:314
 #: includes/class-cloud-settings-actions.php:475
 msgid "The service address must start with https://."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:316
+#: includes/class-cloud-addon-settings.php:325
 msgid "Enter a recovery code for the new service address."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:540
+#: includes/class-cloud-addon-settings.php:549
 msgid "Cloud verification completed, but the verified state could not be stored securely."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:756
+#: includes/class-cloud-addon-settings.php:765
 #: includes/class-cloud-credential-store.php:197
 msgid "Cloud credentials could not be stored or read securely. Reconnect this site after checking the WordPress security salts."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:787
+#: includes/class-cloud-addon-settings.php:796
 msgid "This recovery code is not valid. Reconnect this site in Npcink Cloud to get a new one."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:795
+#: includes/class-cloud-addon-settings.php:804
 msgid "Cloud API Key could not be decoded."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:803
+#: includes/class-cloud-addon-settings.php:812
 msgid "Cloud API Key format is invalid. Use a key issued by Npcink Cloud."
 msgstr ""
 
-#: includes/class-cloud-addon-settings.php:814
+#: includes/class-cloud-addon-settings.php:823
 msgid "Cloud API Key wrapper is missing required signing data."
 msgstr ""
 
@@ -297,22 +297,22 @@ msgid "The AI request did not succeed. If it keeps failing, send feedback to sup
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:36
-#: includes/class-cloud-wordpress-ai-connector.php:850
+#: includes/class-cloud-wordpress-ai-connector.php:853
 msgid "There are not enough AI credits for this task."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:38
-#: includes/class-cloud-wordpress-ai-connector.php:848
+#: includes/class-cloud-wordpress-ai-connector.php:851
 msgid "The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:39
-#: includes/class-cloud-wordpress-ai-connector.php:851
+#: includes/class-cloud-wordpress-ai-connector.php:854
 msgid "This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:40
-#: includes/class-cloud-wordpress-ai-connector.php:852
+#: includes/class-cloud-wordpress-ai-connector.php:855
 msgid "This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again."
 msgstr ""
 
@@ -322,37 +322,37 @@ msgid "Open plans and credits (new tab)"
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:42
-#: includes/class-cloud-wordpress-ai-connector.php:849
+#: includes/class-cloud-wordpress-ai-connector.php:852
 msgid "This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:43
-#: includes/class-cloud-wordpress-ai-connector.php:847
+#: includes/class-cloud-wordpress-ai-connector.php:850
 msgid "Npcink Cloud could not be reached from this site. Please try again in a moment."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:44
-#: includes/class-cloud-wordpress-ai-connector.php:854
+#: includes/class-cloud-wordpress-ai-connector.php:857
 msgid "Npcink Cloud is temporarily unavailable. Try again in a few minutes."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:45
-#: includes/class-cloud-wordpress-ai-connector.php:834
+#: includes/class-cloud-wordpress-ai-connector.php:837
 msgid "Npcink Cloud did not return usable output for this request. Please try again."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:46
-#: includes/class-cloud-wordpress-ai-connector.php:836
+#: includes/class-cloud-wordpress-ai-connector.php:839
 msgid "Npcink Cloud returned an unexpected image result. Please try again."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:47
-#: includes/class-cloud-wordpress-ai-connector.php:838
+#: includes/class-cloud-wordpress-ai-connector.php:841
 msgid "The generated image could not be verified for safe delivery. Please try again."
 msgstr ""
 
 #: includes/class-cloud-editor-error-actions.php:48
-#: includes/class-cloud-wordpress-ai-connector.php:839
+#: includes/class-cloud-wordpress-ai-connector.php:842
 msgid "Npcink Cloud could not confirm delivery of the generated image. Please try again."
 msgstr ""
 
@@ -2251,7 +2251,7 @@ msgid "Public source collection is incomplete; retry without withdrawing existin
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-change-bridge.php:1707
-#: includes/class-cloud-wordpress-ai-connector.php:842
+#: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr ""
 
@@ -2339,71 +2339,71 @@ msgstr ""
 msgid "Npcink Cloud is pending connector approval. Ask a site administrator to approve it under Tools > Connector Approvals."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:430
+#: includes/class-cloud-wordpress-ai-connector.php:419
 msgid "Use Npcink Cloud models with WordPress AI."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:475
+#: includes/class-cloud-wordpress-ai-connector.php:464
 msgid "The AI request did not succeed. If it keeps failing, ask your site administrator to send feedback to support with what you were trying to do."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:477
+#: includes/class-cloud-wordpress-ai-connector.php:466
 msgid "The AI request did not succeed. Send feedback to support with what you were trying to do; no technical diagnosis is required."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:828
+#: includes/class-cloud-wordpress-ai-connector.php:831
 msgid "This request is not supported by the Npcink Cloud AI connection yet."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:829
+#: includes/class-cloud-wordpress-ai-connector.php:832
 msgid "The Npcink Cloud AI connection does not support conversation history for this request."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:830
+#: includes/class-cloud-wordpress-ai-connector.php:833
 msgid "The Npcink Cloud AI connection does not support tool calls or web search."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:831
+#: includes/class-cloud-wordpress-ai-connector.php:834
 msgid "The Npcink Cloud AI connection needs text input for this request."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:832
+#: includes/class-cloud-wordpress-ai-connector.php:835
 msgid "Image-to-image refinement is not supported by the Npcink Cloud AI connection yet."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:833
+#: includes/class-cloud-wordpress-ai-connector.php:836
 msgid "This AI feature is not currently available through the Npcink Cloud connection."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:835
+#: includes/class-cloud-wordpress-ai-connector.php:838
 msgid "Npcink Cloud is still processing this request. Wait a moment and try again later to avoid a duplicate run."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:837
+#: includes/class-cloud-wordpress-ai-connector.php:840
 msgid "The generated image previews are too large to show. Try generating fewer images at once."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:840
+#: includes/class-cloud-wordpress-ai-connector.php:843
 msgid "The generated image is no longer available. Please generate it again."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:843
+#: includes/class-cloud-wordpress-ai-connector.php:846
 msgid "This text input exceeds 50,000 characters, including formatting. Retry with shorter input or select a smaller section; you do not need to delete the original article."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:844
+#: includes/class-cloud-wordpress-ai-connector.php:847
 msgid "The AI result is incomplete or exceeds the output limit. The original article is unchanged. Select a smaller section or choose a model with enough output capacity, then try again."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:845
+#: includes/class-cloud-wordpress-ai-connector.php:848
 msgid "The selected model cannot fit this input and the requested output. Use shorter input or choose a model with a larger context window in Npcink Cloud > AI resources, then try again."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:846
+#: includes/class-cloud-wordpress-ai-connector.php:849
 msgid "The AI instructions exceed 12,000 characters. Shorten the custom instructions for this feature, then try again."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-connector.php:853
+#: includes/class-cloud-wordpress-ai-connector.php:856
 msgid "Too many AI requests right now. Wait a minute, then try again."
 msgstr ""
 
@@ -2423,41 +2423,47 @@ msgstr ""
 msgid "The AI result is not available yet. Wait a moment, then try again with the same input to check the original request."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:377
-#: includes/class-cloud-wordpress-ai-workspace-model.php:378
-#: includes/class-cloud-wordpress-ai-workspace-model.php:428
+#: includes/class-cloud-wordpress-ai-workspace-model.php:595
+#: includes/class-cloud-wordpress-ai-workspace-model.php:596
+#: includes/class-cloud-wordpress-ai-workspace-model.php:686
+#: includes/class-cloud-wordpress-ai-workspace-model.php:721
+#: includes/class-cloud-wordpress-ai-workspace-model.php:726
+#: includes/class-cloud-wordpress-ai-workspace-model.php:729
+#: includes/class-cloud-wordpress-ai-workspace-model.php:735
 msgid "Workspace read-only request is not supported."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:402
-#: includes/class-cloud-wordpress-ai-workspace-model.php:406
-#: includes/class-cloud-wordpress-ai-workspace-model.php:425
+#: includes/class-cloud-wordpress-ai-workspace-model.php:648
+#: includes/class-cloud-wordpress-ai-workspace-model.php:652
+#: includes/class-cloud-wordpress-ai-workspace-model.php:683
 msgid "Workspace history is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:409
+#: includes/class-cloud-wordpress-ai-workspace-model.php:655
 msgid "Workspace function call is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:410
-#: includes/class-cloud-wordpress-ai-workspace-model.php:413
+#: includes/class-cloud-wordpress-ai-workspace-model.php:656
+#: includes/class-cloud-wordpress-ai-workspace-model.php:668
+#: includes/class-cloud-wordpress-ai-workspace-model.php:705
+#: includes/class-cloud-wordpress-ai-workspace-model.php:708
 msgid "Workspace function response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:419
+#: includes/class-cloud-wordpress-ai-workspace-model.php:677
 msgid "Workspace history contains unsupported output."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:421
+#: includes/class-cloud-wordpress-ai-workspace-model.php:679
 msgid "Workspace history contains an empty message."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:448
-#: includes/class-cloud-wordpress-ai-workspace-model.php:456
-#: includes/class-cloud-wordpress-ai-workspace-model.php:460
+#: includes/class-cloud-wordpress-ai-workspace-model.php:741
+#: includes/class-cloud-wordpress-ai-workspace-model.php:749
+#: includes/class-cloud-wordpress-ai-workspace-model.php:753
 msgid "Workspace function call response is invalid."
 msgstr ""
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:470
+#: includes/class-cloud-wordpress-ai-workspace-model.php:763
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr ""

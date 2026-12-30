@@ -75,24 +75,24 @@ msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 msgid "Settings"
 msgstr "设置"
 
-#: includes/class-cloud-addon-settings.php:540
+#: includes/class-cloud-addon-settings.php:549
 msgid "Cloud verification completed, but the verified state could not be stored securely."
 msgstr "Cloud 验证已完成，但无法安全存储已验证状态。"
 
-#: includes/class-cloud-addon-settings.php:756
+#: includes/class-cloud-addon-settings.php:765
 #: includes/class-cloud-credential-store.php:197
 msgid "Cloud credentials could not be stored or read securely. Reconnect this site after checking the WordPress security salts."
 msgstr "无法安全存储或读取 Cloud 凭据。请检查 WordPress 安全盐后重新连接此站点。"
 
-#: includes/class-cloud-addon-settings.php:795
+#: includes/class-cloud-addon-settings.php:804
 msgid "Cloud API Key could not be decoded."
 msgstr "无法解码 Cloud API 密钥。"
 
-#: includes/class-cloud-addon-settings.php:803
+#: includes/class-cloud-addon-settings.php:812
 msgid "Cloud API Key format is invalid. Use a key issued by Npcink Cloud."
 msgstr "Cloud API 密钥格式无效。请使用 Npcink Cloud 签发的密钥。"
 
-#: includes/class-cloud-addon-settings.php:814
+#: includes/class-cloud-addon-settings.php:823
 msgid "Cloud API Key wrapper is missing required signing data."
 msgstr "Cloud API 密钥封装缺少必需的签名数据。"
 
@@ -1246,7 +1246,7 @@ msgstr "无法编码站点知识库运行时 payload。"
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr "站点知识库运行时 payload 超过传输大小限制。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:430
+#: includes/class-cloud-wordpress-ai-connector.php:419
 msgid "Use Npcink Cloud models with WordPress AI."
 msgstr "为 WordPress AI 提供 Npcink Cloud 模型。"
 
@@ -1328,70 +1328,70 @@ msgstr "不再显示"
 msgid "Cloud Addon settings are not verified. Monitoring uploads resume after the connection is verified again."
 msgstr "Cloud Addon 设置尚未通过验证。连接重新验证通过后，将自动恢复监控数据上传。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:828
+#: includes/class-cloud-wordpress-ai-connector.php:831
 msgid "This request is not supported by the Npcink Cloud AI connection yet."
 msgstr "Npcink Cloud AI 连接暂不支持该请求。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:829
+#: includes/class-cloud-wordpress-ai-connector.php:832
 msgid "The Npcink Cloud AI connection does not support conversation history for this request."
 msgstr "Npcink Cloud AI 连接不支持在此请求中使用对话历史。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:830
+#: includes/class-cloud-wordpress-ai-connector.php:833
 msgid "The Npcink Cloud AI connection does not support tool calls or web search."
 msgstr "Npcink Cloud AI 连接不支持工具调用或网页搜索。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:831
+#: includes/class-cloud-wordpress-ai-connector.php:834
 msgid "The Npcink Cloud AI connection needs text input for this request."
 msgstr "此请求需要为 Npcink Cloud AI 连接提供文本输入。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:832
+#: includes/class-cloud-wordpress-ai-connector.php:835
 msgid "Image-to-image refinement is not supported by the Npcink Cloud AI connection yet."
 msgstr "Npcink Cloud AI 连接暂不支持图生图细化。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:833
+#: includes/class-cloud-wordpress-ai-connector.php:836
 msgid "This AI feature is not currently available through the Npcink Cloud connection."
 msgstr "该 AI 功能当前无法通过 Npcink Cloud 连接使用。"
 
 #: includes/class-cloud-editor-error-actions.php:45
-#: includes/class-cloud-wordpress-ai-connector.php:834
+#: includes/class-cloud-wordpress-ai-connector.php:837
 msgid "Npcink Cloud did not return usable output for this request. Please try again."
 msgstr "Npcink Cloud 未返回可用的结果，请重试。"
 
 #: includes/class-cloud-editor-error-actions.php:46
-#: includes/class-cloud-wordpress-ai-connector.php:836
+#: includes/class-cloud-wordpress-ai-connector.php:839
 msgid "Npcink Cloud returned an unexpected image result. Please try again."
 msgstr "Npcink Cloud 返回了异常的图片结果，请重试。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:837
+#: includes/class-cloud-wordpress-ai-connector.php:840
 msgid "The generated image previews are too large to show. Try generating fewer images at once."
 msgstr "生成的图片预览过大，无法显示。请尝试一次生成更少的图片。"
 
 #: includes/class-cloud-editor-error-actions.php:47
-#: includes/class-cloud-wordpress-ai-connector.php:838
+#: includes/class-cloud-wordpress-ai-connector.php:841
 msgid "The generated image could not be verified for safe delivery. Please try again."
 msgstr "生成的图片未能通过安全投递校验，请重试。"
 
 #: includes/class-cloud-editor-error-actions.php:48
-#: includes/class-cloud-wordpress-ai-connector.php:839
+#: includes/class-cloud-wordpress-ai-connector.php:842
 msgid "Npcink Cloud could not confirm delivery of the generated image. Please try again."
 msgstr "Npcink Cloud 未能确认图片已投递，请重试。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:840
+#: includes/class-cloud-wordpress-ai-connector.php:843
 msgid "The generated image is no longer available. Please generate it again."
 msgstr "生成的图片已失效，请重新生成。"
 
 #: includes/class-cloud-editor-error-actions.php:43
-#: includes/class-cloud-wordpress-ai-connector.php:847
+#: includes/class-cloud-wordpress-ai-connector.php:850
 msgid "Npcink Cloud could not be reached from this site. Please try again in a moment."
 msgstr "本站点暂时无法连接 Npcink Cloud，请稍后重试。"
 
 #: includes/class-cloud-editor-error-actions.php:38
-#: includes/class-cloud-wordpress-ai-connector.php:848
+#: includes/class-cloud-wordpress-ai-connector.php:851
 msgid "The Npcink Cloud connection is no longer authorized. Please reconnect the site from the Cloud Addon settings page."
 msgstr "Npcink Cloud 连接的授权已失效。请在 Cloud Addon 设置页面重新连接站点。"
 
 #: includes/class-cloud-editor-error-actions.php:42
-#: includes/class-cloud-wordpress-ai-connector.php:849
+#: includes/class-cloud-wordpress-ai-connector.php:852
 msgid "This request reached a Npcink Cloud limit. Please wait a moment and try again, or review the plan usage in Cloud."
 msgstr "该请求已达到 Npcink Cloud 的限额。请稍后重试，或在 Cloud 中查看套餐用量。"
 
@@ -1403,7 +1403,7 @@ msgstr "媒体上传描述符的直接字节源必须是字符串。"
 msgid "Allow WordPress AI to use Npcink Cloud. Enabled by default while this site stays connected."
 msgstr "允许 WordPress AI 使用 Npcink Cloud。站点保持连接期间默认启用。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:835
+#: includes/class-cloud-wordpress-ai-connector.php:838
 msgid "Npcink Cloud is still processing this request. Wait a moment and try again later to avoid a duplicate run."
 msgstr "Npcink Cloud 仍在处理此请求。请稍候再试，以免重复执行产生额外消耗。"
 
@@ -1546,11 +1546,11 @@ msgstr "当前连接"
 msgid "More information"
 msgstr "更多信息"
 
-#: includes/class-cloud-addon-settings.php:285
+#: includes/class-cloud-addon-settings.php:294
 msgid "Connection not finished"
 msgstr "连接还没完成"
 
-#: includes/class-cloud-addon-settings.php:286
+#: includes/class-cloud-addon-settings.php:295
 msgid "Click Reconnect to finish connecting in Npcink Cloud."
 msgstr "点「重新连接」，在 Npcink Cloud 中完成连接。"
 
@@ -1571,11 +1571,11 @@ msgstr "重新检查"
 msgid "Connect this site to Npcink Cloud to use AI features."
 msgstr "把此站点连接到 Npcink Cloud，即可使用 AI 功能。"
 
-#: includes/class-cloud-addon-settings.php:247
+#: includes/class-cloud-addon-settings.php:256
 msgid "Not connected"
 msgstr "未连接"
 
-#: includes/class-cloud-addon-settings.php:248
+#: includes/class-cloud-addon-settings.php:257
 #: includes/class-cloud-settings-page.php:1085
 #: includes/class-cloud-settings-page.php:1176
 msgid "This site is not connected yet."
@@ -1635,24 +1635,24 @@ msgstr "要更换账号吗？此站点会先断开，然后打开 Npcink Cloud �
 msgid "I understand this site will be disconnected first."
 msgstr "我知道此站点会先断开。"
 
-#: includes/class-cloud-addon-settings.php:260
+#: includes/class-cloud-addon-settings.php:269
 msgid "Site connected"
 msgstr "已连接"
 
-#: includes/class-cloud-addon-settings.php:261
+#: includes/class-cloud-addon-settings.php:270
 msgid "This site is connected to Npcink Cloud."
 msgstr "此站点已连接到 Npcink Cloud。"
 
-#: includes/class-cloud-addon-settings.php:273
+#: includes/class-cloud-addon-settings.php:282
 #: includes/class-cloud-runtime-diagnostics.php:86
 msgid "This site needs to be turned on in Npcink Cloud"
 msgstr "需要在 Npcink Cloud 中启用此站点"
 
-#: includes/class-cloud-addon-settings.php:274
+#: includes/class-cloud-addon-settings.php:283
 msgid "Open Npcink Cloud, turn this site on, then come back here."
 msgstr "打开 Npcink Cloud 启用此站点，然后回到这里。"
 
-#: includes/class-cloud-addon-settings.php:285
+#: includes/class-cloud-addon-settings.php:294
 msgid "The connection has a problem"
 msgstr "连接出现问题"
 
@@ -1688,13 +1688,13 @@ msgstr "更换账号、断开或手动连接"
 msgid "Connects this site to Npcink Cloud to use AI features."
 msgstr "把此站点连接到 Npcink Cloud，使用 AI 功能。"
 
-#: includes/class-cloud-addon-settings.php:310
+#: includes/class-cloud-addon-settings.php:319
 #: includes/class-cloud-settings-actions.php:314
 #: includes/class-cloud-settings-actions.php:475
 msgid "The service address must start with https://."
 msgstr "服务地址必须以 https:// 开头。"
 
-#: includes/class-cloud-addon-settings.php:787
+#: includes/class-cloud-addon-settings.php:796
 msgid "This recovery code is not valid. Reconnect this site in Npcink Cloud to get a new one."
 msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新的恢复码。"
 
@@ -1915,26 +1915,26 @@ msgid "Top up on Npcink Cloud"
 msgstr "去 Npcink Cloud 充值"
 
 #: includes/class-cloud-editor-error-actions.php:36
-#: includes/class-cloud-wordpress-ai-connector.php:850
+#: includes/class-cloud-wordpress-ai-connector.php:853
 msgid "There are not enough AI credits for this task."
 msgstr "可用 AI 积分不足以完成本次任务。"
 
 #: includes/class-cloud-editor-error-actions.php:39
-#: includes/class-cloud-wordpress-ai-connector.php:851
+#: includes/class-cloud-wordpress-ai-connector.php:854
 msgid "This site is no longer connected to Npcink Cloud. Reconnect it on the Npcink AI > Cloud Addon page, then try again."
 msgstr "此站点已与 Npcink Cloud 断开。请在“Npcink AI > 云端扩展”页面重新连接后再试。"
 
 #: includes/class-cloud-editor-error-actions.php:40
-#: includes/class-cloud-wordpress-ai-connector.php:852
+#: includes/class-cloud-wordpress-ai-connector.php:855
 msgid "This site is turned off in Npcink Cloud. Turn it on in Npcink Cloud, then try again."
 msgstr "此站点在 Npcink Cloud 中已停用。请在 Npcink Cloud 中启用后再试。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:853
+#: includes/class-cloud-wordpress-ai-connector.php:856
 msgid "Too many AI requests right now. Wait a minute, then try again."
 msgstr "AI 请求太频繁了。请等一分钟后再试。"
 
 #: includes/class-cloud-editor-error-actions.php:44
-#: includes/class-cloud-wordpress-ai-connector.php:854
+#: includes/class-cloud-wordpress-ai-connector.php:857
 msgid "Npcink Cloud is temporarily unavailable. Try again in a few minutes."
 msgstr "Npcink Cloud 暂时不可用。请过几分钟再试。"
 
@@ -2113,23 +2113,23 @@ msgid "Open plans and credits (new tab)"
 msgstr "查看套餐与积分（新标签页）"
 
 #: includes/class-cloud-site-knowledge-change-bridge.php:1707
-#: includes/class-cloud-wordpress-ai-connector.php:842
+#: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr "本次 AI 输入超过大小限制（含格式和提示词）。请使用精简内容或分段处理后重试，无需删除原文。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:843
+#: includes/class-cloud-wordpress-ai-connector.php:846
 msgid "This text input exceeds 50,000 characters, including formatting. Retry with shorter input or select a smaller section; you do not need to delete the original article."
 msgstr "本次文字输入超过 50,000 个字符（含格式标记）。请使用精简内容或选取较小段落后重试，无需删除原文。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:845
+#: includes/class-cloud-wordpress-ai-connector.php:848
 msgid "The selected model cannot fit this input and the requested output. Use shorter input or choose a model with a larger context window in Npcink Cloud > AI resources, then try again."
 msgstr "当前模型无法容纳本次输入和所需输出。请精简输入，或前往 Npcink Cloud > AI 资源选择上下文容量更大的模型后重试。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:846
+#: includes/class-cloud-wordpress-ai-connector.php:849
 msgid "The AI instructions exceed 12,000 characters. Shorten the custom instructions for this feature, then try again."
 msgstr "AI 提示词超过 12,000 个字符。请精简此功能的自定义提示词后重试。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:844
+#: includes/class-cloud-wordpress-ai-connector.php:847
 msgid "The AI result is incomplete or exceeds the output limit. The original article is unchanged. Select a smaller section or choose a model with enough output capacity, then try again."
 msgstr "AI 结果未完成或超过输出上限，原文章未被修改。请选择较小段落，或选择输出容量足够的模型后重试。"
 
@@ -2219,42 +2219,48 @@ msgstr "只读工作区请求必须包含受限的消息和工具。"
 msgid "Workspace read-only history or tool count exceeds the transport limit."
 msgstr "只读工作区历史记录或工具数量超过传输限制。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:377
-#: includes/class-cloud-wordpress-ai-workspace-model.php:378
-#: includes/class-cloud-wordpress-ai-workspace-model.php:428
+#: includes/class-cloud-wordpress-ai-workspace-model.php:595
+#: includes/class-cloud-wordpress-ai-workspace-model.php:596
+#: includes/class-cloud-wordpress-ai-workspace-model.php:686
+#: includes/class-cloud-wordpress-ai-workspace-model.php:721
+#: includes/class-cloud-wordpress-ai-workspace-model.php:726
+#: includes/class-cloud-wordpress-ai-workspace-model.php:729
+#: includes/class-cloud-wordpress-ai-workspace-model.php:735
 msgid "Workspace read-only request is not supported."
 msgstr "不支持此只读工作区请求。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:402
-#: includes/class-cloud-wordpress-ai-workspace-model.php:406
-#: includes/class-cloud-wordpress-ai-workspace-model.php:425
+#: includes/class-cloud-wordpress-ai-workspace-model.php:648
+#: includes/class-cloud-wordpress-ai-workspace-model.php:652
+#: includes/class-cloud-wordpress-ai-workspace-model.php:683
 msgid "Workspace history is invalid."
 msgstr "工作区历史记录无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:409
+#: includes/class-cloud-wordpress-ai-workspace-model.php:655
 msgid "Workspace function call is invalid."
 msgstr "工作区工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:410
-#: includes/class-cloud-wordpress-ai-workspace-model.php:413
+#: includes/class-cloud-wordpress-ai-workspace-model.php:656
+#: includes/class-cloud-wordpress-ai-workspace-model.php:668
+#: includes/class-cloud-wordpress-ai-workspace-model.php:705
+#: includes/class-cloud-wordpress-ai-workspace-model.php:708
 msgid "Workspace function response is invalid."
 msgstr "工作区工具返回结果无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:419
+#: includes/class-cloud-wordpress-ai-workspace-model.php:677
 msgid "Workspace history contains unsupported output."
 msgstr "工作区历史记录包含不支持的输出。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:421
+#: includes/class-cloud-wordpress-ai-workspace-model.php:679
 msgid "Workspace history contains an empty message."
 msgstr "工作区历史记录包含空消息。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:448
-#: includes/class-cloud-wordpress-ai-workspace-model.php:456
-#: includes/class-cloud-wordpress-ai-workspace-model.php:460
+#: includes/class-cloud-wordpress-ai-workspace-model.php:741
+#: includes/class-cloud-wordpress-ai-workspace-model.php:749
+#: includes/class-cloud-wordpress-ai-workspace-model.php:753
 msgid "Workspace function call response is invalid."
 msgstr "工作区返回的工具调用无效。"
 
-#: includes/class-cloud-wordpress-ai-workspace-model.php:470
+#: includes/class-cloud-wordpress-ai-workspace-model.php:763
 msgid "Workspace response must contain text or one or two read-only tool calls."
 msgstr "工作区响应必须包含文本或一至两次只读工具调用。"
 
@@ -2313,7 +2319,7 @@ msgstr "检查与排查"
 msgid "Manage connection"
 msgstr "管理连接"
 
-#: includes/class-cloud-addon-settings.php:286
+#: includes/class-cloud-addon-settings.php:295
 #: includes/class-cloud-settings-page.php:1089
 msgid "The connection needs attention."
 msgstr "连接需要关注。"
@@ -2377,15 +2383,15 @@ msgstr "AI 请求没有成功。若持续失败，请将你当时要完成的事
 msgid "Ask your site administrator to send feedback to support with what you were trying to do."
 msgstr "请让站点管理员将你当时要完成的事情反馈给支持团队。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:475
+#: includes/class-cloud-wordpress-ai-connector.php:464
 msgid "The AI request did not succeed. If it keeps failing, ask your site administrator to send feedback to support with what you were trying to do."
 msgstr "AI 请求没有成功。若持续失败，请让站点管理员将你当时要完成的事情反馈给支持团队。"
 
-#: includes/class-cloud-wordpress-ai-connector.php:477
+#: includes/class-cloud-wordpress-ai-connector.php:466
 msgid "The AI request did not succeed. Send feedback to support with what you were trying to do; no technical diagnosis is required."
 msgstr "AI 请求没有成功。请将你当时要完成的事情反馈给支持团队；无需提供技术诊断。"
 
-#: includes/class-cloud-addon-settings.php:316
+#: includes/class-cloud-addon-settings.php:325
 msgid "Enter a recovery code for the new service address."
 msgstr "新服务地址需要填写恢复码。"
 
