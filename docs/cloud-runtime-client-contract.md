@@ -874,3 +874,9 @@ Toolbox 判定类别、语境和证据充分性并生成原只读报告；不搜
 签名前已强制 v2，拒绝错版、空白、非字符串、超长或哈希不匹配的指令。
 本机 test:all、PHPStan、wporg、POT、打包复验、Playground 和三仓六例离线往返通过；
 保持 30 秒模型预算及 40 秒 HTTP 等待，不表示共享环境或真实模型验收。
+
+## Managed-agent HTTP harness (candidate only, 2026-12-30)
+
+`tests/managed-agent-harness.php` is a CLI fixture, not a plugin entry point. This test-only change does not ship the managed-agent runtime. Use the paired Cloud `test_managed_agent_shared.py` on trusted **candidate** checkouts with PHP cURL, the Addon managed-agent filter/client and endpoint policy, Toolbox Smart Ask managed entry and Toolkit public article projection. A standalone checkout without the Addon candidate must fail before any request. Do not register this fixture in the release manifest.
+
+The `--shared` loopback case uses synthetic settings, a WordPress HTTP test callback and the signed Addon body. Only the two fixture paths on the local Cloud test port may receive it; no proxy, redirect, live provider or real credentials. Check both normal delivery and the emergency-stop 403. The fixture does not establish native WordPress HTTP delivery, actual Zhipu charges or WordPress review and adoption. Keep the offline guard and prior hosts until those contracts and pending receipts are verified. Rollback removes only the fixture and this note.
