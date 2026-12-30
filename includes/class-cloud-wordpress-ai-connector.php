@@ -22,24 +22,13 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 		public const IMAGE_MODEL_ID = 'npcink-cloud-scene-image';
 		public const SETTING_NAME = 'npcink_cloud_addon_wp_ai_connector_connected';
 
-		/**
-		 * Request-scoped stack of validated Ability inputs.
-		 *
-		 * @var list<array<string,mixed>>
-		 */
+		/** @var list<array<string,mixed>> Request-scoped stack of validated Ability inputs. */
 		private static $text_ability_context = array();
 
-		/** @var list<array{request: mixed, context: array}> Suspended REST caller frames. */
+		/** @var list<array{request: mixed, context: array, workspace_model?: bool}> Suspended REST caller frames. */
 		private static $rest_ability_context = array();
 
-		/**
-		 * Cloud run ID returned by the current text runtime call, when present.
-		 *
-		 * This request-scoped value is development evidence only. It is never
-		 * added to an official WordPress Ability result.
-		 *
-		 * @var string
-		 */
+		/** @var string Current Cloud run ID for development evidence only; never part of official Ability results. */
 		private static $last_cloud_run_id = '';
 
 		/**
@@ -557,6 +546,17 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			array_unshift( $preferred_models, array( self::CONNECTOR_ID, self::IMAGE_MODEL_ID ) );
 
 			return $preferred_models;
+		}
+
+		/** Bind optional relationship reads to the model actually handling this REST frame. */
+		public static function mark_workspace_model(): void {
+			if ( self::in_workspace_turn() ) {
+				self::$rest_ability_context[ count( self::$rest_ability_context ) - 1 ]['workspace_model'] = true;
+			}
+		}
+
+		public static function using_workspace_model(): bool {
+			return self::in_workspace_turn() && ! empty( end( self::$rest_ability_context )['workspace_model'] );
 		}
 
 		/** Only the official Workspace turn may spend through the installed connection. */

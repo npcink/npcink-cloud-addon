@@ -1,5 +1,39 @@
 # WordPress AI 1.6.0 工作区：函数调用与只读验证
 
+## 公开网站基础资料（2026-12-29，本地候选）
+
+接续 P4，取代下文 P1 对已获准公开站点的字段限制。复用官方 `ai/get-site-info`，不主动调用、不附加到每次提问。仅当本轮成功回执已有相应值，才可额外传递 `name`、`tagline`、`language`、`date_format`、`time_format`。空简介与未提供不同。主题、首页地址、请求人及原始错误不通过此工具结果新增外发，既有时区、获准版本及连接器外层站点标识不变。
+
+- 宿主授权接口：`npcink_workspace_public_site_info_allowed` 与 `npcink_smart_ask_public_site_info_allowed` 分开接收默认 `false`、当前首页地址、待发字段及值、资料和连接的版本摘要。**只有宿主确认当前站点远程访客可公开访问、当前用户和本次外发目的已获准、这些具体值可公开分享时才返回布尔 `true`**。不注册、无法判断或撤回均不增加字段。不能用恒真回调、文章许可或搜索引擎设置代替。Toolbox 现提供按入口确认，替代仅测试替身接入的阶段。普通安装和原 local 探针不会自动启用。Addon 不保存资料副本，不访问前台探测。
+- Addon 在请求组装后按站点和当前轮校验，要求开发试点已有连接许可、`blog_public=1`、首页一致，字段与当前 WordPress 设置一致。文字按整字段过滤常见凭据、联系方式、地址、标记和异常长度；语言和格式使用受限字符集，不支持的自定义格式不发。这些规则不能识别所有隐私或第三方访问限制，宿主仍须核实。撤回过滤器或返回 false 恢复原范围；不重放历史资料，不继承到 Smart Ask。
+- `tests/behavior-workspace-development.php` 用合成资料和模拟 HTTP，旧逻辑在已授权正例失败。23 个后续请求（含 4 个原列表对照）进入 Cloud 契约校验和模型输入构造；每例 1 次模拟发送、0 重试。核对五项、空简介、陈旧值、敏感文字、跨站、无确认、非公开与组装时撤权。无实际网络投递、模型费用、站点写入或新增在途回执。未验证普通客户启用、真实模型回答、第三方宿主、119 或生产。
+
+`Npcink_Cloud_Public_Site_Info::current()` 从 WordPress 设置获取可确认的字段，`revision()` 绑定首页、Cloud 地址、站点与连接标识及字段值，`project()` 只交付本入口传入且与当前值一致的已授权子集。Workspace 仍须在官方请求内，Smart Ask 须独立授权。旧三参数 Workspace 回调仍可独立授权，Toolbox 只撤其自身许可。联合验证见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。
+
+## P1 网站背景：站点资料的出站边界（2026-12-29，离线）
+
+- 官方 [AI 1.6.0 工作区源码](https://github.com/WordPress/ai/tree/1.6.0/includes/Experiments/AI_Workspace) 的 `AI_Workspace`、`Tool_Selector` 包含 `ai/get-site-info`，不代表每次对话均已声明或执行。[Get_Site_Info](https://github.com/WordPress/ai/blob/1.6.0/includes/Abilities/Site/Get_Site_Info.php) 无需参数，登录后可读取站名、简介、首页地址、语言、时区、日期时间格式和主题信息；仅有 `view_site_health_checks` 时返回版本。`Turn_Runner` 另附站点和请求人来源信息。
+- Addon `a3b5b23` 的 `generateTextResult()` 仅处理宿主已声明的工具，将该工具说明限定为时区和获准版本。`Npcink_Cloud_Workspace_Batch::project()` 从成功结果重建这三项，不补缺失版本。此限制只针对工具结果：连接器外层仍要求 `input.site_url`，用户文本和宿主指令也不经过这层字段筛选。未扩大许可。
+- `php tests/behavior-workspace-development.php`：同问“网站帮助谁、依据是什么”，站名笼统，分别提供有简介、空简介、无版本三组合成回执。每组只重放工具返回后的请求一次，模拟 HTTP 均收到受限声明与预期字段，零重试、保留期为零。未执行真实宿主读取、网络投递、模型调用、业务写入或建库，费用为零。
+- 仅凭该工具不能证明网站定位，也不能据此断言网站没有简介。普通安装默认不开此通道。未验证实站声明、原生 Provider 对照、关于页与偏题近文的选择、模型实际接收和回答；公开搜索与正文仍需独立授权。
+
+## P4 出站限制审查（2026-12-29，本地候选）
+
+`a3b5b23` 的 `Npcink_Cloud_Workspace_Batch::project()` 会丢弃 Toolkit `unavailable_fields`。`list-posts` 超出末页、或部分行未通过公开性检查时，总数不可靠；`check-post` 的分类查询告警也不能解释为未分类。两项新增断言先在旧逻辑失败。现在只接受上游显式报告的列表 `total` 或检查 `excerpt`、`featured_media`、`categories`，不根据缺省猜测，不传原始错误、来源身份或任意字段名。真实 0 和 false 保留，状态与值冲突、重复项、跨工具字段或畸形列表拒绝。未改变工具名称、原始能力、权限或写入；回退仅还原这处投影增量，旧行为会再次丢失状态。
+
+- 离线重放 8 个 Addon 模拟 HTTP 请求的 `operation_contract`，逐个经过 Cloud 的 `validate_wordpress_operation_contract` 和 `build_provider_input`。3 个站点资料对照、4 个空列表对照和 1 个 Toolkit `workspace-readonly-pilot.php` 的实际非空投影（模拟 WP，4 行中保留 1 行，总数不可用）。每个回执后续请求一次，无传输重试。文章检查另在 Addon 投影层验证；未把它计入 8 个请求。非成功回执仍拒绝，不能当作正常空列表。无供应商调用、费用、站点写入、索引或在途回执变更。
+- Addon `composer test:all`、`composer stan`、Toolkit `php tests/smart-ask.php`、Toolbox `php tests/smart-ask-behavior.php` 通过。未证明真实模型能正确解释状态，未做发布矩阵或现场验收。
+
+| 审查项 | 决定与重开条件 |
+|---|---|
+| 站点背景 | 当前只读试点和公开文章许可没有明确覆盖站名、简介及语言。连接器识别站点的地址不等于模型读取许可。后续范围决定和本地验证见本文开头；不自动继承 Smart Ask 或知识库许可。 |
+| 重复筛选 | Toolkit 验证对象与字段含义，Addon 限制传输结构，Cloud 校验声明与调用配对。保留各自检查，只修已证实的状态丢失；不直接转发宿主结果。 |
+| 工具衔接 | 列表引用用于检查，公开搜索 ID 用于正文，不能互换。检查只证实摘要存在性，不能评价其文案；分类总数不能代替近期文章分布。需要实际任务证明现有组合不足再扩展。 |
+| 追问 | 保留当前轮绑定，不重放旧结果。用“第二篇和第三篇有什么区别”验证指代与撤权，不能只看到旧问题就假定顺序未变。 |
+| 数量和预算 | 单批两次调用不是正文只能读两篇。保留搜索默认 5、最多 20，正文每次最多 5 个不同 ID，超预算标记截断。历史三调用被拒有记录，当前是否仍阻塞待核；不静默截取或拆批重试。 |
+
+任务与判断口径沿用 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md` 的真实任务验收段。普通安装不默认开启本试点。
+
 ## 开发站只读候选（119 官方消息接口已完成一次问答）
 
 119 的 WordPress 环境为 `development`，旧版只接受 `local` 探针。Addon 基线 `cc1ec80`、Toolkit 基线 `801bae7`。只扩展已有 `workspace_readonly` 接入，不修改 Cloud 合同、路由、正式环境或现有本机探针。原探针仍有隔离验证用途，开发站不会读取其凭据或在失败时切换到它。
@@ -143,3 +177,21 @@ wp --path=/path/to/wordpress --skip-plugins --skip-themes eval-file "$PROBE_ADDO
 ## P3 轮次收尾（2026-12-24，本地候选）
 
 仅在开发站配套 Toolbox 提供 `npcink_workspace_round_limit` 时启用。按当前轮次窗口模型消息数计已用轮数，末轮在原请求附加 `final_answer: true`，必须由支持该字段的 Cloud API 和 edge 先行接收；保留历史工具声明用于校验，拒绝末轮继续调工具。缺省不发标志。回退先撤 Toolbox 过滤器。Addon 测试通过；此版本未复验真实模型；入口取舍见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。
+
+## 2026-12-29 · 公开文章关联（本地候选）
+
+补充 P4 的工具衔接：目录计数和检查项不能证明近期逐篇归属。沿用现有两个工具，不改变 Cloud 名单。Toolbox 独立授权后，官方 Workspace 消息当前 REST 帧实际进入已批准的 Npcink 模型，才允许读新增信息；仅模型可用或嵌套新请求不能继承。请求组装后复核 Toolkit 本轮回执、连接和权限。仅按参数传分类、标签名称、词项临时引用或分类分组的名称、计数和覆盖。不新增正文或对象 ID。撤销许可或缺少兼容 Toolkit 不发送新增结果；已发送请求不可追回。原 local 探针和生产不开放。
+
+`tests/behavior-workspace-development.php` 模拟逐篇归属和分组各一次 HTTP 后续请求，组装中撤权零次，拒绝无回执、错分类体系、危险标签和矛盾计数。三仓联合记录见 Toolbox `docs/platform/ai-entry-evaluation-2026-12-19.md`。未验证真实模型、跨进程撤销、119 或生产；关闭该授权即回到原工具范围。
+
+### 已列文章直接阅读（2026-12-29，本地候选）
+
+更新上文工具衔接：按日期找到文章后再按标题搜索有同名歧义。仅 development、当前 REST 帧选用已批准模型、兼容 Toolkit 本轮回执、同时已声明列表及原生公开搜索与正文工具时，Addon 在组装请求末尾对列表行复用公开搜索结果投影，附加 `id`、`link`。不采信原始行自带的 ID、链接；不执行搜索、片段或知识库查询。列表的 `reference` 仍只用于检查。无正文工具不附加；已启用而回执不匹配时拒发。分类与正文不互授权限。回退本次 Addon 接续改动可恢复需搜索的旧行为，不涉及持久数据或 Cloud 名单变更。
+
+`tests/behavior-workspace-development.php` 检查模拟 HTTP 声明与实际字段。另以真实模型适配器和 Toolkit 公开策略、替身列表回执和匿名 REST 重放：列表后读一篇，第三轮累计匿名读取 1 次；若追加搜索进入第四轮，历史正文重新取证，累计 2 次。不是 WordPress 能力或模型计费重复执行的证明。限三轮且最后一步才读正文时未发生此重读。匿名渲染权限可能独立变化，未跨请求缓存或省略复核。只有常见任务出现实际成本阻塞且能证明等效授权时再优化。
+
+### P3：公开标识列表（2026-12-29，本地候选）
+
+在已批准的 development Workspace 模型上，`Npcink_Cloud_Workspace_Batch` 只接受 Toolkit 当轮提供的 `npcink-workspace/public-identifiers` 声明与已验证回执。站点信息、文章列表等授权不代替独立的 `npcink_workspace_identifiers_allowed`；本次只用测试宿主授权，普通安装不自动启用。工具只占一个名额；Addon 不维护来源名单、不查询 WordPress、不接收任意参数，只发送 `names` 与 `truncated` 作为结果数据。失败或撤权不伪造空数组，不将未覆盖类型解释成没有分类体系。
+
+`tests/behavior-workspace-development.php` 覆盖模拟 HTTP、越界与撤权。离线联合重放四个选项，每项读取一次，回执核验不重读；临时增加同形来源后六个选项均通过 Cloud 输入构造，未改 Addon 或 Cloud。无真实模型、持久写入或收费。旧工具保留；先撤独立授权再回退本组，不迁移历史回执。

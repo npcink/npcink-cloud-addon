@@ -1239,7 +1239,7 @@ foreach ( array( '文', '😀' ) as $character ) {
 // The native resolver includes site/user provenance even on otherwise public results.
 foreach ( array(
 	'ai/get-site-info' => array( 'timezone' => 'Asia/Shanghai', 'wp_version' => '7.2', 'php_version' => '8.5.13' ),
-	'npcink-workspace/check-post' => array( 'excerpt' => array( 'present' => false ) ),
+	'npcink-workspace/check-post' => array( 'excerpt' => array( 'present' => false ), 'unavailable_fields' => array( 'featured_media', 'categories' ) ),
 	'npcink-workspace/list-terms' => array( 'items' => array( array( 'name' => 'News', 'count' => 0 ) ) ),
 	'npcink-workspace/list-posts' => array( 'items' => array( array( 'reference' => 'post_123456789', 'title' => 'Public', 'published' => '2026-01-01', 'modified' => '2026-01-02' ) ) ),
 ) as $ability => $expected ) {
@@ -1252,6 +1252,15 @@ foreach ( array(
 	maca_assert( $expected === $clean['wp_tool_result']['data'] && false === strpos( json_encode( $clean ), 'PRIVATE' ), 'Only projected response fields leave WordPress.' );
 	$wrapper['wp_tool_result']['status'] = 'error';
 	maca_assert( null === Npcink_Cloud_Workspace_Batch::project( $ability, $wrapper ), 'Never forward raw tool errors.' );
+}
+$check_result = static function ( $data ) {
+	$name = 'npcink-workspace/check-post';
+	return Npcink_Cloud_Workspace_Batch::project( $name, array( 'wp_tool_result' => array( 'ability' => $name, 'status' => 'success', 'data' => $data ) ) );
+};
+$all_missing = array( 'unavailable_fields' => array( 'excerpt', 'featured_media', 'categories' ) );
+maca_assert( $all_missing === $check_result( $all_missing )['wp_tool_result']['data'], 'Unavailable checks are not negative predicates.' );
+foreach ( array( array( 'categories' ), array( 'excerpt', 'excerpt' ), array( 'total' ), array( 'PRIVATE' ), array( array() ), array( 'key' => 'excerpt' ) ) as $invalid ) {
+	maca_assert( null === $check_result( array( 'categories' => array( 'assigned' => false ), 'unavailable_fields' => $invalid ) ), 'Reject contradictory or unrecognized check metadata.' );
 }
 foreach ( array( 'ai/search-content', 'ai/read-content-bodies', 'ai/find-admin-screens' ) as $blocked ) {
 	maca_assert( ! in_array( $blocked, Npcink_Cloud_Workspace_Batch::TOOLS, true ), 'No unprojected native reads.' );
