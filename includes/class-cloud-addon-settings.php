@@ -30,6 +30,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 		 * @var array<string,mixed>|null
 		 */
 		private static ?array $settings_cache = null;
+		private static ?string $settings_revision = null;
 
 		/**
 		 * Registers WordPress settings metadata hook.
@@ -95,9 +96,16 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 				$settings['wordpress_ai_connector_enabled'] = true;
 			}
 
+			self::$settings_revision = hash( 'sha256', serialize( $stored ) );
 			self::$settings_cache = $settings;
 
 			return $settings;
+		}
+
+		/** Bind the exact signing configuration to the storage row that populated this cache. */
+		public static function matches_dispatch_snapshot( array $connection ): bool {
+			return $connection === self::$settings_cache && null !== self::$settings_revision
+				&& Npcink_Cloud_Authorization_State::settings_match_storage( self::$settings_revision );
 		}
 
 		/**
@@ -107,6 +115,7 @@ if ( ! class_exists( 'Npcink_Cloud_Addon_Settings' ) ) {
 		 */
 		public static function invalidate_settings_cache(): void {
 			self::$settings_cache = null;
+			self::$settings_revision = null;
 		}
 
 		/**

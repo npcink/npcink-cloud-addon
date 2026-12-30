@@ -207,7 +207,8 @@ namespace {
 	$info = $result;
 	$info['wp_tool_result']['data'] = $base + $facts + array( 'home_url' => home_url( '/' ) );
 	$extra = array( array( $tool_part( null, array(), 'site' ) ), array( $tool_part( $info, array(), 'site' ) ) );
-	$config->extra = array( clone $declaration );
+	$site_tool = clone $declaration;
+	$config->extra = array( $site_tool );
 	$declaration->name = 'wpab__npcink-workspace__check-post';
 	add_filter( 'npcink_workspace_checks_verified', static function ( $ok ) use ( &$grant ) { $grant = false; return $ok; }, 20 );
 	$scene = $follow_up( 'Checks and site', $check_result( $checks ), $check_args, $extra );
@@ -231,6 +232,17 @@ namespace {
 	$expect_block( static fn() => $site_scene( $facts ) );
 	$change = null;
 	maca_seed_settings( true, 'http://127.0.0.1:18010' );
+	$option = Npcink_Cloud_Addon_Settings::option_name();
+	$original = $maca_options[ $option ];
+	$change = static function () use ( &$maca_options, $option ) { $maca_options[ $option ]['wordpress_ai_connector_enabled'] = false; };
+	$expect_block( static fn() => $site_scene( $facts ) );
+	$maca_options[ $option ] = $original;
+	$change = null;
+	$on_approval = null;
+	add_filter( 'npcink_workspace_public_site_info_allowed', static function ( $ok ) use ( &$on_approval ) {
+		if ( $on_approval ) { $on_approval(); }
+		return $ok;
+	}, 30 );
 	$declaration->name = 'wpab__npcink-workspace__list-posts';
 	$list = static fn( $data ) => array( 'wp_tool_result' => array(
 		'ability' => 'npcink-workspace/list-posts', 'status' => 'success', 'data' => $data,
@@ -262,6 +274,13 @@ namespace {
 	add_filter( 'npcink_workspace_post_relations_verified', static fn() => true );
 	$scene = $follow_up( '最近的文章属于哪些分类？', $list( $rows ), $relations_args );
 	maca_assert( $article === $scene['messages'][2]['parts'][0]['response']['wp_tool_result']['data']['items'][0], 'Selected membership survives the actual follow-up; no body required.' );
+	$config->extra = array( $site_tool );
+	$on_approval = static function () use ( &$relation_grant ) { $relation_grant = false; };
+	$expect_block( static fn() => $follow_up( 'Membership and site', $list( $rows ), $relations_args, $extra ) );
+	maca_assert( ! $relation_grant, 'Membership revoked inside site approval.' );
+	$on_approval = null;
+	$relation_grant = true;
+	$config->extra = array();
 	$group_args = array( 'group_by' => 'category' );
 	$groups = array( 'total' => 1, 'included' => 1, 'truncated' => false, 'groups' => array( array( 'label' => 'Garden', 'count' => 1, 'n' => 1, 'private' => true ) ) );
 	$scene = $follow_up( '各分类有多少篇？', $list( $groups ), $group_args );
@@ -369,6 +388,12 @@ namespace {
 	$config->extra = array();
 	$scene = $follow_up( 'List public identifiers', $identifier_result( $identifier_data ), $identifier_args );
 	maca_assert( $scene['tools'][0]['parameters'] === $identifier_tool->get_input_schema() && $scene['messages'][2]['parts'][0]['response'] === $identifier_result( $identifier_data ), 'Use the approved declaration and bounded result in the actual request.' );
+	$config->extra = array( $site_tool );
+	$on_approval = static function () use ( &$identifier_grant ) { $identifier_grant = false; };
+	$expect_block( static fn() => $follow_up( 'Identifiers and site', $identifier_result( $identifier_data ), $identifier_args, $extra ) );
+	maca_assert( ! $identifier_grant, 'Identifier permission revoked inside site approval.' );
+	$on_approval = null;
+	$config->extra = array();
 	$identifier_grant = false;
 	maca_assert( null === $identifier_project( $identifier_args, $identifier_data ), 'Revoked wrapper is not transportable.' );
 	$inner = new WP_REST_Request( '/ai/v1/workspace/messages' );

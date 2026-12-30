@@ -710,12 +710,6 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				}
 				$request['operation_contract']['request']['messages'][ $m ]['parts'][ $p ]['response'] = $projected;
 			}
-			if ( $has_relations && ! Npcink_Cloud_Workspace_Batch::relations_allowed() ) {
-				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
-			}
-			if ( isset( $identifier_tool ) && $identifier_tool !== Npcink_Cloud_Workspace_Batch::identifier_tool() ) {
-				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
-			}
 			// Receipt callbacks can revoke site consent. Never put the original fields in the request.
 			$approved = array();
 			foreach ( $site_results as [ $m, $p, $data ] ) {
@@ -728,11 +722,16 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				}
 				$request['operation_contract']['request']['messages'][ $m ]['parts'][ $p ]['response']['wp_tool_result']['data'] += $fields;
 			}
+			if ( $has_relations && ! Npcink_Cloud_Workspace_Batch::relations_allowed() ) {
+				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
+			}
+			if ( isset( $identifier_tool ) && $identifier_tool !== Npcink_Cloud_Workspace_Batch::identifier_tool() ) {
+				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
+			}
 			if ( $installed && ( array() !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport()
 				|| ! $frame || $frame !== Npcink_Cloud_WordPress_AI_Connector::workspace_model_request()
 				|| $home !== home_url( '/' ) || $user !== get_current_user_id()
-				|| $connection !== Npcink_Cloud_Addon_Settings::get_settings()
-				|| ! Npcink_Cloud_Authorization_State::settings_match_storage() ) ) {
+				|| ! Npcink_Cloud_Addon_Settings::matches_dispatch_snapshot( $connection ) ) ) {
 				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
 			}
 			$client = new Npcink_Cloud_Runtime_Client( $installed ? $connection : $config );
