@@ -559,10 +559,13 @@ if ( ! class_exists( 'Npcink_Cloud_WordPress_AI_Connector' ) ) {
 			return self::in_workspace_turn() && ! empty( end( self::$rest_ability_context )['workspace_model'] );
 		}
 
+		public static function workspace_model_request(): ?\WP_REST_Request {
+			return self::using_workspace_model() ? end( self::$rest_ability_context )['request'] : null;
+		}
+
 		/** Only the official Workspace turn may spend through the installed connection. */
 		public static function in_workspace_turn(): bool {
-			$scope = end( self::$rest_ability_context );
-			$request = $scope['request'] ?? null;
+			$request = end( self::$rest_ability_context )['request'] ?? null;
 			return $request instanceof \WP_REST_Request
 				&& 'POST' === $request->get_method()
 				&& '/ai/v1/workspace/messages' === rtrim( $request->get_route(), '/' );

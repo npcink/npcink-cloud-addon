@@ -594,7 +594,14 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport();
 			if ( null === $config || ( array() === $config && ! Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
 			if ( null !== $this->config->getWebSearch() || count( $prompt ) < 1 || count( $prompt ) > 24 ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
-			if ( array() === $config ) { Npcink_Cloud_WordPress_AI_Connector::mark_workspace_model(); }
+			$installed = array() === $config;
+			if ( $installed ) {
+				Npcink_Cloud_WordPress_AI_Connector::mark_workspace_model();
+				$frame = Npcink_Cloud_WordPress_AI_Connector::workspace_model_request();
+				$home = home_url( '/' );
+				$user = get_current_user_id();
+				$connection = Npcink_Cloud_Addon_Settings::get_settings();
+			}
 			$declared = array(); $tools = array(); $search_default = 5;
 			foreach ( (array) $this->config->getFunctionDeclarations() as $declaration ) {
 				$name = (string) $declaration->getName();
@@ -675,9 +682,9 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			if ( ! $messages || $ids || ! $tools ) {
 				self::throw_user_facing( __( 'Workspace history is invalid.', 'npcink-cloud-addon' ) );
 			}
-			$config = Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport();
-			if ( null === $config || ( array() === $config && ! Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() ) ) { self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) ); }
-			$client = new Npcink_Cloud_Runtime_Client( $config );
+			if ( $config !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport() ) {
+				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
+			}
 			$request = array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 );
 			if ( array() === $config && function_exists( 'apply_filters' ) ) {
 				$request['operation_contract']['request'] = Npcink_Cloud_Workspace_Batch::bound_round(
@@ -692,10 +699,6 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 				if ( is_string( $status ) && isset( $notes[ $status ] ) ) {
 					$request['operation_contract']['request']['system_instruction'] .= "\n" . $notes[ $status ];
 				}
-			}
-			// Check consent after any search/round hooks. Raw results never enter the request.
-			foreach ( $site_results as [ $m, $p, $data ] ) {
-				$request['operation_contract']['request']['messages'][ $m ]['parts'][ $p ]['response']['wp_tool_result']['data'] += Npcink_Cloud_Workspace_Batch::public_site_info( $data );
 			}
 			foreach ( $deferred_results as [ $m, $p, $ability, $raw, $arguments ] ) {
 				$projected = Npcink_Cloud_Workspace_Batch::project( $ability, $raw, $arguments );
@@ -713,9 +716,26 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			if ( isset( $identifier_tool ) && $identifier_tool !== Npcink_Cloud_Workspace_Batch::identifier_tool() ) {
 				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
 			}
-			if ( $site_results && array() === $config && ( ! Npcink_Cloud_WordPress_AI_Connector::in_workspace_turn() || array() !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport() ) ) {
+			// Receipt callbacks can revoke site consent. Never put the original fields in the request.
+			$approved = array();
+			foreach ( $site_results as [ $m, $p, $data ] ) {
+				$fields = Npcink_Cloud_Workspace_Batch::public_site_info( $data );
+				if ( $fields ) { $approved[] = array( $m, $p, $data, $fields ); }
+			}
+			foreach ( $approved as [ $m, $p, $data, $fields ] ) {
+				if ( count( $site_results ) > 1 && $fields !== Npcink_Cloud_Workspace_Batch::public_site_info( $data ) ) {
+					self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
+				}
+				$request['operation_contract']['request']['messages'][ $m ]['parts'][ $p ]['response']['wp_tool_result']['data'] += $fields;
+			}
+			if ( $installed && ( array() !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport()
+				|| ! $frame || $frame !== Npcink_Cloud_WordPress_AI_Connector::workspace_model_request()
+				|| $home !== home_url( '/' ) || $user !== get_current_user_id()
+				|| $connection !== Npcink_Cloud_Addon_Settings::get_settings()
+				|| ! Npcink_Cloud_Authorization_State::settings_match_storage() ) ) {
 				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
 			}
+			$client = new Npcink_Cloud_Runtime_Client( $installed ? $connection : $config );
 			$response = $client->execute_wordpress_ai_connector_runtime( Npcink_Cloud_Workspace_Public_Reads::fit_bodies( $request ), 'trace_wp_ai_workspace_' . wp_generate_uuid4(), 'wp_ai_workspace_' . wp_generate_uuid4() );
 			if ( is_wp_error( $response ) ) { self::throw_user_facing( $response->get_error_message() ); }
 			if ( ! is_array( $response['data'] ?? null ) || ! is_array( $response['data']['result'] ?? null ) || ! is_array( $response['data']['result']['output'] ?? null ) ) {

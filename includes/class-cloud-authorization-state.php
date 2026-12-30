@@ -114,6 +114,12 @@ final class Npcink_Cloud_Authorization_State {
 		self::replace( null, $stored );
 	}
 
+	/** Reject a stale request-local option or a failed authoritative read before dispatch. */
+	public static function settings_match_storage(): bool {
+		$stored = self::read_row()['settings'] ?? null;
+		return is_array( $stored ) && $stored === get_option( Npcink_Cloud_Addon_Settings::option_name(), false );
+	}
+
 	/** @return array{value:string,settings:array<string,mixed>|null}|null */
 	private static function read_row(): ?array {
 		global $wpdb;

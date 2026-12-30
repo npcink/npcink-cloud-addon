@@ -35,7 +35,7 @@ namespace {
 	$maca_wp_environment_type = 'development';
 	maca_assert( ! $available(), 'A direct address is never a development gateway.' );
 	maca_seed_settings( true, 'http://127.0.0.1:18010' );
-	Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( array( 'entitlement' => array( 'wordpress_ai_capabilities' => array(
+	Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $cap_fixture = array( 'entitlement' => array( 'wordpress_ai_capabilities' => array(
 		'contract_version' => 'wordpress-ai-capabilities-v1', 'evidence_kind' => 'configuration_snapshot',
 		'runtime_admission_required' => true, 'provider_call_performed' => false,
 		'checked_at' => gmdate( 'Y-m-d\TH:i:s\Z' ), 'max_age_seconds' => 300,
@@ -88,8 +88,8 @@ namespace {
 	$property = $model_class->getProperty( 'config' );
 	if ( PHP_VERSION_ID < 80100 ) { $property->setAccessible( true ); }
 	$property->setValue( $model, $config );
-	$tool_part = static fn( $result, $args = array() ) => new class( $result, $declaration->name, $args ) {
-		public function __construct( private ?array $result, private string $name, private array $args ) {}
+	$tool_part = static fn( $result, $args = array(), $id = 'call-1' ) => new class( $result, $declaration->name, $args, $id ) {
+		public function __construct( private ?array $result, private string $name, private array $args, private string $id ) {}
 		public function getText() { return null; }
 		public function getType() { return $this; }
 		public function isFunctionCall() { return null === $this->result; }
@@ -97,15 +97,15 @@ namespace {
 		public function getFunctionCall() { return $this; }
 		public function getFunctionResponse() { return $this; }
 		public function getName() { return $this->name; }
-		public function getId() { return 'call-1'; }
+		public function getId() { return $this->id; }
 		public function getArgs() { return $this->args; }
 		public function getResponse() { return $this->result; }
 	};
-	$follow_up = static function ( $question, $result, $args = array() ) use ( $model, $tool_part, &$maca_http_requests, &$maca_http_response_queue ) {
+	$follow_up = static function ( $question, $result, $args = array(), $extra = array() ) use ( $model, $tool_part, &$maca_http_requests, &$maca_http_response_queue ) {
 		$prompt = array(
 			new Message( Role::user(), array( new MessagePart( $question ) ) ),
-			new Message( Role::model(), array( $tool_part( null, $args ) ) ),
-			new Message( Role::user(), array( $tool_part( $result ) ) ),
+			new Message( Role::model(), array( $tool_part( null, $args ), ...( $extra[0] ?? array() ) ) ),
+			new Message( Role::user(), array( $tool_part( $result ), ...( $extra[1] ?? array() ) ) ),
 		);
 		$before = count( $maca_http_requests );
 		$stop = new LogicException( 'Stop at the simulated HTTP boundary.' );
@@ -173,7 +173,8 @@ namespace {
 	$unsafe = array( 'name' => 'admin@example.com', 'time_format' => 'secret', 'date_format' => 'Y-m-d <script>', 'language' => 'en_US' );
 	maca_assert( $base + array( 'tagline' => $facts['tagline'] ) === $site_scene( $unsafe + $facts ), 'Do not backfill missing or mismatched fields from settings.' );
 	maca_assert( $base === $site_scene( array() ), 'No extra fields when the tool omitted them.' );
-	add_filter( 'npcink_workspace_search_status', static function ( $status ) use ( &$grant ) { $grant = false; return $status; } );
+	$change = static function () use ( &$grant ) { $grant = false; };
+	add_filter( 'npcink_workspace_search_status', static function ( $status ) use ( &$change ) { if ( $change ) { $change(); } return $status; } );
 	maca_assert( $base === $site_scene( $facts ), 'Revocation during request assembly takes effect before dispatch.' );
 	$declaration->name = 'wpab__npcink-workspace__check-post';
 	$check_args = array( 'references' => 'post_123456789,post_234567890,post_345678901' );
@@ -191,6 +192,45 @@ namespace {
 	maca_assert( null === $check_project( $bad_checks ) && null === $check_project( array( 'items' => array_reverse( $checks['items'] ) ) ), 'No raw IDs or reordered rows even with a positive filter.' );
 	$scene = $follow_up( '最近发布的三篇文章有哪些缺少摘要、特色图片或分类？', $check_result( $checks ), $check_args );
 	maca_assert( $checks === $scene['messages'][2]['parts'][0]['response']['wp_tool_result']['data'], 'Three article checks in one response, retaining unknown category.' );
+	$expect_block = static function ( $run ) use ( &$maca_http_requests, &$maca_http_response_queue ) {
+		$before = count( $maca_http_requests );
+		try { $run(); } catch ( \WordPress\AiClient\Common\Exception\RuntimeException $error ) { $denied = true; }
+		maca_assert( ! empty( $denied ) && count( $maca_http_requests ) === $before, 'Late revocation or connection drift must prevent dispatch.' );
+		array_pop( $maca_http_response_queue );
+	};
+	$change = static function () use ( &$allowed ) { $allowed = false; };
+	$expect_block( static fn() => $follow_up( 'Checks', $check_result( $checks ), $check_args ) );
+	$allowed = true;
+	$change = null;
+	$grant = true;
+	$declaration->name = 'wpab__ai__get-site-info';
+	$info = $result;
+	$info['wp_tool_result']['data'] = $base + $facts + array( 'home_url' => home_url( '/' ) );
+	$extra = array( array( $tool_part( null, array(), 'site' ) ), array( $tool_part( $info, array(), 'site' ) ) );
+	$config->extra = array( clone $declaration );
+	$declaration->name = 'wpab__npcink-workspace__check-post';
+	add_filter( 'npcink_workspace_checks_verified', static function ( $ok ) use ( &$grant ) { $grant = false; return $ok; }, 20 );
+	$scene = $follow_up( 'Checks and site', $check_result( $checks ), $check_args, $extra );
+	maca_assert( ! $grant && $base === $scene['messages'][2]['parts'][1]['response']['wp_tool_result']['data'], 'Do not send site facts revoked during batch verification.' );
+	$config->extra = array();
+	$declaration->name = 'wpab__ai__get-site-info';
+	$grant = true;
+	$approvals = 0;
+	add_filter( 'npcink_workspace_public_site_info_allowed', static function ( $ok ) use ( &$approvals, &$grant ) {
+		if ( 2 === ++$approvals ) { $grant = false; }
+		return $ok && $grant;
+	}, 20 );
+	$expect_block( static fn() => $follow_up( 'Two site results', $info, array(), $extra ) );
+	$grant = true;
+	$change = static function () use ( $cap_fixture ) {
+		$settings = Npcink_Cloud_Addon_Settings::get_settings();
+		$settings['site_id'] = 'site_changed';
+		maca_assert( Npcink_Cloud_Addon_Settings::write_settings( $settings ), 'Switch fixture connection.' );
+		Npcink_Cloud_Entitlement_Summary::cache_summary_from_response( $cap_fixture );
+	};
+	$expect_block( static fn() => $site_scene( $facts ) );
+	$change = null;
+	maca_seed_settings( true, 'http://127.0.0.1:18010' );
 	$declaration->name = 'wpab__npcink-workspace__list-posts';
 	$list = static fn( $data ) => array( 'wp_tool_result' => array(
 		'ability' => 'npcink-workspace/list-posts', 'status' => 'success', 'data' => $data,
