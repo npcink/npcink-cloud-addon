@@ -677,6 +677,24 @@ $exercise_media( 'development' );
 		} );
 		$runtime::refresh_status_summary();
 	};
+	$GLOBALS['maca_wp_environment_type'] = 'development';
+	$dev = array( 'environment' => 'development' ) + $grant;
+	$ready = array( 'article' => 'ready', 'media' => 'unbound' );
+	$option = 'npcink_cloud_native_article_scope';
+	foreach ( array( array( $grant, $ready ), array( $dev, null ), array( $dev, array( 'article' => 'unknown' ) ), array( array( 'site_id' => 'other' ) + $dev, $ready ) ) as [ $value, $states ] ) {
+		$refresh( $value, $states );
+		maca_assert( ! $b::health_snapshot()['article_delivery_enabled'] && ! get_option( $option ), 'Development refuses mismatched or incomplete grants.' );
+	}
+	update_option( $option, 'production:' . $scope );
+	$refresh( $dev, $ready );
+	maca_assert( 'production:' . $scope === get_option( $option ) && ! $b::health_snapshot()['article_delivery_enabled'], 'A copied production binding remains inert.' );
+	delete_option( $option );
+	$refresh( $dev, $ready );
+	maca_assert( 'development:' . $scope === get_option( $option ) && $b::health_snapshot()['article_delivery_enabled'] && ! $b::health_snapshot()['article_search_enabled'], 'Development delivery does not grant search.' );
+	$refresh( $dev, array( 'article' => 'paused' ) );
+	maca_assert( ! $b::health_snapshot()['article_delivery_enabled'], 'Pause blocks new development dispatch.' );
+	delete_option( $option );
+	$GLOBALS['maca_wp_environment_type'] = 'production';
 	foreach ( array( array( 'environment' => 'development' ), array( 'enabled' => 'true' ), array( 'site_id' => 'other' ) ) as $wrong ) {
 		$refresh( $wrong + $grant );
 		$b::handle_saved_post( 42, get_post( 42 ) );

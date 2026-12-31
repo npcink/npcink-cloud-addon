@@ -34,9 +34,9 @@ $GLOBALS['maca_http_response_queue'] = array_fill( 0, 20, static function ( $url
 	return json_decode( fgets( STDIN ), true, 512, JSON_THROW_ON_ERROR ) ?? new WP_Error( 'http_request_failed' );
 } );
 $summary = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
-if ( 'production' === wp_get_environment_type() ) {
+if ( $article || 'production' === wp_get_environment_type() ) {
 	if ( 'ready' !== ( $summary['delivery_state'][ $argv[1] ] ?? '' ) ) { exit( 4 ); }
-} elseif ( $article || empty( $summary['media_bound'] ) || ! Npcink_Cloud_Native_Media_Transport::managed() ) { exit( 7 ); }
+} elseif ( empty( $summary['media_bound'] ) || ! Npcink_Cloud_Native_Media_Transport::managed() ) { exit( 7 ); }
 if ( $article ) {
 	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
 	$bridge::handle_saved_post( 42, get_post( 42 ) );

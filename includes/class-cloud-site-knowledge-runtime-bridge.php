@@ -200,7 +200,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			while ( true ) {
 				if ( $key !== self::status_cache_key()
 					|| ! Npcink_Cloud_Addon_Settings::is_verified() || ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) { return null; }
-				if ( 'production' === wp_get_environment_type() && empty( $status['article_delivery'] ) ) {
+				if ( Npcink_Cloud_Site_Knowledge_Change_Bridge::managed_article_environment() && empty( $status['article_delivery'] ) ) {
 					// A later denial supersedes the first page's cached grant, not pending receipts.
 					$cached = get_transient( $key );
 					if ( is_array( $cached ) && ! empty( $cached['article_delivery'] ) ) {
@@ -391,9 +391,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				&& count( $indexed_post_ids_source ) === count( $indexed_post_ids )
 				&& count( $indexed_post_ids ) <= $text_count;
 			$grant = $source['article_delivery'] ?? null;
-			$same_site = $complete && 'production' === wp_get_environment_type()
+			$same_site = $complete && Npcink_Cloud_Site_Knowledge_Change_Bridge::managed_article_environment()
+				&& ( 'production' === wp_get_environment_type() || ( true === ( $grant['enabled'] ?? null )
+					&& in_array( $source['delivery_state']['article'] ?? null, array( 'ready', 'paused' ), true ) ) )
 				&& 'site_knowledge_status.v1' === ( $source['contract_version'] ?? null )
-				&& 'production' === ( $grant['environment'] ?? null )
+				&& wp_get_environment_type() === ( $grant['environment'] ?? null )
 				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null );
 			// A paid pause does not revoke the binding needed for capture and withdrawals.
 			$bound = $same_site && true === ( $grant['enabled'] ?? null );

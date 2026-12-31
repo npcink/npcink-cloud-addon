@@ -128,7 +128,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$configured = Npcink_Cloud_Addon_Settings::is_configured();
 			$verified = Npcink_Cloud_Addon_Settings::is_verified();
 			$delivery_enabled = self::is_enabled();
-			$access = 'production' === wp_get_environment_type() && $delivery_enabled
+			$access = $delivery_enabled && self::managed_article_environment()
 				? Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary() : array();
 			$markers = self::articles_enabled() ? ( self::article_scope()['articles'] ?? array() ) : array();
 			// A generic wakeup cannot deliver article markers, or vice versa.
@@ -309,21 +309,36 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 		}
 
-		/** A separate cron argument never drains the legacy post/comment buffer. */
+		/** Never promote another environment's queue or an existing host grant. */
+		public static function managed_article_environment(): bool {
+			$env = wp_get_environment_type();
+			$binding = get_option( 'npcink_cloud_native_article_scope', '' );
+			if ( ! is_string( $binding ) ) { return false; }
+			if ( 'production' === $env ) { return ! str_starts_with( $binding, 'development:' ); }
+			if ( 'development' !== $env ) { return false; }
+			if ( '' !== $binding ) { return 'development:' . self::lifecycle_scope() === $binding; }
+			$prior = self::article_scope();
+			return empty( $prior['articles'] ) && empty( $prior['dispatches'] ) && empty( $prior['initial'] )
+				&& '' === get_option( 'npcink_cloud_native_article_capture', '' );
+		}
+
 		/** @phpstan-impure */
 		private static function articles_enabled(): bool {
 			$environment = wp_get_environment_type();
 			$scope = self::lifecycle_scope();
 			$binding = get_option( 'npcink_cloud_native_article_scope', '' );
-			return ( 'production' === $environment ? 'production:' . $scope === $binding
-				: in_array( $environment, array( 'local', 'development' ), true ) && $scope === $binding )
+			return ( ( in_array( $environment, array( 'production', 'development' ), true ) && $environment . ':' . $scope === $binding )
+				|| ( in_array( $environment, array( 'local', 'development' ), true ) && $scope === $binding ) )
 				&& self::is_enabled() && in_array( 'post', self::post_types(), true );
 		}
 
 		/** Never perform a network read from a save hook or within the dispatch CAS. */
 		private static function article_dispatch_allowed( bool $refresh = false, bool $withdraw = false ): bool {
 			if ( ! self::articles_enabled() ) { return false; }
-			if ( 'production' !== wp_get_environment_type() ) { return true; }
+			if ( ! self::managed_article_environment() ) {
+				return in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
+					&& self::lifecycle_scope() === get_option( 'npcink_cloud_native_article_scope', '' );
+			}
 			$status = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary();
 			if ( $refresh && 'cached' !== $status['state'] ) {
 				$status = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
@@ -335,7 +350,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		/** A post-only site grant never implies permission to upload pages. */
 		private static function article_type_allowed( string $type ): bool {
 			return in_array( $type, self::readable_post_types(), true )
-				&& ( 'post' === $type || ( 'production' !== wp_get_environment_type() && true === ( self::article_scope()['pages'] ?? false ) ) );
+				&& ( 'post' === $type || ( ! self::managed_article_environment() && true === ( self::article_scope()['pages'] ?? false ) ) );
 		}
 
 		/** Consume the original snapshot after core has cleared the post cache. */
@@ -374,12 +389,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Bind before promotion. A missed queue CAS can resume on the next fresh status. */
 		public static function resolve_article_capture( string $generation, bool $allowed ): void {
-			if ( 'production' !== wp_get_environment_type() || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
+			if ( ! self::managed_article_environment() || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
 			$scope = self::lifecycle_scope();
 			$option = 'npcink_cloud_native_article_capture';
 			if ( $generation !== get_option( $option, '' ) ) { return; }
 			if ( $allowed && ! self::articles_enabled() ) {
-				if ( ! update_option( 'npcink_cloud_native_article_scope', 'production:' . $scope, false ) ) { return; }
+				if ( ! update_option( 'npcink_cloud_native_article_scope', wp_get_environment_type() . ':' . $scope, false ) ) { return; }
 			}
 			if ( '' === $generation && self::articles_enabled() && ! array_column( self::article_scope()['articles'] ?? array(), 'capture' ) ) { return; }
 			$closing = $generation;
