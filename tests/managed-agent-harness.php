@@ -93,7 +93,22 @@ namespace {
 	}
 	function wp_remote_request( string $url, array $args = array() ) {
 		$GLOBALS['maca_http_requests'][] = compact( 'url', 'args' );
+		if ( $GLOBALS['direct'] ) {
+			$other = $args;
+			$other['body'] = wp_json_encode( array( 'task_id' => str_repeat( 'f', 32 ), 'action' => 'poll' ) );
+			foreach ( $GLOBALS['routes'] as $route ) {
+				if ( ! is_wp_error( apply_filters( 'pre_http_request', false, $other, $route ) ) ) { throw new RuntimeException( 'Other task and unrelated execute denied' ); }
+			}
+			if ( str_ends_with( $url, '/execute' ) ) {
+				$other = $args;
+				$other['headers']['Idempotency-Key'] = 'another-search';
+				if ( ! is_wp_error( apply_filters( 'pre_http_request', false, $other, $url ) ) ) { throw new RuntimeException( 'Other search key denied' ); }
+			}
+		}
 		$pre = apply_filters( 'pre_http_request', false, $args, $url );
+		if ( $GLOBALS['direct'] ) {
+			if ( ! is_wp_error( apply_filters( 'pre_http_request', false, $args, $url ) ) ) { throw new RuntimeException( 'Single-use POST' ); }
+		}
 		return $GLOBALS['direct'] && false === $pre ? wire( false, $args, $url ) : $pre;
 	}
 	function wire( $pre, $args = array(), $url = '' ) {

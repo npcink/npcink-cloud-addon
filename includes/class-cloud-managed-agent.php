@@ -17,10 +17,28 @@ final class Npcink_Cloud_Managed_Agent {
 		return hash_hmac( 'sha256', "managed-agent:$scope:" . get_current_blog_id() . ':' . get_current_user_id(), wp_salt() );
 	}
 
+	private static ?array $outgoing = null;
+
+	private static function send_once( callable $send, array $body, ?string $search_key = null ) {
+		if ( null !== self::$outgoing ) {
+			return new WP_Error( 'managed_agent_busy' );
+		}
+		self::$outgoing = array(
+			'path' => null === $search_key ? '/v1/runtime/managed-agent' : '/v1/runtime/execute',
+			'body' => wp_json_encode( $body ),
+			'key'  => $search_key,
+		);
+		try {
+			return $send( $body );
+		} finally {
+			self::$outgoing = null;
+		}
+	}
+
 	public static function step( $request, callable $send ) {
 		$actor = self::actor();
 		if ( '' === $actor ) {
-			return new WP_Error( 'managed_agent_denied' );
+			return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 		}
 		$id = $request['task_id'] ?? null;
 		$action = $request['action'] ?? null;
@@ -42,7 +60,10 @@ final class Npcink_Cloud_Managed_Agent {
 			if ( null !== $grant && self::actor() === $actor && 0 === ( $args['redirection'] ?? null ) ) {
 				$base = Npcink_Cloud_Addon_Settings::get_settings()['base_url'];
 				if ( 'POST' === ( $args['method'] ?? '' ) && ! empty( $args['headers']['X-Npcink-Signature'] )
-					&& in_array( $url, array( $base . '/v1/runtime/managed-agent', $base . '/v1/runtime/execute' ), true ) ) {
+					&& null !== self::$outgoing && $url === $base . self::$outgoing['path']
+					&& is_string( self::$outgoing['body'] ) && self::$outgoing['body'] === ( $args['body'] ?? null )
+					&& ( null === self::$outgoing['key'] || self::$outgoing['key'] === ( $args['headers']['Idempotency-Key'] ?? null ) ) ) {
+					self::$outgoing = null;
 					return false;
 				}
 				if ( 'GET' === ( $args['method'] ?? '' ) && empty( $args['cookies'] ) && ! empty( $args['reject_unsafe_urls'] )
@@ -57,7 +78,7 @@ final class Npcink_Cloud_Managed_Agent {
 			$state = get_transient( $key );
 			if ( 'start' === $action && false === $state ) {
 				if ( null !== $grant && hash( 'sha256', $actor . ':' . $request['task'] ) !== $grant ) {
-					return new WP_Error( 'managed_agent_denied' );
+					return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 				}
 				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );
 				if ( ! set_transient( $key, $state, 900 ) ) {
@@ -124,7 +145,7 @@ final class Npcink_Cloud_Managed_Agent {
 		if ( self::actor() !== $body['actor'] ) {
 			return new WP_Error( 'managed_agent_denied' );
 		}
-		$reply = $send( $body );
+		$reply = self::send_once( $send, $body );
 		if ( self::actor() !== $body['actor'] ) {
 			return new WP_Error( 'managed_agent_denied' );
 		}
@@ -243,7 +264,11 @@ final class Npcink_Cloud_Managed_Agent {
 			|| 'site_search' !== ( $input['intent'] ?? null ) || 5 !== ( $input['max_results'] ?? null ) ) {
 			return new WP_Error( 'managed_agent_search_denied' );
 		}
-		$result = $client->execute_runtime( $payload, $trace, $slot['key'] );
+		$result = self::send_once(
+			static fn( $body ) => $client->execute_runtime( $body, $trace, $slot['key'] ),
+			$payload,
+			$slot['key']
+		);
 		if ( is_array( $result ) && 'ok' === ( $result['status'] ?? null )
 			&& 'succeeded' === ( $result['data']['status'] ?? null ) && $slot['actor'] === self::actor() ) {
 			self::$pending['run'] = $result['data']['run_id'] ?? null;
