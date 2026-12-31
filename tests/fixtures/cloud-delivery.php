@@ -60,7 +60,7 @@ if ( $article ) {
 	}
 } else {
 	foreach ( array( 'send', 'recover', 'withdraw', 'duplicate' ) as $step ) {
-		if ( 'withdraw' === $step ) { $media_posts[15]->post_status = 'private'; }
+		if ( 'withdraw' === $step ) { $media_posts[7]->post_status = 'trash'; }
 		$result = Npcink_Cloud_Native_Media_Transport::deliver_change( 7 );
 		if ( 'send' === $step ? ! is_wp_error( $result ) : true !== $result ) { exit( 6 ); }
 	}

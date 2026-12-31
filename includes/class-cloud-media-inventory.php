@@ -83,13 +83,74 @@ final class Npcink_Cloud_Media_Inventory {
 		return self::inspect( $id, $seen ) && self::matches_posts( $seen );
 	}
 
-	/** Unknown storage is never evidence that a published image has disappeared. */
-	public static function public_eligibility( int $id ): ?bool {
+	/** Attachment IDs explicitly embedded by core. Never treat arbitrary numbers as references. */
+	public static function embedded_ids( string $content ): ?array {
+		if ( false === preg_match_all( '~<img\b[^>]*\bclass\s*=\s*(["\'])[^"\']*\bwp-image-(\d+)\b[^"\']*\1~i', $content, $matches ) ) { return null; }
+		$ids = $matches[2];
+		if ( false === preg_match_all( '~\[gallery\b[^\]]*\b(?:ids|include)\s*=\s*(["\'])([\d,\s]+)\1~i', $content, $matches ) ) { return null; }
+		foreach ( $matches[2] as $list ) { $ids = array_merge( $ids, explode( ',', $list ) ); }
+		if ( false === preg_match_all( '~<!--\s+wp:(image|gallery|cover|media-text)\s+(\{.*?\})\s*/?-->~s', $content, $matches, PREG_SET_ORDER ) ) { return null; }
+		foreach ( $matches as $block ) {
+			$attrs = json_decode( $block[2], true );
+			if ( ! is_array( $attrs ) ) { return null; }
+			$values = 'gallery' === $block[1] ? ( $attrs['ids'] ?? array() ) : array( $attrs[ 'media-text' === $block[1] ? 'mediaId' : 'id' ] ?? 0 );
+			if ( ! is_array( $values ) ) { return null; }
+			foreach ( $values as $value ) {
+				if ( ! is_int( $value ) && ! ( is_string( $value ) && ctype_digit( $value ) ) ) { return null; }
+				$ids[] = $value;
+			}
+		}
+		return array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+	}
+
+	/** Only managed pixels use insertion evidence. Host pins and metadata retain their own gates. */
+	public static function public_eligibility( int $id, ?string &$usage = null ): ?bool {
+		global $wpdb;
+		$usage = null;
 		if ( $id < 1 || $id > 2147483647 ) { return null; }
 		$seen = array();
-		$eligible = self::inspect( $id, $seen ) && ! empty( $seen[ $id ]->post_parent )
-			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::eligible_source( array( 'source_type' => 'media', 'source_id' => $id ) );
-		return self::matches_posts( $seen ) ? $eligible : null;
+		$post = self::observe( $id, $seen );
+		if ( ! self::matches_posts( $seen ) ) { return null; }
+		if ( ! $post || 'attachment' !== $post->post_type || 'inherit' !== $post->post_status || '' !== $post->post_password
+			|| ! in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) { return false; }
+		$url = wp_get_attachment_url( $id );
+		$path = $url ? wp_parse_url( $url, PHP_URL_PATH ) : null;
+		if ( ! is_string( $path ) || ! str_ends_with( $url, $path ) || ! pathinfo( $path, PATHINFO_EXTENSION ) ) { return null; }
+		$stem = preg_replace( '/-scaled$/', '', pathinfo( $path, PATHINFO_FILENAME ) );
+		$base = substr( $path, 0, -strlen( basename( $path ) ) ) . $stem;
+		$image = '~(?:^|[\s"\'(])(?:' . preg_quote( substr( $url, 0, -strlen( $path ) ), '~' ) . ')?' . preg_quote( $base, '~' )
+			. '(?:-scaled)?(?:-\d+x\d+)?\.' . preg_quote( pathinfo( $path, PATHINFO_EXTENSION ), '~' ) . '(?=[\s"\'?#),]|$)~';
+		// Bound each read. A truncated page, malformed block or failed SQL cannot prove absence.
+		$after = 0;
+		$used = false;
+		do {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT p.ID,p.post_type,p.post_status,p.post_password,IF(OCTET_LENGTH(p.post_content)<=524288,p.post_content,NULL) AS body,
+				 m.post_id AS featured FROM {$wpdb->posts} p
+				 LEFT JOIN (SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key='_thumbnail_id' AND meta_value=%s) m ON m.post_id=p.ID
+				 WHERE p.post_type IN ('post','page') AND p.ID>%d AND (m.post_id IS NOT NULL
+				 OR INSTR(CAST(p.post_content AS BINARY), %s) OR (INSTR(CAST(p.post_content AS BINARY), %s)
+				 AND (p.post_content LIKE %s OR p.post_content LIKE %s OR p.post_content LIKE %s)))
+				 ORDER BY p.ID LIMIT 16",
+				(string) $id, $after, $stem, (string) $id, '%wp-image-' . $id . '%', '%wp:%', '%[gallery%'
+			) );
+			if ( self::database_failed() || ! is_array( $rows ) ) { return null; }
+			foreach ( $rows as $row ) {
+				if ( (int) $row->ID <= $after || ! is_string( $row->body ) || ! property_exists( $row, 'featured' ) ) { return null; }
+				$after = (int) $row->ID;
+				$ids = self::embedded_ids( $row->body );
+				$by_url = preg_match( $image, $row->body );
+				if ( null === $ids || false === $by_url ) { return null; }
+				if ( ! $row->featured && ! $by_url && ! in_array( $id, $ids, true ) ) { continue; }
+				$used = true;
+				if ( 'publish' === $row->post_status && '' === $row->post_password && is_post_publicly_viewable( (int) $row->ID ) ) {
+					$usage = 'public';
+					return true;
+				}
+			}
+		} while ( 16 === count( $rows ) );
+		$usage = $used ? 'restricted' : 'unused';
+		return ! $used;
 	}
 
 	private static function matches_posts( array $seen ): bool {

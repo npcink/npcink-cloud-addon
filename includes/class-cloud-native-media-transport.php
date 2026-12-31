@@ -47,10 +47,26 @@ final class Npcink_Cloud_Native_Media_Transport {
 			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() === ( $binding[ $env . '_scope' ] ?? null );
 	}
 
-	/** An unprivileged cron request may only send a verified public attachment. */
-	private static function customer_thumbnail( int $id ): string {
+	/** Unknown storage is not withdrawal authority. History can retain only the same pixels. */
+	public static function managed_eligibility( int $id, ?string &$usage = null, ?string &$jpeg = null, bool $render = false ): ?bool {
 		require_once __DIR__ . '/class-cloud-media-inventory.php';
-		if ( ! self::managed() || true !== Npcink_Cloud_Media_Inventory::public_eligibility( $id ) ) { return ''; }
+		$usage = null;
+		$jpeg = null;
+		if ( ! self::managed() || isset( Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'][ 'media:' . $id ] ) ) { return null; }
+		$current = Npcink_Cloud_Media_Inventory::public_eligibility( $id, $usage );
+		if ( 'restricted' !== $usage && ( ! $current || ! $render ) ) { return $current; }
+		$proof = Npcink_Cloud_Site_Knowledge_Change_Bridge::public_pixel_digest( $id );
+		if ( ! $current && ! $proof ) { return false; }
+		$jpeg = self::verified_thumbnail( $id );
+		if ( ! $jpeg ) { return null; }
+		return $current || hash( 'sha256', $jpeg ) === $proof;
+	}
+
+	private static function customer_thumbnail( int $id, ?string &$usage = null ): string {
+		return self::managed_eligibility( $id, $usage, $jpeg, true ) ? $jpeg : '';
+	}
+
+	private static function verified_thumbnail( int $id ): string {
 		$bytes = self::pinned_file( $id, null, $file, $source, $normalized, true );
 		$root = realpath( wp_get_upload_dir()['basedir'] ?? '' );
 		$path = $file ? realpath( $file ) : false;
@@ -82,25 +98,34 @@ final class Npcink_Cloud_Native_Media_Transport {
 		if ( ! $state || ! self::still_connected( $settings ) ) { return $error; }
 		$item = $state['items'][0];
 		$generation = $state['generation'];
-		$eligible = Npcink_Cloud_Media_Inventory::public_eligibility( $id );
+		$eligible = self::managed_eligibility( $id, $usage );
 		if ( null === $eligible ) { return $error; }
 		if ( ! $eligible ) {
+			if ( ! Npcink_Cloud_Site_Knowledge_Change_Bridge::record_public_pixels( $id, null ) ) { return $error; }
 			if ( null === $item['sha256'] ) { return true; }
 			$rows = self::send( 'withdraw', array( 'items' => array( $id => $item['sha256'] ), 'generation' => $generation ), wp_generate_uuid4(), $settings );
 			return is_wp_error( $rows ) ? $rows : true;
 		}
 		if ( ! $state['enabled'] || ! Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array( $id ) ) ) { return $error; }
-		$jpeg = self::customer_thumbnail( $id );
+		$jpeg = self::customer_thumbnail( $id, $usage );
 		if ( ! $jpeg ) { return $error; }
 		$digest = hash( 'sha256', $jpeg );
-		if ( $digest === $item['sha256'] ) { return $item['indexed'] ? true : $error; }
-		if ( ! self::still_connected( $settings ) || true !== Npcink_Cloud_Media_Inventory::public_eligibility( $id ) ) { return $error; }
+		if ( $digest === $item['sha256'] ) {
+			if ( ! $item['indexed'] ) { return $error; }
+			return 'public' !== $usage || Npcink_Cloud_Site_Knowledge_Change_Bridge::record_public_pixels( $id, $digest ) ? true : $error;
+		}
+		// A historical reference can retain confirmed pixels, never resurrect a withdrawn item.
+		if ( 'restricted' === $usage ) {
+			return null === $item['sha256'] && Npcink_Cloud_Site_Knowledge_Change_Bridge::record_public_pixels( $id, null ) ? true : $error;
+		}
+		if ( ! self::still_connected( $settings ) || true !== self::managed_eligibility( $id, $usage ) || 'restricted' === $usage ) { return $error; }
 		$key = wp_generate_uuid4();
 		$client = new Npcink_Cloud_Runtime_Client( $settings );
 		$artifact = $client->upload_media_artifact( array( 'contents' => $jpeg, 'filename' => 'thumbnail.jpg', 'mime_type' => 'image/jpeg' ), '', 'pixels_upload_' . $key );
-		if ( is_wp_error( $artifact ) || ! Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array( $id ) ) || $jpeg !== self::customer_thumbnail( $id ) || ! self::still_connected( $settings ) ) { return $error; }
+		if ( is_wp_error( $artifact ) || ! Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array( $id ) ) || $jpeg !== self::customer_thumbnail( $id, $usage ) || 'restricted' === $usage || ! self::still_connected( $settings ) ) { return $error; }
 		$rows = self::send( 'index', array( 'attachment_id' => $id, 'sha256' => $digest, 'source_artifact_id' => $artifact['artifact_id'], 'generation' => $generation ), $key, $settings );
-		return is_wp_error( $rows ) ? $rows : true;
+		if ( is_wp_error( $rows ) ) { return $rows; }
+		return 'public' !== $usage || ( self::still_connected( $settings ) && Npcink_Cloud_Site_Knowledge_Change_Bridge::record_public_pixels( $id, $digest ) ) ? true : $error;
 	}
 
 	/** @phpstan-impure */
@@ -466,8 +491,11 @@ final class Npcink_Cloud_Native_Media_Transport {
 		foreach ( $rows as $row ) {
 			$id = $row['attachment_id'];
 			if ( self::managed() ) {
-				if ( in_array( $id, $visible, true ) && current_user_can( 'read_post', $id ) && current_user_can( 'edit_post', $id )
-					&& ( $jpeg = self::customer_thumbnail( $id ) ) && hash( 'sha256', $jpeg ) === $row['sha256'] ) { $ids[] = $id; }
+				if ( ! in_array( $id, $visible, true ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) ) { continue; }
+				if ( isset( Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'][ 'media:' . $id ] ) ) { continue; }
+				$allowed = self::managed_eligibility( $id, $usage, $jpeg, true );
+				if ( null === $allowed ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
+				if ( $allowed && hash( 'sha256', $jpeg ) === $row['sha256'] ) { $ids[] = $id; }
 			} elseif ( isset( $pins[ $id ] ) && $pins[ $id ]['sha256'] === $row['sha256'] && '' !== self::source( $id, $pins[ $id ] ) ) {
 				$ids[] = $id;
 			}
