@@ -15,7 +15,8 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return array();
 		}
 		$grant = get_option( 'npcink_cloud_native_media_scope', array() );
-		if ( ! is_array( $grant ) || Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() !== ( $grant['scope'] ?? null )
+		if ( ! is_array( $grant ) || isset( $grant['development_capture_scope'] ) || isset( $grant['capture_scope'] ) || isset( $grant['development_scope'] ) || isset( $grant['production_scope'] )
+			|| Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() !== ( $grant['scope'] ?? null )
 			|| ! is_string( $grant['generation'] ?? null ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,64}$/D', $grant['generation'] )
 			|| ! is_array( $grant['items'] ?? null ) ) {
 			return array();
@@ -37,10 +38,13 @@ final class Npcink_Cloud_Native_Media_Transport {
 
 	/** Local routing only. A Cloud-issued generation is required for each change. */
 	public static function managed(): bool {
-		return 'production' === wp_get_environment_type()
+		$env = wp_get_environment_type();
+		$binding = get_option( 'npcink_cloud_native_media_scope', array() );
+		return in_array( $env, array( 'production', 'development' ), true ) && is_array( $binding )
+			&& ! array_diff( array_keys( $binding ), array( $env . '_scope', 'since' ) )
 			&& Npcink_Cloud_Addon_Settings::is_verified()
 			&& Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled()
-			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() === ( get_option( 'npcink_cloud_native_media_scope', array() )['production_scope'] ?? null );
+			&& Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() === ( $binding[ $env . '_scope' ] ?? null );
 	}
 
 	/** An unprivileged cron request may only send a verified public attachment. */

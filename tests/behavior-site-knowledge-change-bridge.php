@@ -440,21 +440,25 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 			'indexed_posts' => $total, 'source_type_counts' => $total ? array( 'post' => $articles, 'media' => $media ) : array(),
 			'quota' => array( 'indexed_documents' => $total, 'indexed_chunks' => $total, 'max_indexed_documents_per_site' => $limit, 'max_indexed_chunks_per_site' => 60000 ),
 		) );
-		if ( $grant ) { $result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true ); }
+		if ( $grant ) {
+			$result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'development' === wp_get_environment_type() ? 'development' : 'production', 'enabled' => true );
+			if ( 'development' === wp_get_environment_type() ) { $result['delivery_state'] = array( 'article' => 'ready', 'media' => 'unbound' ); }
+		}
 		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'status' => $run_status, 'result' => $result ) ) ) );
 	} );
 }
 
 // Exercise binding through the real status envelope, not a pre-seeded grant.
-( static function (): void {
+$exercise_media = static function ( string $env ): void {
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 	maca_reset_site_knowledge_bridge_state();
-	$GLOBALS['maca_wp_environment_type'] = 'production';
+	$GLOBALS['maca_wp_environment_type'] = $env;
+	delete_option( 'npcink_cloud_native_media_scope' );
 	maca_seed_settings( true, 'https://1.1.1.1' );
 	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
 	$b::sync_schedule();
 	$binding = get_option( 'npcink_cloud_native_media_scope' );
-	maca_assert( $binding['capture_scope'] === $b::lifecycle_scope() && ! Npcink_Cloud_Native_Media_Transport::managed(), 'Cold start records only the consent watermark.' );
+	maca_assert( $binding[ 'production' === $env ? 'capture_scope' : 'development_capture_scope' ] === $b::lifecycle_scope() && ! Npcink_Cloud_Native_Media_Transport::managed(), 'Cold start records only the consent watermark.' );
 	$binding['since'] = '2026-06-30 00:00:00';
 	update_option( 'npcink_cloud_native_media_scope', $binding );
 	$prior = array( 'post_ids' => range( 900, 1399 ), 'delivery_id' => 'prior' );
@@ -476,7 +480,7 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	};
 	maca_index_status();
 	$original = array_shift( $GLOBALS['maca_http_response_queue'] );
-	$access = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true, 'generation' => str_repeat( 'b', 32 ), 'native_search' => true );
+	$access = array( 'site_id' => 'site_test', 'environment' => $env, 'enabled' => true, 'generation' => str_repeat( 'b', 32 ), 'native_search' => true );
 	$GLOBALS['maca_http_response_queue'][] = static function ( $url, $args ) use ( $original, $access ) {
 		$response = $original( $url, $args );
 		$data = json_decode( $response['body'], true );
@@ -509,17 +513,28 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$GLOBALS['maca_http_response_queue'] = $next_page;
 	$b::buffer_recent_public_content();
 	maca_assert( in_array( 151, get_option( $b::BUFFER_OPTION )['post_ids'], true ) && ! $GLOBALS['maca_http_response_queue'], 'Hourly reconciliation retains the 51st attachment without another scheduler.' );
+	$pending = get_option( $b::BUFFER_OPTION );
+	$settings = Npcink_Cloud_Addon_Settings::get_settings();
+	$settings['site_knowledge_delivery_enabled'] = false;
+	Npcink_Cloud_Addon_Settings::write_settings( $settings );
+	$b::sync_schedule();
+	maca_assert( ! get_option( 'npcink_cloud_native_media_scope' ) && $pending === get_option( $b::BUFFER_OPTION ), 'Revocation drops only the binding, not pending receipts.' );
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	$b::sync_schedule();
+	maca_assert( ! Npcink_Cloud_Native_Media_Transport::managed(), 'Renewed consent needs a fresh grant.' );
 	$GLOBALS['wpdb'] = $old_db;
 	$GLOBALS['maca_wp_environment_type'] = 'local';
-})();
+};
+$exercise_media( 'production' );
+$exercise_media( 'development' );
 
-// Production: capture after local consent, never deliver on the strength of that consent.
-( static function (): void {
+// Managed sites: capture after local consent, never deliver on the strength of that consent.
+$exercise_capture = static function ( string $environment ): void {
 	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
 	$args = array( 'native_article_change.v1' );
-	foreach ( array( 'grant', 'disable', 'private', 'denied', 'switch', 'offline', 'denied_storage', 'missing', 'late', 'storage', 'edit_during_read' ) as $case ) {
+	foreach ( array( 'grant', 'environment', 'disabled_switch', 'disable', 'private', 'denied', 'switch', 'offline', 'denied_storage', 'missing', 'late', 'storage', 'edit_during_read' ) as $case ) {
 		maca_reset_site_knowledge_bridge_state();
-		$GLOBALS['maca_wp_environment_type'] = 'production';
+		$GLOBALS['maca_wp_environment_type'] = $environment;
 		maca_seed_settings( true, 'https://1.1.1.1' );
 		$b::register();
 		$scope = $b::lifecycle_scope();
@@ -539,6 +554,21 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 		if ( 'private' === $case ) {
 			$GLOBALS['maca_posts'][42]->post_status = 'private';
 			$b::handle_post_status_transition( 'private', 'publish', get_post( 42 ) );
+		} elseif ( in_array( $case, array( 'environment', 'disabled_switch' ), true ) ) {
+			if ( 'disabled_switch' === $case ) {
+				maca_set_site_knowledge_delivery_enabled( false );
+				$b::sync_schedule();
+				maca_set_site_knowledge_delivery_enabled( true );
+			}
+			$GLOBALS['maca_wp_environment_type'] = 'production' === $environment ? 'development' : 'production';
+			$b::sync_schedule();
+			maca_index_status( 0, 0, 10000, array(), true );
+			$b::buffer_recent_public_content();
+			$b::handle_saved_post( 42, get_post( 42 ) );
+			maca_assert( $latest === ( $marks()[42] ?? null ) && ! get_option( 'npcink_cloud_native_article_scope', '' )
+				&& ! wp_next_scheduled( $b::FLUSH_HOOK, $args ) && ! $GLOBALS['maca_article_reads'], 'First grant: foreign environment cannot adopt or overwrite pending edits.' );
+			$GLOBALS['maca_wp_environment_type'] = $environment;
+			$b::sync_schedule();
 		} elseif ( 'disable' === $case ) {
 			maca_set_site_knowledge_delivery_enabled( false );
 			$b::sync_schedule();
@@ -586,6 +616,7 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 				} else {
 					$data = json_decode( $response['body'], true );
 					$data['data']['result']['article_delivery']['enabled'] = false;
+					if ( 'development' === wp_get_environment_type() ) { $data['data']['result']['delivery_state']['article'] = 'unbound'; }
 					$response['body'] = wp_json_encode( $data );
 				}
 				return $response;
@@ -602,13 +633,13 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 		}
 		maca_index_status( 0, 0, 10000, array(), true );
 		$b::buffer_recent_public_content();
-		$allowed = in_array( $case, array( 'grant', 'offline', 'missing', 'storage', 'edit_during_read' ), true );
+		$allowed = in_array( $case, array( 'grant', 'environment', 'offline', 'missing', 'storage', 'edit_during_read' ), true );
 		maca_assert( $allowed === (bool) wp_next_scheduled( $b::FLUSH_HOOK, $args ) && ! $GLOBALS['maca_article_reads']
 			&& ( $allowed ? $latest['key'] === $marks()[42]['key'] && ! isset( $marks()[42]['capture'] ) : ! $marks() ), 'First grant: same consent and same site only: ' . $case );
 	}
 	foreach ( array( 'private', 'password', 'deleted' ) as $case ) {
 		maca_reset_site_knowledge_bridge_state();
-		$GLOBALS['maca_wp_environment_type'] = 'production';
+		$GLOBALS['maca_wp_environment_type'] = $environment;
 		maca_seed_settings( true, 'https://1.1.1.1' );
 		$b::register();
 		maca_add_public_post_fixture( 42 );
@@ -638,7 +669,9 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	}
 	unset( $GLOBALS['maca_article_reads'] );
 	maca_reset_site_knowledge_bridge_state();
-} )();
+};
+$exercise_capture( 'production' );
+$exercise_capture( 'development' );
 
 // Customer WP: only Cloud's same-site production response enables the existing writer.
 ( static function (): void {
@@ -665,6 +698,43 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 		} );
 		$runtime::refresh_status_summary();
 	};
+	$GLOBALS['maca_wp_environment_type'] = 'development';
+	$dev = array( 'environment' => 'development' ) + $grant;
+	$ready = array( 'article' => 'ready', 'media' => 'unbound' );
+	$option = 'npcink_cloud_native_article_scope';
+	foreach ( array( array( $grant, $ready ), array( $dev, null ), array( $dev, array( 'article' => 'unknown' ) ), array( array( 'site_id' => 'other' ) + $dev, $ready ) ) as [ $value, $states ] ) {
+		$refresh( $value, $states );
+		maca_assert( ! $b::health_snapshot()['article_delivery_enabled'] && ! get_option( $option ), 'Development refuses mismatched or incomplete grants.' );
+	}
+	update_option( $option, 'production:' . $scope );
+	$refresh( $dev, $ready );
+	maca_assert( 'production:' . $scope === get_option( $option ) && ! $b::health_snapshot()['article_delivery_enabled'], 'A copied production binding remains inert.' );
+	delete_option( $option );
+	$refresh( $dev, $ready );
+	maca_assert( 'development:' . $scope === get_option( $option ) && $b::health_snapshot()['article_delivery_enabled'] && ! $b::health_snapshot()['article_search_enabled'], 'Development delivery does not grant search.' );
+	$search = static function ( bool $send ) use ( $runtime ) {
+		$before = count( $GLOBALS['maca_http_requests'] );
+		if ( $send ) { maca_queue_site_knowledge_inline_success(); }
+		$result = $runtime::dispatch_runtime( array(
+			'ability_name' => 'npcink-cloud/site-knowledge-search', 'contract_version' => 'site_knowledge_search.v1', 'execution_pattern' => 'inline',
+			'input' => array( 'contract_version' => 'site_knowledge_search.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+				'search_surface' => 'wordpress_native_articles_v1', 'query' => 'public article' ),
+		) );
+		maca_assert( $before + (int) $send === count( $GLOBALS['maca_http_requests'] ) && ( $send ? ! is_wp_error( $result ) : is_wp_error( $result ) && 'cloud_article_search_unavailable' === $result->get_error_code() ), 'Only authorized article queries leave the site.' );
+	};
+	$search( false );
+	$refresh( array( 'native_search' => true ) + $dev, $ready );
+	$search( true );
+	update_option( $option, 'production:' . $scope );
+	$search( false );
+	update_option( $option, 'development:' . $scope );
+	$refresh( $dev, array( 'article' => 'paused' ) );
+	maca_assert( ! $b::health_snapshot()['article_delivery_enabled'], 'Pause blocks new development dispatch.' );
+	$search( false );
+	update_option( $option, $scope );
+	$search( true ); // Existing development host.
+	delete_option( $option );
+	$GLOBALS['maca_wp_environment_type'] = 'production';
 	foreach ( array( array( 'environment' => 'development' ), array( 'enabled' => 'true' ), array( 'site_id' => 'other' ) ) as $wrong ) {
 		$refresh( $wrong + $grant );
 		$b::handle_saved_post( 42, get_post( 42 ) );

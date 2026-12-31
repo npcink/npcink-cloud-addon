@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-30T10:06:06+00:00\n"
+"POT-Creation-Date: 2026-12-31T07:49:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -58,7 +58,7 @@ msgstr ""
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:891
 #: includes/class-cloud-runtime-client.php:1009
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:115
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:125
 msgid "Npcink Cloud is not configured."
 msgstr ""
 
@@ -707,8 +707,8 @@ msgstr ""
 #: includes/class-cloud-observability-collector.php:283
 #: includes/class-cloud-settings-actions.php:420
 #: includes/class-cloud-site-knowledge-admin-actions.php:27
-#: includes/class-cloud-site-knowledge-change-bridge.php:871
-#: includes/class-cloud-site-knowledge-change-bridge.php:956
+#: includes/class-cloud-site-knowledge-change-bridge.php:895
+#: includes/class-cloud-site-knowledge-change-bridge.php:980
 msgid "Connect this site first."
 msgstr ""
 
@@ -2119,7 +2119,7 @@ msgid "Yesterday %s"
 msgstr ""
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:30
-#: includes/class-cloud-site-knowledge-change-bridge.php:959
+#: includes/class-cloud-site-knowledge-change-bridge.php:983
 msgid "The requested Site Knowledge index action is not supported."
 msgstr ""
 
@@ -2233,57 +2233,57 @@ msgstr ""
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:883
+#: includes/class-cloud-site-knowledge-change-bridge.php:907
 msgid "Site Knowledge delivery is disabled locally."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:965
+#: includes/class-cloud-site-knowledge-change-bridge.php:989
 msgid "Refresh the page to check indexing status."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:975
-#: includes/class-cloud-site-knowledge-change-bridge.php:981
+#: includes/class-cloud-site-knowledge-change-bridge.php:999
+#: includes/class-cloud-site-knowledge-change-bridge.php:1005
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1704
+#: includes/class-cloud-site-knowledge-change-bridge.php:1733
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1707
+#: includes/class-cloud-site-knowledge-change-bridge.php:1736
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1709
+#: includes/class-cloud-site-knowledge-change-bridge.php:1738
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:766
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:786
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:775
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:795
 msgid "Site Knowledge runtime requests require the expected execution pattern."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:788
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:808
 msgid "Site Knowledge runtime requests must be suggestion-only and no-write."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:799
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:819
 msgid "Site Knowledge sync transport only accepts public refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:808
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:828
 msgid "Site Knowledge runtime requests must not include credentials or signing fields."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:826
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:846
 msgid "Site Knowledge runtime payload could not be encoded."
 msgstr ""
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:833
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:853
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr ""
 
