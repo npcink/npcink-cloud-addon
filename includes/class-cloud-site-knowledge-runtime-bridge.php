@@ -278,17 +278,24 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			if ( $cache_key !== self::status_cache_key() || $article_generation !== get_option( 'npcink_cloud_native_article_capture', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
-			$payload = self::runtime_result_payload( $result );
-			$media = self::media_grant( $payload );
+			$media = 'succeeded' === ( $result['data']['status'] ?? null ) && is_array( $result['data']['result'] ?? null )
+				? self::media_grant( $result['data']['result'] ) : null;
 			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
 				$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
 				$binding = get_option( 'npcink_cloud_native_media_scope', array() );
-				if ( ! $binding || isset( $binding['capture_scope'] ) || ( isset( $binding['production_scope'] ) && $scope !== $binding['production_scope'] ) ) {
-					$since = $scope === ( $binding['capture_scope'] ?? null ) ? $binding['since'] : gmdate( 'Y-m-d H:i:s' );
-					update_option( 'npcink_cloud_native_media_scope', array( 'production_scope' => $scope, 'since' => $since ), false );
+				$key = $media['environment'] . '_scope';
+				// Never convert a host manifest or a binding from another environment.
+				$watermark = 'production_scope' === $key ? 'capture_scope' : 'development_capture_scope';
+				$capture = isset( $binding[ $watermark ] );
+				if ( is_array( $binding ) && ! array_diff( array_keys( $binding ), array( $capture ? $watermark : $key, 'since' ) )
+					&& ( ! $binding || $capture || ( isset( $binding[ $key ] ) && $scope !== $binding[ $key ] ) ) ) {
+					$since = $capture && $scope === $binding[ $watermark ] && is_string( $binding['since'] ?? null ) ? $binding['since'] : gmdate( 'Y-m-d H:i:s' );
+					update_option( 'npcink_cloud_native_media_scope', array( $key => $scope, 'since' => $since ), false );
 				}
-				$summary['media_search'] = $media['enabled'] && $media['native_search'];
-				$summary['media_bound'] = true;
+				if ( Npcink_Cloud_Native_Media_Transport::managed() ) {
+					$summary['media_search'] = $media['enabled'] && $media['native_search'];
+					$summary['media_bound'] = true;
+				}
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
 			if ( ! empty( $summary['article_bound'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
@@ -553,7 +560,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				)
 			);
 
-			return 'npcink_cloud_site_knowledge_status_' . md5( $seed );
+			return 'npcink_cloud_site_knowledge_status_' . md5( 'development' === wp_get_environment_type() ? 'development:' . $seed : $seed );
 		}
 
 		/**
@@ -570,8 +577,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 
 		private static function media_grant( array $result ): ?array {
 			$grant = $result['media_delivery'] ?? null;
-			return 'production' === wp_get_environment_type() && 'site_knowledge_status.v1' === ( $result['contract_version'] ?? null )
-				&& is_array( $grant ) && 'production' === ( $grant['environment'] ?? null )
+			return in_array( wp_get_environment_type(), array( 'production', 'development' ), true )
+				&& 'site_knowledge_status.v1' === ( $result['contract_version'] ?? null )
+				&& is_array( $grant ) && wp_get_environment_type() === ( $grant['environment'] ?? null )
 				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null )
 				&& is_bool( $grant['enabled'] ?? null ) && is_bool( $grant['native_search'] ?? null )
 				&& is_string( $grant['generation'] ?? null ) && preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ) ? $grant : null;

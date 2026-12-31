@@ -446,15 +446,16 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 }
 
 // Exercise binding through the real status envelope, not a pre-seeded grant.
-( static function (): void {
+$exercise_media = static function ( string $env ): void {
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 	maca_reset_site_knowledge_bridge_state();
-	$GLOBALS['maca_wp_environment_type'] = 'production';
+	$GLOBALS['maca_wp_environment_type'] = $env;
+	delete_option( 'npcink_cloud_native_media_scope' );
 	maca_seed_settings( true, 'https://1.1.1.1' );
 	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
 	$b::sync_schedule();
 	$binding = get_option( 'npcink_cloud_native_media_scope' );
-	maca_assert( $binding['capture_scope'] === $b::lifecycle_scope() && ! Npcink_Cloud_Native_Media_Transport::managed(), 'Cold start records only the consent watermark.' );
+	maca_assert( $binding[ 'production' === $env ? 'capture_scope' : 'development_capture_scope' ] === $b::lifecycle_scope() && ! Npcink_Cloud_Native_Media_Transport::managed(), 'Cold start records only the consent watermark.' );
 	$binding['since'] = '2026-06-30 00:00:00';
 	update_option( 'npcink_cloud_native_media_scope', $binding );
 	$prior = array( 'post_ids' => range( 900, 1399 ), 'delivery_id' => 'prior' );
@@ -476,7 +477,7 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	};
 	maca_index_status();
 	$original = array_shift( $GLOBALS['maca_http_response_queue'] );
-	$access = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true, 'generation' => str_repeat( 'b', 32 ), 'native_search' => true );
+	$access = array( 'site_id' => 'site_test', 'environment' => $env, 'enabled' => true, 'generation' => str_repeat( 'b', 32 ), 'native_search' => true );
 	$GLOBALS['maca_http_response_queue'][] = static function ( $url, $args ) use ( $original, $access ) {
 		$response = $original( $url, $args );
 		$data = json_decode( $response['body'], true );
@@ -509,9 +510,20 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 	$GLOBALS['maca_http_response_queue'] = $next_page;
 	$b::buffer_recent_public_content();
 	maca_assert( in_array( 151, get_option( $b::BUFFER_OPTION )['post_ids'], true ) && ! $GLOBALS['maca_http_response_queue'], 'Hourly reconciliation retains the 51st attachment without another scheduler.' );
+	$pending = get_option( $b::BUFFER_OPTION );
+	$settings = Npcink_Cloud_Addon_Settings::get_settings();
+	$settings['site_knowledge_delivery_enabled'] = false;
+	Npcink_Cloud_Addon_Settings::write_settings( $settings );
+	$b::sync_schedule();
+	maca_assert( ! get_option( 'npcink_cloud_native_media_scope' ) && $pending === get_option( $b::BUFFER_OPTION ), 'Revocation drops only the binding, not pending receipts.' );
+	maca_seed_settings( true, 'https://1.1.1.1' );
+	$b::sync_schedule();
+	maca_assert( ! Npcink_Cloud_Native_Media_Transport::managed(), 'Renewed consent needs a fresh grant.' );
 	$GLOBALS['wpdb'] = $old_db;
 	$GLOBALS['maca_wp_environment_type'] = 'local';
-})();
+};
+$exercise_media( 'production' );
+$exercise_media( 'development' );
 
 // Production: capture after local consent, never deliver on the strength of that consent.
 ( static function (): void {

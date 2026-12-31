@@ -105,9 +105,9 @@ if ( 'placeholder' !== $jpeg ) {
 	maca_seed_settings( true, 'https://1.1.1.1' );
 	$media_posts[15]->post_status = 'publish';
 	update_option( 'npcink_cloud_native_media_scope', array( 'production_scope' => Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) );
-	$status_for = static function ( $digest, $indexed = false, $site = 'site_test' ) {
+	$status_for = static function ( $digest, $indexed = false, $site = 'site_test', $environment = 'production' ) {
 		return response_for( array( 'contract_version' => 'site_knowledge_status.v1', 'media_delivery' => array(
-			'site_id' => $site, 'generation' => str_repeat( 'b', 32 ), 'environment' => 'production', 'enabled' => true, 'native_search' => false,
+			'site_id' => $site, 'generation' => str_repeat( 'b', 32 ), 'environment' => $environment, 'enabled' => true, 'native_search' => false,
 			'items' => array( array( 'attachment_id' => 7, 'sha256' => $digest, 'indexed' => $indexed ) ),
 		) ) );
 	};
@@ -128,6 +128,19 @@ if ( 'placeholder' !== $jpeg ) {
 	$check_change( array( $status_for( $hash, true ), receipt( 'withdraw', array() ) ), true, 'Private parent triggers only withdrawal.' );
 	$media_posts[15]->post_status = 'publish';
 	$check_change( array( $status_for( null ), static function () use ( $upload ) { $GLOBALS['media_posts'][15]->post_status = 'private'; return $upload; } ), false, 'A private parent after upload stops the index request.' );
+	$media_posts[15]->post_status = 'publish';
+	$dev = $status_for( null, false, 'site_test', 'development' );
+	$check_change( array( $dev ), false, 'Production rejects a development generation.' );
+	$maca_wp_environment_type = 'development';
+	maca_assert( ! Media::managed(), 'Development never inherits production scope.' );
+	$managed = array( 'development_scope' => Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() );
+	update_option( 'npcink_cloud_native_media_scope', $managed + $grant );
+	maca_assert( ! Media::managed() && ! Media::available(), 'Mixed host and managed grants cannot deliver.' );
+	update_option( 'npcink_cloud_native_media_scope', $managed );
+	$check_change( array( $status_for( null ) ), false, 'Development rejects a production generation.' );
+	$check_change( array( $dev, $upload, receipt( 'index', array( $row ) ) ), true, 'Development uses the managed thumbnail and index path.' );
+	$media_posts[15]->post_status = 'private';
+	$check_change( array( $status_for( $hash, true, 'site_test', 'development' ), receipt( 'withdraw', array() ) ), true, 'Development withdraws without uploading.' );
 	unset( $maca_wp_environment_type );
 	maca_seed_settings( true );
 	update_option( 'npcink_cloud_native_media_scope', $grant );
