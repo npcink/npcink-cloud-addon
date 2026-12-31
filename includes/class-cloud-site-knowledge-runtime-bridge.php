@@ -121,9 +121,14 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			$trace_id = 'trace_site_knowledge_toolbox_' . $operation_id;
 			$idempotency_key = 'site_knowledge_' . str_replace( '.', '_', $contract_version ) . '_' . $operation_id;
 
-			$result = 'site_knowledge_sync.v1' === $contract_version
-				? Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_toolbox_refresh( $payload )
-				: $client->execute_runtime( $payload, $trace_id, $idempotency_key );
+			if ( 'site_knowledge_search.v1' === $contract_version && class_exists( 'Npcink_Cloud_Managed_Agent', false )
+				&& Npcink_Cloud_Managed_Agent::has_pending_search() ) {
+				$result = Npcink_Cloud_Managed_Agent::dispatch_search( $client, $payload, $trace_id );
+			} else {
+				$result = 'site_knowledge_sync.v1' === $contract_version
+					? Npcink_Cloud_Site_Knowledge_Change_Bridge::dispatch_toolbox_refresh( $payload )
+					: $client->execute_runtime( $payload, $trace_id, $idempotency_key );
+			}
 			if ( is_wp_error( $result ) || ! is_array( $result ) ) {
 				return $result;
 			}

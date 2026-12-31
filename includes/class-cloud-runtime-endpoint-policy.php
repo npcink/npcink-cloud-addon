@@ -62,6 +62,9 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Endpoint_Policy' ) ) {
 				return true;
 			}
 
+			if ( 'POST' === $method && '/v1/runtime/managed-agent' === $path ) {
+				return true;
+			}
 			if ( 'POST' === $method && '/v1/runtime/media/preview-batches' === $path ) {
 				return true;
 			}

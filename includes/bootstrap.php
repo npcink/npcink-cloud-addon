@@ -27,6 +27,7 @@ require_once __DIR__ . '/class-cloud-runtime-client-factory.php';
 require_once __DIR__ . '/class-cloud-media-artifact-verification.php';
 require_once __DIR__ . '/class-cloud-media-derivative-transport.php';
 require_once __DIR__ . '/class-cloud-media-batch-transport.php';
+require_once __DIR__ . '/class-cloud-managed-agent.php';
 require_once __DIR__ . '/class-cloud-media-governance-validation.php';
 require_once __DIR__ . '/class-cloud-media-plan-projection.php';
 require_once __DIR__ . '/class-cloud-media-source-validation.php';
@@ -745,6 +746,7 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		// Media recognition continuation state is owned by Workflow Toolbox as of 0.2.0.
 		Npcink_Cloud_Addon_Cleanup::delete_inactive_legacy_media_continuation();
 		Npcink_Cloud_Addon_Settings::register();
+		add_filter( 'npcink_managed_agent_step', array( Npcink_Cloud_Runtime_Client::class, 'managed_agent_step' ), 10, 2 );
 		Npcink_Cloud_Observability_Collector::register();
 		Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
 		Npcink_Cloud_Native_Media_Transport::register();

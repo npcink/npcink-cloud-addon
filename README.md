@@ -259,6 +259,7 @@ get_run(string $run_id, string $trace_id = '')
 get_run_by_idempotency(string $key, string $trace_id = '')
 get_run_result(string $run_id, string $trace_id = '')
 is_configured(): bool
+managed_agent_step($default = NULL, $request = [])
 manual_readiness_test(): array
 probe_connectivity(): array
 pull_media_artifact(string $artifact_id, string $trace_id = '')

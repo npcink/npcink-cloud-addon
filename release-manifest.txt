@@ -19,6 +19,7 @@ includes/class-cloud-discoverability-pause.php
 includes/class-cloud-credential-store.php
 includes/class-cloud-editor-error-actions.php
 includes/class-cloud-entitlement-summary.php
+includes/class-cloud-managed-agent.php
 includes/class-cloud-media-artifact-verification.php
 includes/class-cloud-media-derivative-transport.php
 includes/class-cloud-media-batch-transport.php
