@@ -144,10 +144,18 @@ if ( 'placeholder' !== $jpeg ) {
 	$guest_failure = true;
 	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
 	maca_assert( is_wp_error( Media::search( 'snow' ) ), 'Guest failure is not an empty match.' );
+	$failed = false;
+	maca_assert( array() === Media::managed_list_ids( array( 7 ), $failed ) && $failed, 'Anonymous reload failure is reported.' );
 	$guest_failure = false;
+	foreach ( array( '{}', '[{"id":7}]', '[{"id":7,"post":false,"status":"inherit","source_url":"https://wordpress.example.test/photo.png"}]' ) as $guest_body ) {
+		$maca_http_response_queue[] = receipt( 'search', array( $row ) );
+		maca_assert( is_wp_error( Media::search( 'snow' ) ) && array() === Media::managed_list_ids( array( 7 ), $failed ) && $failed, 'Malformed guest reply fails search and reload.' );
+	}
+	unset( $guest_body );
 	$guest_hidden = true;
 	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
 	maca_assert( array() === Media::search( 'snow' ), 'A successful empty guest response hides the candidate.' );
+	maca_assert( array() === Media::managed_list_ids( array( 7 ), $failed ) && ! $failed, 'Valid empty reload is not a failure.' );
 	$guest_hidden = false;
 	$media_posts[17] = clone $media_posts[7];
 	$media_posts[17]->ID = 17;
@@ -155,6 +163,7 @@ if ( 'placeholder' !== $jpeg ) {
 	$copy = array( 'attachment_id' => 17, 'sha256' => $hash );
 	$maca_http_response_queue[] = receipt( 'search', array( $copy, $row ) );
 	maca_assert( array( 17 ) === Media::search( 'snow' ), 'Keep first eligible identical pixels in Cloud order.' );
+	maca_assert( array( 17 ) === Media::managed_list_ids( array( 17, 7 ) ), 'Reload deduplicates in requested order.' );
 	$media_posts[17]->post_password = 'protected';
 	$maca_http_response_queue[] = receipt( 'search', array( $copy, $row ) );
 	maca_assert( array( 7 ) === Media::search( 'snow' ), 'An ineligible duplicate cannot hide the eligible result.' );

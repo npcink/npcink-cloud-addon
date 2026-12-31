@@ -474,16 +474,32 @@ final class Npcink_Cloud_Native_Media_Transport {
 	}
 
 	/** A bookmarked list is not a signed search. Recheck the bounded batch without a model call. */
-	public static function managed_list_ids( array $ids ): array {
+	public static function managed_list_ids( array $ids, bool &$failed = false ): array {
+		$failed = true;
 		if ( ! self::managed() || ! self::available() || count( $ids ) > 10 ) { return array(); }
 		foreach ( $ids as $id ) {
 			if ( ! is_int( $id ) || $id < 1 || $id > 2147483647 ) { return array(); }
 		}
+		return self::verified_ids( $ids, null, $failed );
+	}
+
+	/** Search also requires the signed pixel revision. Never trust a bookmarked ID as proof. */
+	private static function verified_ids( array $ids, ?array $digests, bool &$failed ): array {
 		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
-		$visible = Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( $ids );
-		$confirmed = array_values( array_filter( $visible, static fn( int $id ): bool => current_user_can( 'read_post', $id )
-			&& current_user_can( 'edit_post', $id ) && true === self::managed_eligibility( $id ) ) );
-		return self::managed() && self::available() && $scope === Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ? $confirmed : array();
+		$visible = Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( $ids, $failed );
+		if ( $failed ) { return array(); }
+		$confirmed = array();
+		foreach ( $ids as $id ) {
+			if ( ! in_array( $id, $visible, true ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) ) { continue; }
+			if ( isset( Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'][ 'media:' . $id ] ) ) { continue; }
+			$allowed = self::managed_eligibility( $id, $usage, $jpeg, true );
+			if ( null === $allowed ) { $failed = true; return array(); }
+			if ( ! $allowed ) { continue; }
+			$digest = hash( 'sha256', $jpeg );
+			if ( null === $digests || $digest === $digests[ $id ] ) { $confirmed[ $digest ] ??= $id; }
+		}
+		$failed = ! self::managed() || ! self::available() || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+		return $failed ? array() : array_values( $confirmed );
 	}
 
 	/** @return int[]|WP_Error Ordered, currently readable attachments only. */
@@ -499,25 +515,22 @@ final class Npcink_Cloud_Native_Media_Transport {
 			return $rows;
 		}
 		if ( ! self::available() || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
-		$failed = false;
-		$visible = $managed ? Npcink_Cloud_Site_Knowledge_Change_Bridge::visible_media_ids( array_column( $rows, 'attachment_id' ), $failed ) : array();
-		if ( $failed || $managed !== self::managed() ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
+		if ( $managed !== self::managed() ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
+		if ( $managed ) {
+			$failed = false;
+			$ids = self::verified_ids( array_column( $rows, 'attachment_id' ), array_column( $rows, 'sha256', 'attachment_id' ), $failed );
+			return $failed ? new WP_Error( 'cloud_media_search_unavailable' ) : $ids;
+		}
 		$pins = self::pins();
 		$ids = array();
 		foreach ( $rows as $row ) {
 			$id = $row['attachment_id'];
-			if ( $managed ) {
-				if ( ! in_array( $id, $visible, true ) || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) ) { continue; }
-				if ( isset( Npcink_Cloud_Site_Knowledge_Change_Bridge::source_lifecycle_summary()['items'][ 'media:' . $id ] ) ) { continue; }
-				$allowed = self::managed_eligibility( $id, $usage, $jpeg, true );
-				if ( null === $allowed ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
-				if ( $allowed && hash( 'sha256', $jpeg ) === $row['sha256'] ) { $ids[ $row['sha256'] ] ??= $id; }
-			} elseif ( isset( $pins[ $id ] ) && $pins[ $id ]['sha256'] === $row['sha256'] && '' !== self::source( $id, $pins[ $id ] ) ) {
+			if ( isset( $pins[ $id ] ) && $pins[ $id ]['sha256'] === $row['sha256'] && '' !== self::source( $id, $pins[ $id ] ) ) {
 				$ids[] = $id;
 			}
 		}
 		if ( ! self::available() || $managed !== self::managed() || $scope !== Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() ) { return new WP_Error( 'cloud_media_search_unavailable' ); }
-		return array_values( $ids );
+		return $ids;
 	}
 
 	/** Local host inventory only. A fingerprint is neither an upload nor a grant. */

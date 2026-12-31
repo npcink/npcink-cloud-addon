@@ -705,7 +705,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				return $rows;
 			}
-			if ( null === $bytes ) { return null; }
+			if ( null === $bytes || ! str_starts_with( ltrim( $bytes ), '[' ) ) { return null; }
 			$row = json_decode( $bytes, true );
 			return is_array( $row ) ? $row : null;
 		}
@@ -2413,9 +2413,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		public static function visible_media_ids( array $ids, bool &$failed = false ): array {
 			$visible = array();
 			foreach ( self::guest_rows( 'media', $ids, $failed ) as $id => $row ) {
+				if ( ! array_key_exists( 'post', $row ) || ( null !== $row['post'] && ( ! is_int( $row['post'] ) || $row['post'] < 0 ) )
+					|| ! is_string( $row['status'] ?? null ) || '' === $row['status'] || ! is_string( $row['source_url'] ?? null )
+					|| ! preg_match( '#^https?://#', $row['source_url'] ) ) { $failed = true; return array(); }
 				$post = get_post( $id );
 				$url = wp_get_attachment_url( $id );
-				if ( $post && array_key_exists( 'post', $row ) && (int) $post->post_parent === ( $row['post'] ?? 0 )
+				if ( $post && (int) $post->post_parent === ( $row['post'] ?? 0 )
 					&& is_string( $url ) && preg_match( '#^https?://#', $url ) && $url === ( $row['source_url'] ?? null )
 					&& in_array( $row['status'] ?? null, array( 'inherit', 'publish' ), true ) ) { $visible[] = $id; }
 			}

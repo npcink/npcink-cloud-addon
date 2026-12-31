@@ -16,7 +16,7 @@ function wp_safe_remote_get( $url, $args ) {
 	foreach ( $GLOBALS['guest_ids'] ?? array( 7 ) as $id ) {
 		$rows[] = array( 'id' => $id, 'post' => $GLOBALS['media_posts'][ $id ]->post_parent ?: null, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( $id ) );
 	}
-	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : $rows ) );
+	return array( 'response' => array( 'code' => 200 ), 'body' => $GLOBALS['guest_body'] ?? wp_json_encode( $GLOBALS['guest_hidden'] ? array() : $rows ) );
 }
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
 function get_attached_file( $id, $raw ) {
