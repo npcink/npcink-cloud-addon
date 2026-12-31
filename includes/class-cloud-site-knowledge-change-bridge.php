@@ -710,15 +710,25 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			return is_array( $row ) ? $row : null;
 		}
 
-		private static function guest_http( string $url, string $query, string $token, int &$status = 0, bool &$oversize = false ): ?string {
+		public static function media_guest_ready(): bool {
+			return self::guest_origin_allowed( rest_url( 'wp/v2/media' ) );
+		}
+
+		private static function guest_origin_allowed( string $url ): bool {
 			$origin = wp_parse_url( home_url() );
 			$target = wp_parse_url( $url );
 			if ( ! is_array( $target ) || ! is_array( $origin ) || empty( $target['host'] ) || 'https' !== ( $target['scheme'] ?? '' )
 				|| isset( $target['user'] ) || isset( $target['pass'] ) || isset( $target['fragment'] )
-				|| ! class_exists( 'DOMDocument' ) ) { return null; }
+				|| ! class_exists( 'DOMDocument' ) ) { return false; }
 			foreach ( array( 'scheme', 'host', 'port' ) as $field ) {
-				if ( ( $origin[ $field ] ?? null ) !== ( $target[ $field ] ?? null ) ) { return null; }
+				if ( ( $origin[ $field ] ?? null ) !== ( $target[ $field ] ?? null ) ) { return false; }
 			}
+			return true;
+		}
+
+		private static function guest_http( string $url, string $query, string $token, int &$status = 0, bool &$oversize = false ): ?string {
+			if ( ! self::guest_origin_allowed( $url ) ) { return null; }
+			$target = wp_parse_url( $url );
 			$args = array( 'headers' => array( 'Cache-Control' => 'no-cache' ), 'cookies' => array(), 'redirection' => 0, 'timeout' => 3, 'limit_response_size' => 1048576, 'sslverify' => true );
 			if ( defined( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' ) ) {
 				$ca = constant( 'NPCINK_CLOUD_NATIVE_ARTICLE_CA' );
@@ -1357,7 +1367,8 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 
 		/** Read only requested identities, as a separate visitor; context=view alone is not anonymous. */
-		private static function guest_rows( string $route, array $ids ): array {
+		private static function guest_rows( string $route, array $ids, bool &$failed = false ): array {
+			$failed = false;
 			$fields = array(
 				'posts' => 'id,type,status,title,content,link,_links,_embedded',
 				'pages' => 'id,type,status,title,content,link,_links,_embedded',
@@ -1372,14 +1383,15 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				$response = self::guest_request( rest_url( 'wp/v2/' . $route ), $query . ( $text_route ? '&_embed=wp:term' : '' ), $fallback_ids, $oversize );
 				if ( $oversize && count( $chunk ) > 1 && count( $chunk ) <= self::BACKGROUND_ITEMS ) {
 					foreach ( array_chunk( $chunk, (int) ceil( count( $chunk ) / 2 ) ) as $half ) {
-						$rows += self::guest_rows( $route, $half );
+						$rows += self::guest_rows( $route, $half, $failed );
+						if ( $failed ) { return array(); }
 					}
 					continue;
 				}
-				if ( ! is_array( $response ) || array_values( $response ) !== $response ) { return array(); }
+				if ( ! is_array( $response ) || array_values( $response ) !== $response ) { $failed = true; return array(); }
 				foreach ( $response as $row ) {
 					$id = $row['id'] ?? null;
-					if ( ! is_array( $row ) || ! is_int( $id ) || ! in_array( $id, $chunk, true ) || isset( $rows[ $id ] ) ) { return array(); }
+					if ( ! is_array( $row ) || ! is_int( $id ) || ! in_array( $id, $chunk, true ) || isset( $rows[ $id ] ) ) { $failed = true; return array(); }
 					$rows[ $id ] = $row;
 				}
 			}
@@ -2398,9 +2410,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		/** Anonymous REST visibility is additional evidence, never authority to delete.
 		 * @phpstan-impure
 		 */
-		public static function visible_media_ids( array $ids ): array {
+		public static function visible_media_ids( array $ids, bool &$failed = false ): array {
 			$visible = array();
-			foreach ( self::guest_rows( 'media', $ids ) as $id => $row ) {
+			foreach ( self::guest_rows( 'media', $ids, $failed ) as $id => $row ) {
 				$post = get_post( $id );
 				$url = wp_get_attachment_url( $id );
 				if ( $post && array_key_exists( 'post', $row ) && (int) $post->post_parent === ( $row['post'] ?? 0 )

@@ -9,8 +9,14 @@ use Npcink_Cloud_Native_Media_Transport as Media;
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['denied'] ?? '' ) && ! ( 15 === $id && $cap === ( $GLOBALS['parent_denied'] ?? '' ) ); }
 function get_post_thumbnail_id( $id ) { return 0; }
 function wp_get_attachment_url( $id ) { return 'https://wordpress.example.test/photo.png'; }
+function rest_url( string $path = '' ): string { return ( $GLOBALS['guest_origin'] ?? 'https://wordpress.example.test' ) . '/wp-json/' . $path; }
 function wp_safe_remote_get( $url, $args ) {
-	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : array( array( 'id' => 7, 'post' => $GLOBALS['media_posts'][7]->post_parent ?: null, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( 7 ) ) ) ) );
+	if ( ! empty( $GLOBALS['guest_failure'] ) ) { return new WP_Error( 'offline' ); }
+	$rows = array();
+	foreach ( $GLOBALS['guest_ids'] ?? array( 7 ) as $id ) {
+		$rows[] = array( 'id' => $id, 'post' => $GLOBALS['media_posts'][ $id ]->post_parent ?: null, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( $id ) );
+	}
+	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : $rows ) );
 }
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
 function get_attached_file( $id, $raw ) {
