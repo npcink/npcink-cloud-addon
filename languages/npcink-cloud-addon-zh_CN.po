@@ -1137,7 +1137,7 @@ msgid "%s remaining"
 msgstr "剩余 %s"
 
 #: includes/class-cloud-site-knowledge-admin-actions.php:30
-#: includes/class-cloud-site-knowledge-change-bridge.php:983
+#: includes/class-cloud-site-knowledge-change-bridge.php:986
 msgid "The requested Site Knowledge index action is not supported."
 msgstr "请求的站点知识库索引操作不受支持。"
 
@@ -1205,12 +1205,12 @@ msgstr "等待平台自动验收"
 msgid "Last verified: %s"
 msgstr "最近验收：%s"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:907
+#: includes/class-cloud-site-knowledge-change-bridge.php:910
 msgid "Site Knowledge delivery is disabled locally."
 msgstr "站点知识库投递已在本地关闭。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:999
-#: includes/class-cloud-site-knowledge-change-bridge.php:1005
+#: includes/class-cloud-site-knowledge-change-bridge.php:1002
+#: includes/class-cloud-site-knowledge-change-bridge.php:1008
 msgid "No public posts or pages were found for Site Knowledge indexing."
 msgstr "没有找到可用于站点知识库索引的公开文章或页面。"
 
@@ -1701,8 +1701,8 @@ msgstr "恢复码无效。请在 Npcink Cloud 重新连接此站点以获取新�
 #: includes/class-cloud-observability-collector.php:283
 #: includes/class-cloud-settings-actions.php:420
 #: includes/class-cloud-site-knowledge-admin-actions.php:27
-#: includes/class-cloud-site-knowledge-change-bridge.php:895
-#: includes/class-cloud-site-knowledge-change-bridge.php:980
+#: includes/class-cloud-site-knowledge-change-bridge.php:898
+#: includes/class-cloud-site-knowledge-change-bridge.php:983
 msgid "Connect this site first."
 msgstr "请先连接此站点。"
 
@@ -1946,11 +1946,11 @@ msgstr "已连接。请先在「设置 → AI」启用所需功能，再打开�
 msgid "You will go to Npcink Cloud to confirm, then come back here automatically."
 msgstr "将前往 Npcink Cloud 确认，完成后会自动回到这里。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1738
+#: includes/class-cloud-site-knowledge-change-bridge.php:1741
 msgid "Site Knowledge needs verification before this request can continue."
 msgstr "站点知识库需要核对后才能继续此请求。"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1733
+#: includes/class-cloud-site-knowledge-change-bridge.php:1736
 msgid "Public source collection is incomplete; retry without withdrawing existing indexes."
 msgstr "公开内容采集不完整，请重试；现有索引将保留。"
 
@@ -2112,7 +2112,7 @@ msgstr "检查连接（新标签页）"
 msgid "Open plans and credits (new tab)"
 msgstr "查看套餐与积分（新标签页）"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:1736
+#: includes/class-cloud-site-knowledge-change-bridge.php:1739
 #: includes/class-cloud-wordpress-ai-connector.php:845
 msgid "This AI input exceeds the size limit, including formatting and instructions. Retry with shorter input or process it in smaller sections; you do not need to delete the original article."
 msgstr "本次 AI 输入超过大小限制（含格式和提示词）。请使用精简内容或分段处理后重试，无需删除原文。"
@@ -2413,7 +2413,7 @@ msgstr "继续补录"
 msgid "Limited per site"
 msgstr "按站点限制"
 
-#: includes/class-cloud-site-knowledge-change-bridge.php:989
+#: includes/class-cloud-site-knowledge-change-bridge.php:992
 msgid "Refresh the page to check indexing status."
 msgstr "请刷新页面查看建库状态。"
 
