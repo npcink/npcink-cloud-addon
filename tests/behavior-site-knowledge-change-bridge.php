@@ -712,8 +712,27 @@ $exercise_capture( 'development' );
 	delete_option( $option );
 	$refresh( $dev, $ready );
 	maca_assert( 'development:' . $scope === get_option( $option ) && $b::health_snapshot()['article_delivery_enabled'] && ! $b::health_snapshot()['article_search_enabled'], 'Development delivery does not grant search.' );
+	$search = static function ( bool $send ) use ( $runtime ) {
+		$before = count( $GLOBALS['maca_http_requests'] );
+		if ( $send ) { maca_queue_site_knowledge_inline_success(); }
+		$result = $runtime::dispatch_runtime( array(
+			'ability_name' => 'npcink-cloud/site-knowledge-search', 'contract_version' => 'site_knowledge_search.v1', 'execution_pattern' => 'inline',
+			'input' => array( 'contract_version' => 'site_knowledge_search.v1', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+				'search_surface' => 'wordpress_native_articles_v1', 'query' => 'public article' ),
+		) );
+		maca_assert( $before + (int) $send === count( $GLOBALS['maca_http_requests'] ) && ( $send ? ! is_wp_error( $result ) : is_wp_error( $result ) && 'cloud_article_search_unavailable' === $result->get_error_code() ), 'Only authorized article queries leave the site.' );
+	};
+	$search( false );
+	$refresh( array( 'native_search' => true ) + $dev, $ready );
+	$search( true );
+	update_option( $option, 'production:' . $scope );
+	$search( false );
+	update_option( $option, 'development:' . $scope );
 	$refresh( $dev, array( 'article' => 'paused' ) );
 	maca_assert( ! $b::health_snapshot()['article_delivery_enabled'], 'Pause blocks new development dispatch.' );
+	$search( false );
+	update_option( $option, $scope );
+	$search( true ); // Existing development host.
 	delete_option( $option );
 	$GLOBALS['maca_wp_environment_type'] = 'production';
 	foreach ( array( array( 'environment' => 'development' ), array( 'enabled' => 'true' ), array( 'site_id' => 'other' ) ) as $wrong ) {

@@ -106,6 +106,16 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				return $payload;
 			}
 
+			// Do not send a query merely because delivery is enabled. Cloud still rechecks each grant.
+			if ( 'site_knowledge_search.v1' === $contract_version && 'wordpress_native_articles_v1' === ( $payload['input']['search_surface'] ?? null ) ) {
+				$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+				$legacy = 'local' === wp_get_environment_type() || ( 'development' === wp_get_environment_type()
+					&& $bridge::lifecycle_scope() === get_option( 'npcink_cloud_native_article_scope', '' ) );
+				if ( ! $bridge::is_enabled() || ( ! $legacy && ( ! $bridge::managed_article_environment() || true !== ( self::get_cached_status_summary()['article_search'] ?? false ) ) ) ) {
+					return new WP_Error( 'cloud_article_search_unavailable' );
+				}
+			}
+
 			$client = Npcink_Cloud_Addon_Settings::is_configured()
 				? new Npcink_Cloud_Runtime_Client( Npcink_Cloud_Addon_Settings::get_settings() )
 				: null;
