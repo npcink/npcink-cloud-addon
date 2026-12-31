@@ -1,5 +1,5 @@
 <?php
-/** Offline development bridge. Cloud owns the task; never persist results or prompts. */
+/** Development bridge, offline by default. Cloud owns the task; never persist results or prompts. */
 declare(strict_types=1);
 
 defined( 'ABSPATH' ) || exit;
@@ -34,17 +34,36 @@ final class Npcink_Cloud_Managed_Agent {
 		if ( ! add_option( $lock, 1, '', false ) ) {
 			return new WP_Error( 'managed_agent_busy' );
 		}
-		// No live model, search or body HTTP. Only an injected response may proceed.
-		$offline = static fn( $pre ) => false === $pre ? new WP_Error( 'managed_agent_offline' ) : $pre;
-		add_filter( 'pre_http_request', $offline, PHP_INT_MAX );
+		$grant = defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ? NPCINK_MANAGED_AGENT_HTTP_GRANT : null;
+		$guard = static function ( $pre, $args = array(), $url = '' ) use ( $actor, $grant ) {
+			if ( false !== $pre ) {
+				return $pre;
+			}
+			if ( null !== $grant && self::actor() === $actor && 0 === ( $args['redirection'] ?? null ) ) {
+				$base = Npcink_Cloud_Addon_Settings::get_settings()['base_url'];
+				if ( 'POST' === ( $args['method'] ?? '' ) && ! empty( $args['headers']['X-Npcink-Signature'] )
+					&& in_array( $url, array( $base . '/v1/runtime/managed-agent', $base . '/v1/runtime/execute' ), true ) ) {
+					return false;
+				}
+				if ( 'GET' === ( $args['method'] ?? '' ) && empty( $args['cookies'] ) && ! empty( $args['reject_unsafe_urls'] )
+					&& null !== self::$reading && $url === self::$reading ) {
+					return false;
+				}
+			}
+			return new WP_Error( 'managed_agent_offline' );
+		};
+		add_filter( 'pre_http_request', $guard, PHP_INT_MAX, 3 );
 		try {
 			$state = get_transient( $key );
 			if ( 'start' === $action && false === $state ) {
-				$state = array( 'actor' => $actor, 'hits' => array(), 'seen' => array() );
+				if ( null !== $grant && hash( 'sha256', $actor . ':' . $request['task'] ) !== $grant ) {
+					return new WP_Error( 'managed_agent_denied' );
+				}
+				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
 				}
-			} elseif ( 'poll' !== $action || ( $state['actor'] ?? null ) !== $actor ) {
+			} elseif ( 'poll' !== $action || ( $state['grant'] ?? null ) !== $grant || ( $state['actor'] ?? null ) !== $actor ) {
 				return new WP_Error( 'managed_agent_session' );
 			}
 			$request['actor'] = $actor;
@@ -96,7 +115,7 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 			return $data;
 		} finally {
-			remove_filter( 'pre_http_request', $offline, PHP_INT_MAX );
+			remove_filter( 'pre_http_request', $guard, PHP_INT_MAX );
 			delete_option( $lock );
 		}
 	}
@@ -122,6 +141,23 @@ final class Npcink_Cloud_Managed_Agent {
 			|| ( 'waiting' === $data['status'] ? ! is_array( $data['calls'] ?? null ) || ! $data['calls'] : array_key_exists( 'calls', $data ) )
 			|| ! is_string( $data['answer'] ?? '' ) || ! is_string( $data['code'] ?? '' ) ) {
 			return new WP_Error( 'managed_agent_response' );
+		}
+		if ( array_key_exists( 'receipt_required', $data ) ) {
+			if ( true !== $data['receipt_required'] || 'succeeded' !== $data['status'] || 'delivered' === $body['action'] || '' === trim( $data['answer'] ?? '' ) ) {
+				return new WP_Error( 'managed_agent_response' );
+			}
+			$ack = self::exchange( $send, array(
+				'action'        => 'delivered',
+				'task_id'       => $body['task_id'],
+				'actor'         => $body['actor'],
+				'answer_sha256' => hash( 'sha256', $data['answer'] ),
+			) );
+			if ( is_wp_error( $ack ) ) {
+				return $ack;
+			}
+			if ( 'succeeded' !== $ack['status'] || 2 !== count( $ack ) ) {
+				return new WP_Error( 'managed_agent_receipt_unknown' );
+			}
 		}
 		return array_intersect_key( $data, array_flip( array( 'task_id', 'status', 'calls', 'answer', 'code' ) ) );
 	}
@@ -259,6 +295,8 @@ final class Npcink_Cloud_Managed_Agent {
 		return array( 'search_run_id' => $run, 'matches' => $matches, 'degraded' => $found['degraded'] );
 	}
 
+	private static ?string $reading = null;
+
 	private static function articles( array $ids, string $actor ): ?array {
 		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_text' );
 		if ( ! is_callable( $read ) || ! function_exists( 'mb_substr' ) ) {
@@ -269,7 +307,14 @@ final class Npcink_Cloud_Managed_Agent {
 			if ( self::actor() !== $actor || ! self::visible( $id ) ) {
 				return null;
 			}
-			$text = $read( $id );
+			if ( defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) ) {
+				self::$reading = add_query_arg( array( 'context' => 'view', '_fields' => 'id,content.rendered,content.protected' ), rest_url( 'wp/v2/posts/' . $id ) );
+			}
+			try {
+				$text = $read( $id );
+			} finally {
+				self::$reading = null;
+			}
 			if ( ! is_string( $text ) || '' === trim( $text ) || self::actor() !== $actor ) {
 				return null;
 			}

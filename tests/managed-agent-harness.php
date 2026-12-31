@@ -48,18 +48,9 @@ namespace {
 		require_once $includes . 'Article_Credential_Rules.php';
 		require_once $includes . 'Native_Article_Search.php';
 		require_once $includes . 'Smart_Ask_Managed_Agent.php';
+		function wp_get_session_token() { return 'synthetic-session'; }
+		function wp_create_nonce( $action ) { return 'ticket:' . $action; }
 		function wp_verify_nonce( $nonce, $action ) { return 'ticket:' . $action === $nonce; }
-		final class WP_REST_Request {
-			public function __construct( private array $body, private string $ticket ) {}
-			public function get_json_params() { return $this->body; }
-			public function get_file_params() { return array(); }
-			public function get_query_params() { return array(); }
-			public function get_header( $key ) { return 'X-Npcink-Task' === $key ? $this->ticket : ''; }
-		}
-		final class WP_REST_Response {
-			public function __construct( public array $data ) {}
-			public function header( $name, $value ) { if ( 'Cache-Control' !== $name || 'no-store' !== $value ) { throw new RuntimeException( 'Expected private response' ); } }
-		}
 		require_once $argv[3] . '/includes/Packages/Read_Definitions/Public_Static_Text.php';
 		require_once $argv[3] . '/includes/Packages/Read_Definitions/Smart_Ask_Projection.php';
 		function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload ) {
@@ -69,6 +60,12 @@ namespace {
 		function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
 		function wp_safe_remote_get( $url, $options ) {
 			if ( ! empty( $options['cookies'] ) || 0 !== $options['redirection'] ) { throw new RuntimeException( 'Expected anonymous read' ); }
+			if ( $GLOBALS['direct'] ) {
+				$args = $options + array( 'method' => 'GET', 'reject_unsafe_urls' => true );
+				if ( false !== apply_filters( 'pre_http_request', false, $args, $url ) || ! is_wp_error( apply_filters( 'pre_http_request', false, $args, $url . '&other=1' ) ) ) {
+					throw new RuntimeException( 'Wrong public read scope' );
+				}
+			}
 			foreach ( $GLOBALS['articles'] as $id => $article ) {
 				if ( rest_url( 'wp/v2/posts/' . $id ) !== strtok( $url, '?' ) ) { continue; }
 				$GLOBALS['reads'][] = $id;
@@ -96,7 +93,8 @@ namespace {
 	}
 	function wp_remote_request( string $url, array $args = array() ) {
 		$GLOBALS['maca_http_requests'][] = compact( 'url', 'args' );
-		return apply_filters( 'pre_http_request', false, $args, $url );
+		$pre = apply_filters( 'pre_http_request', false, $args, $url );
+		return $GLOBALS['direct'] && false === $pre ? wire( false, $args, $url ) : $pre;
 	}
 	function wire( $pre, $args = array(), $url = '' ) {
 		if ( false !== $pre || ! in_array( $url, $GLOBALS['routes'], true ) ) { return $pre; }
@@ -163,7 +161,7 @@ namespace {
 			$reply = json_decode( $raw, true, 32, JSON_THROW_ON_ERROR );
 			echo json_encode( array( 'receipt' => array(
 				'status' => $status, 'error' => $reply['error_code'] ?? '',
-				'path' => $path, 'key' => $key, 'trace' => explode( '-', $headers['traceparent'] )[1],
+				'task' => json_decode( $body, true )['task_id'] ?? null, 'path' => $path, 'key' => $key, 'trace' => explode( '-', $headers['traceparent'] )[1],
 				'run_id' => $reply['data']['run_id'] ?? null,
 			) ) ) . "\n";
 			return array( 'headers' => array( 'Content-Type' => 'application/json' ), 'response' => array( 'code' => $status ), 'body' => $raw );
@@ -184,8 +182,7 @@ namespace {
 		$GLOBALS['replies'] = $responses;
 		if ( $GLOBALS['shared'] ) {
 			$ticket = 'ticket:npcink_managed_agent:' . get_current_blog_id() . ':' . $GLOBALS['id'];
-			$result = \Npcink_Toolbox\Smart_Ask_Managed_Agent::step( new WP_REST_Request( $request, $ticket ) );
-			return is_wp_error( $result ) ? $result : $result->data;
+			return \Npcink_Toolbox\Smart_Ask_Managed_Agent::step( $request, $ticket );
 		}
 		return apply_filters( 'npcink_managed_agent_step', null, $request );
 	}
@@ -196,7 +193,8 @@ namespace {
 		return array( 'task_id' => $GLOBALS['id'], 'status' => 'waiting', 'calls' => array( $tool ) );
 	}
 	maca_reset_test_state();
-	$loopback = $shared && 'loopback' === ( $argv[4] ?? '' );
+	$direct = $shared && 'direct' === ( $argv[4] ?? '' );
+	$loopback = $direct || $shared && 'loopback' === ( $argv[4] ?? '' );
 	$base = 'https://cloud.example.test';
 	if ( $loopback ) {
 		$port = filter_var( $argv[6] ?? '', FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1024, 'max_range' => 65535 ) ) );
@@ -207,7 +205,12 @@ namespace {
 	$fixture = Npcink_Cloud_Addon_Settings::get_settings();
 	$fixture['secret'] = str_repeat( 'T', 32 );
 	Npcink_Cloud_Addon_Settings::write_settings( $fixture );
-	add_filter( 'pre_http_request', 'wire', 10, 3 );
+	if ( $direct ) {
+		$actor = hash_hmac( 'sha256', 'managed-agent:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() . ':1:1', wp_salt() );
+		define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', hash( 'sha256', $actor . ':图片优化建议' ) );
+	} else {
+		add_filter( 'pre_http_request', 'wire', 10, 3 );
+	}
 	add_filter( 'npcink_managed_agent_step', array( Npcink_Cloud_Runtime_Client::class, 'managed_agent_step' ), 10, 2 );
 	$posts = array( 1 => new WP_Post( '<b>First</b>' ), 2 => new WP_Post( 'Second' ) );
 	$admin = true;
@@ -230,7 +233,10 @@ namespace {
 	define( 'NPCINK_MANAGED_AGENT_PILOT', true );
 	if ( $stdio ) {
 		while ( false !== ( $line = fgets( STDIN ) ) ) {
-			$result = step( json_decode( $line, true, 32, JSON_THROW_ON_ERROR ) );
+			$packet = json_decode( $line, true, 32, JSON_THROW_ON_ERROR );
+			$result = $shared && is_string( $packet )
+				? \Npcink_Toolbox\Smart_Ask_Managed_Agent::answer( $packet, $packet )
+				: step( $packet );
 			$message = is_wp_error( $result ) ? array( 'error' => $result->get_error_code() ) : array( 'result' => $result );
 			if ( $shared ) { $message['reads'] = $reads; }
 			echo json_encode( $message ) . "\n";
@@ -249,6 +255,22 @@ namespace {
 	$admin = true;
 	foreach ( array( $poll, $start + array( 'actor' => 'x' ), $poll + array( 'task' => 'x' ), array( 'action' => 'submit', 'results' => array() ) + $poll, array( 'task_id' => strtoupper( $id ) ) + $start ) as $bad ) {
 		maca_assert( is_wp_error( step( $bad ) ) && ! $maca_http_requests, 'Invalid client input or no local session before signing' );
+	}
+	if ( '--delivery' === ( $argv[1] ?? '' ) || $g2 ) {
+		$delivery_id = md5( 'delivery' );
+		$delivery_poll = array( 'action' => 'poll', 'task_id' => $delivery_id );
+		$received = array( 'task_id' => $delivery_id, 'status' => 'succeeded' );
+		$answer = $received + array( 'answer' => '合成回答' );
+		$pending = $answer + array( 'receipt_required' => true );
+		$first = array( 'action' => 'start', 'task_id' => $delivery_id, 'task' => 'Read' );
+		maca_assert( is_wp_error( step( array( 'action' => 'delivered' ) + $delivery_poll ) ), 'No browser delivery input' );
+		maca_assert( is_wp_error( step( $first, $pending ) ), 'Missing acknowledgement is not confirmed' );
+		$ack = last_body();
+		maca_assert( 'delivered' === $ack['action'] && hash( 'sha256', $answer['answer'] ) === $ack['answer_sha256'] && 4 === count( $ack ), 'Only digest and task identity' );
+		maca_assert( $answer === step( $delivery_poll, $answer ) && 'poll' === last_body()['action'], 'Lost ACK: poll committed task without repeating delivery' );
+		maca_assert( is_wp_error( step( $delivery_poll, $pending, $pending ) ), 'Reject recursive acknowledgement' );
+		maca_assert( $answer === step( $delivery_poll, $pending, $received ) && last_body() === $ack, 'Stable acknowledgement, internal fields hidden' );
+		if ( ! $g2 ) { exit; }
 	}
 	if ( $g2 ) {
 		require __DIR__ . '/managed-agent-g2.php';
