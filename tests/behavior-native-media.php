@@ -136,6 +136,39 @@ if ( 'placeholder' !== $jpeg ) {
 	$check_change( array( $status_for( $hash ) ), false, 'Uncertain pixels never trigger another upload.' );
 	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
 	maca_assert( array( 7 ) === Media::search( 'snow' ), 'Unused managed pixels are searchable with a matching digest.' );
+	$before = count( $maca_http_requests );
+	foreach ( array( 'http://wordpress.example.test', 'https://elsewhere.example.test' ) as $guest_origin ) {
+		maca_assert( is_wp_error( Media::search( 'snow' ) ) && $before === count( $maca_http_requests ), 'Invalid guest origin blocks paid dispatch.' );
+	}
+	unset( $guest_origin );
+	$guest_failure = true;
+	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
+	maca_assert( is_wp_error( Media::search( 'snow' ) ), 'Guest failure is not an empty match.' );
+	$failed = false;
+	maca_assert( array() === Media::managed_list_ids( array( 7 ), $failed ) && $failed, 'Anonymous reload failure is reported.' );
+	$guest_failure = false;
+	foreach ( array( '{}', '[{"id":7}]', '[{"id":7,"post":false,"status":"inherit","source_url":"https://wordpress.example.test/photo.png"}]' ) as $guest_body ) {
+		$maca_http_response_queue[] = receipt( 'search', array( $row ) );
+		maca_assert( is_wp_error( Media::search( 'snow' ) ) && array() === Media::managed_list_ids( array( 7 ), $failed ) && $failed, 'Malformed guest reply fails search and reload.' );
+	}
+	unset( $guest_body );
+	$guest_hidden = true;
+	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
+	maca_assert( array() === Media::search( 'snow' ), 'A successful empty guest response hides the candidate.' );
+	maca_assert( array() === Media::managed_list_ids( array( 7 ), $failed ) && ! $failed, 'Valid empty reload is not a failure.' );
+	$guest_hidden = false;
+	$media_posts[17] = clone $media_posts[7];
+	$media_posts[17]->ID = 17;
+	$guest_ids = array( 7, 17 );
+	$copy = array( 'attachment_id' => 17, 'sha256' => $hash );
+	$maca_http_response_queue[] = receipt( 'search', array( $copy, $row ) );
+	maca_assert( array( 17 ) === Media::search( 'snow' ), 'Keep first eligible identical pixels in Cloud order.' );
+	maca_assert( array( 17 ) === Media::managed_list_ids( array( 17, 7 ) ), 'Reload deduplicates in requested order.' );
+	$media_posts[17]->post_password = 'protected';
+	$maca_http_response_queue[] = receipt( 'search', array( $copy, $row ) );
+	maca_assert( array( 7 ) === Media::search( 'snow' ), 'An ineligible duplicate cannot hide the eligible result.' );
+	maca_assert( array( 7 ) === Media::managed_list_ids( $guest_ids ), 'Reload rechecks current eligibility without Cloud.' );
+	unset( $guest_ids, $media_posts[17] );
 	$media_posts[15]->post_status = 'private';
 	$media_posts[7]->post_parent = 15;
 	$media_posts[15]->post_content = '<img class="wp-image-70">';
@@ -161,6 +194,7 @@ if ( 'placeholder' !== $jpeg ) {
 	$media_posts[16]->post_status = 'publish';
 	$media_posts[16]->post_password = '';
 	$check_change( array( $status_for( null ), $upload, receipt( 'index', array( $row ) ) ), true, 'Public page wins over private parent.' );
+	maca_assert( array( 7 ) === Media::managed_list_ids( array( 7 ) ), 'Public use survives private parent on list reload.' );
 	$media_posts[16]->post_status = 'draft';
 	$check_change( array( $status_for( $hash, true ) ), true, 'Previously public pixels retained without uploading.' );
 	$maca_http_response_queue[] = receipt( 'search', array( $row ) );
