@@ -440,7 +440,10 @@ function maca_index_status( int $articles = 0, int $media = 0, int $limit = 1000
 			'indexed_posts' => $total, 'source_type_counts' => $total ? array( 'post' => $articles, 'media' => $media ) : array(),
 			'quota' => array( 'indexed_documents' => $total, 'indexed_chunks' => $total, 'max_indexed_documents_per_site' => $limit, 'max_indexed_chunks_per_site' => 60000 ),
 		) );
-		if ( $grant ) { $result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'production', 'enabled' => true ); }
+		if ( $grant ) {
+			$result['article_delivery'] = array( 'site_id' => 'site_test', 'environment' => 'development' === wp_get_environment_type() ? 'development' : 'production', 'enabled' => true );
+			if ( 'development' === wp_get_environment_type() ) { $result['delivery_state'] = array( 'article' => 'ready', 'media' => 'unbound' ); }
+		}
 		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array( 'status' => $run_status, 'result' => $result ) ) ) );
 	} );
 }
@@ -525,13 +528,13 @@ $exercise_media = static function ( string $env ): void {
 $exercise_media( 'production' );
 $exercise_media( 'development' );
 
-// Production: capture after local consent, never deliver on the strength of that consent.
-( static function (): void {
+// Managed sites: capture after local consent, never deliver on the strength of that consent.
+$exercise_capture = static function ( string $environment ): void {
 	$b = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
 	$args = array( 'native_article_change.v1' );
-	foreach ( array( 'grant', 'disable', 'private', 'denied', 'switch', 'offline', 'denied_storage', 'missing', 'late', 'storage', 'edit_during_read' ) as $case ) {
+	foreach ( array( 'grant', 'environment', 'disabled_switch', 'disable', 'private', 'denied', 'switch', 'offline', 'denied_storage', 'missing', 'late', 'storage', 'edit_during_read' ) as $case ) {
 		maca_reset_site_knowledge_bridge_state();
-		$GLOBALS['maca_wp_environment_type'] = 'production';
+		$GLOBALS['maca_wp_environment_type'] = $environment;
 		maca_seed_settings( true, 'https://1.1.1.1' );
 		$b::register();
 		$scope = $b::lifecycle_scope();
@@ -551,6 +554,21 @@ $exercise_media( 'development' );
 		if ( 'private' === $case ) {
 			$GLOBALS['maca_posts'][42]->post_status = 'private';
 			$b::handle_post_status_transition( 'private', 'publish', get_post( 42 ) );
+		} elseif ( in_array( $case, array( 'environment', 'disabled_switch' ), true ) ) {
+			if ( 'disabled_switch' === $case ) {
+				maca_set_site_knowledge_delivery_enabled( false );
+				$b::sync_schedule();
+				maca_set_site_knowledge_delivery_enabled( true );
+			}
+			$GLOBALS['maca_wp_environment_type'] = 'production' === $environment ? 'development' : 'production';
+			$b::sync_schedule();
+			maca_index_status( 0, 0, 10000, array(), true );
+			$b::buffer_recent_public_content();
+			$b::handle_saved_post( 42, get_post( 42 ) );
+			maca_assert( $latest === ( $marks()[42] ?? null ) && ! get_option( 'npcink_cloud_native_article_scope', '' )
+				&& ! wp_next_scheduled( $b::FLUSH_HOOK, $args ) && ! $GLOBALS['maca_article_reads'], 'First grant: foreign environment cannot adopt or overwrite pending edits.' );
+			$GLOBALS['maca_wp_environment_type'] = $environment;
+			$b::sync_schedule();
 		} elseif ( 'disable' === $case ) {
 			maca_set_site_knowledge_delivery_enabled( false );
 			$b::sync_schedule();
@@ -598,6 +616,7 @@ $exercise_media( 'development' );
 				} else {
 					$data = json_decode( $response['body'], true );
 					$data['data']['result']['article_delivery']['enabled'] = false;
+					if ( 'development' === wp_get_environment_type() ) { $data['data']['result']['delivery_state']['article'] = 'unbound'; }
 					$response['body'] = wp_json_encode( $data );
 				}
 				return $response;
@@ -614,13 +633,13 @@ $exercise_media( 'development' );
 		}
 		maca_index_status( 0, 0, 10000, array(), true );
 		$b::buffer_recent_public_content();
-		$allowed = in_array( $case, array( 'grant', 'offline', 'missing', 'storage', 'edit_during_read' ), true );
+		$allowed = in_array( $case, array( 'grant', 'environment', 'offline', 'missing', 'storage', 'edit_during_read' ), true );
 		maca_assert( $allowed === (bool) wp_next_scheduled( $b::FLUSH_HOOK, $args ) && ! $GLOBALS['maca_article_reads']
 			&& ( $allowed ? $latest['key'] === $marks()[42]['key'] && ! isset( $marks()[42]['capture'] ) : ! $marks() ), 'First grant: same consent and same site only: ' . $case );
 	}
 	foreach ( array( 'private', 'password', 'deleted' ) as $case ) {
 		maca_reset_site_knowledge_bridge_state();
-		$GLOBALS['maca_wp_environment_type'] = 'production';
+		$GLOBALS['maca_wp_environment_type'] = $environment;
 		maca_seed_settings( true, 'https://1.1.1.1' );
 		$b::register();
 		maca_add_public_post_fixture( 42 );
@@ -650,7 +669,9 @@ $exercise_media( 'development' );
 	}
 	unset( $GLOBALS['maca_article_reads'] );
 	maca_reset_site_knowledge_bridge_state();
-} )();
+};
+$exercise_capture( 'production' );
+$exercise_capture( 'development' );
 
 // Customer WP: only Cloud's same-site production response enables the existing writer.
 ( static function (): void {

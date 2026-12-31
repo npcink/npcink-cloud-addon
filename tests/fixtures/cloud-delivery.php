@@ -33,13 +33,21 @@ $GLOBALS['maca_http_response_queue'] = array_fill( 0, 20, static function ( $url
 	), JSON_THROW_ON_ERROR ) . "\n";
 	return json_decode( fgets( STDIN ), true, 512, JSON_THROW_ON_ERROR ) ?? new WP_Error( 'http_request_failed' );
 } );
+$cold = $article && 'development' === wp_get_environment_type();
+if ( $cold ) {
+	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+	$bridge::sync_schedule();
+	$bridge::handle_saved_post( 42, get_post( 42 ) );
+	$pending = get_option( $bridge::MAINTENANCE_OPTION, array() )['_lifecycle']['scopes'][ $bridge::lifecycle_scope() ]['articles'][42] ?? array();
+	if ( empty( $pending['capture'] ) || 20 !== count( $GLOBALS['maca_http_response_queue'] ) ) { exit( 10 ); }
+}
 $summary = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
 if ( $article || 'production' === wp_get_environment_type() ) {
 	if ( 'ready' !== ( $summary['delivery_state'][ $argv[1] ] ?? '' ) ) { exit( 4 ); }
 } elseif ( empty( $summary['media_bound'] ) || ! Npcink_Cloud_Native_Media_Transport::managed() ) { exit( 7 ); }
 if ( $article ) {
 	$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
-	$bridge::handle_saved_post( 42, get_post( 42 ) );
+	if ( ! $cold ) { $bridge::handle_saved_post( 42, get_post( 42 ) ); }
 	foreach ( array( 'send', 'recover', 'duplicate', 'withdraw', 'receipt' ) as $step ) {
 		if ( 'withdraw' === $step ) {
 			$old = get_post( 42 );
