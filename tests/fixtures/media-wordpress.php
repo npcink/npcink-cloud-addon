@@ -7,9 +7,10 @@ require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridg
 require_once MACA_TEST_ROOT . '/includes/class-cloud-native-media-transport.php';
 use Npcink_Cloud_Native_Media_Transport as Media;
 function current_user_can( $cap, $id = 0 ) { return $cap !== ( $GLOBALS['denied'] ?? '' ) && ! ( 15 === $id && $cap === ( $GLOBALS['parent_denied'] ?? '' ) ); }
+function get_post_thumbnail_id( $id ) { return 0; }
 function wp_get_attachment_url( $id ) { return 'https://wordpress.example.test/photo.png'; }
 function wp_safe_remote_get( $url, $args ) {
-	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : array( array( 'id' => 7, 'post' => 15, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( 7 ) ) ) ) );
+	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $GLOBALS['guest_hidden'] ? array() : array( array( 'id' => 7, 'post' => $GLOBALS['media_posts'][7]->post_parent ?: null, 'status' => 'inherit', 'source_url' => wp_get_attachment_url( 7 ) ) ) ) );
 }
 function get_post( $id ) { return $GLOBALS['media_posts'][ $id ] ?? null; }
 function get_attached_file( $id, $raw ) {
@@ -36,6 +37,7 @@ $wpdb = new class {
 	public $postmeta = 'wp_postmeta';
 	public $last_error = '';
 	public function prepare( $query, ...$names ) {
+		if ( str_contains( $query, 'AS featured' ) ) { return array( 'after' => $names[1] ); }
 		if ( str_contains( $query, 'FROM wp_posts ' ) ) { return array( 'ids' => $names[0] ); }
 		if ( str_contains( $query, 'FROM wp_postmeta' ) ) { return array( 'attachment' => $names[0] ); }
 		if ( str_starts_with( $query, 'UPDATE' ) ) {
@@ -44,6 +46,9 @@ $wpdb = new class {
 		return $names;
 	}
 	public function query( $args ) {
+		if ( 3 === count( $args ) && Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION === $args[1] ) {
+			return (int) add_option( $args[1], unserialize( $args[2], array( 'allowed_classes' => false ) ) );
+		}
 		[ $table, $after, $name, $before ] = $args;
 		if ( ! empty( $GLOBALS['read_only'] ) ) {
 			return false;
@@ -58,6 +63,16 @@ $wpdb = new class {
 		return 1;
 	}
 	public function get_results( $names ) {
+		if ( isset( $names['after'] ) ) {
+			if ( ! empty( $GLOBALS['reference_failure'] ) ) { return null; }
+			$rows = array();
+			foreach ( $GLOBALS['media_posts'] as $post ) {
+				if ( $post->ID > $names['after'] && in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+					$rows[] = (object) ( (array) $post + array( 'body' => $post->post_content ?? '', 'featured' => false ) );
+				}
+			}
+			return array_slice( $rows, 0, 16 );
+		}
 		if ( isset( $names['ids'] ) ) {
 			return array_map( static function ( $id ) {
 				return $GLOBALS['db_posts'][ $id ] ?? $GLOBALS['media_posts'][ $id ];
@@ -86,7 +101,7 @@ function wp_get_upload_dir() { return array( 'basedir' => dirname( $GLOBALS['tes
 function wp_is_stream( $file ) { return str_contains( $file, '://' ); }
 function wp_get_attachment_metadata( $id, $raw ) { return $GLOBALS['thumbnail_meta'][ $id ] ?? false; }
 function get_post_mime_type( $id ) { return 'image/png'; }
-function is_post_publicly_viewable( $post ) { return 'publish' === $post->post_status; }
+function is_post_publicly_viewable( $post ) { if ( is_int( $post ) ) { $post = get_post( $post ); } return 'publish' === $post->post_status; }
 function receipt( $action, $rows, $extra = array() ) {
 	$result = $extra + array( 'action' => $action, 'site_id' => 'site_test', 'media_surface' => 'wordpress_native_media_v1', 'results' => $rows, 'direct_wordpress_write' => false, 'write_posture' => 'suggestion_only' );
 	return response_for( $result );

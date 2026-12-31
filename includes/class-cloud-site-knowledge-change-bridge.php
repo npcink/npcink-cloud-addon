@@ -70,9 +70,9 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 			add_action( 'add_attachment', array( __CLASS__, 'handle_attachment_change' ) );
 			add_action( 'edit_attachment', array( __CLASS__, 'handle_attachment_change' ) );
-			add_action( 'updated_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 3 );
-			add_action( 'added_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 3 );
-			add_action( 'deleted_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 3 );
+			add_action( 'updated_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 4 );
+			add_action( 'added_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 4 );
+			add_action( 'deleted_post_meta', array( __CLASS__, 'handle_attachment_meta_change' ), 10, 4 );
 			self::sync_schedule();
 		}
 
@@ -288,6 +288,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @param WP_Post $before  Previous post.
 		 */
 		public static function handle_password_added( int $post_id, $after, $before ): void {
+			if ( ! empty( $before->post_content ) && $after->post_content !== $before->post_content ) { self::mark_embedded_images( $before ); }
 			if ( $after->post_password !== $before->post_password ) { self::mark_child_images( $post_id ); }
 			if ( $post_id === self::post_id_from_value( $before ) && $post_id === self::post_id_from_value( $after )
 				&& self::is_public_post( $before )
@@ -304,6 +305,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		 * @return void
 		 */
 		public static function handle_saved_post( int $post_id, $post ): void {
+			self::mark_embedded_images( $post );
 			if ( self::is_public_post( $post ) && in_array( $post->post_type, self::DEFAULT_POST_TYPES, true ) ) {
 				self::mark_article( $post_id, $post, false );
 			}
@@ -365,6 +367,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Consume the original snapshot after core has cleared the post cache. */
 		public static function handle_deleted_post( int $id, $post = null ): void {
+			self::mark_embedded_images( $post );
 			if ( $id !== self::post_id_from_value( $post ) || ! self::is_public_post( $post ) ) {
 				return;
 			}
@@ -2400,7 +2403,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			foreach ( self::guest_rows( 'media', $ids ) as $id => $row ) {
 				$post = get_post( $id );
 				$url = wp_get_attachment_url( $id );
-				if ( $post && (int) $post->post_parent === ( $row['post'] ?? null )
+				if ( $post && array_key_exists( 'post', $row ) && (int) $post->post_parent === ( $row['post'] ?? 0 )
 					&& is_string( $url ) && preg_match( '#^https?://#', $url ) && $url === ( $row['source_url'] ?? null )
 					&& in_array( $row['status'] ?? null, array( 'inherit', 'publish' ), true ) ) { $visible[] = $id; }
 			}
@@ -2450,6 +2453,40 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		private static function managed_images(): bool {
 			return class_exists( 'Npcink_Cloud_Native_Media_Transport' ) && Npcink_Cloud_Native_Media_Transport::managed();
+		}
+
+		/** A receipt for these pixels, not permission to re-upload after withdrawal. */
+		public static function public_pixel_digest( int $id ): ?string {
+			$proof = self::article_scope()['public_pixels'][ wp_get_environment_type() ][ $id ] ?? null;
+			return is_string( $proof ) ? $proof : null;
+		}
+
+		public static function record_public_pixels( int $id, ?string $digest ): bool {
+			$scope = self::lifecycle_scope();
+			$env = wp_get_environment_type();
+			if ( ! self::managed_images() ) { return false; }
+			if ( self::public_pixel_digest( $id ) === $digest ) { return true; }
+			$before = self::delivery_state();
+			$next = self::make_room_for_scope( $before, $scope );
+			if ( null === $next ) { return false; }
+			if ( null === $digest ) {
+				unset( $next['_lifecycle']['scopes'][ $scope ]['public_pixels'][ $env ][ $id ] );
+			} else {
+				$next['_lifecycle']['scopes'][ $scope ] ??= array( 'sources' => array(), 'operations' => array(), 'dispatches' => array(), 'legacy_unknown' => empty( $before['_lifecycle']['coverage_started_without_credentials'] ) );
+				$next['_lifecycle']['scopes'][ $scope ]['public_pixels'][ $env ][ $id ] = $digest;
+			}
+			return $next === $before || self::compare_and_swap_delivery_state( $before, $next );
+		}
+
+		/** Recheck referenced attachments even when uploaded against a different parent. */
+		private static function mark_embedded_images( $post ): void {
+			if ( ! in_array( $post->post_type ?? '', self::DEFAULT_POST_TYPES, true ) || ! self::managed_images() ) { return; }
+			require_once __DIR__ . '/class-cloud-media-inventory.php';
+			$ids = Npcink_Cloud_Media_Inventory::embedded_ids( $post->post_content ?? '' );
+			if ( null === $ids || count( $ids ) > self::MAX_BUFFER_ITEMS ) { self::record_dropped_changes( 1 ); return; }
+			$ids[] = (int) get_post_thumbnail_id( $post->ID );
+			$ids = array_filter( array_unique( $ids ), static fn( $id ) => $id > 0 && $id <= 2147483647 && 'attachment' === ( get_post( $id )->post_type ?? '' ) );
+			if ( $ids && ! self::buffer_post_ids( $ids, false, 3, true ) ) { self::record_dropped_changes( 1 ); }
 		}
 
 		/** A visibility transition doesn't change the children's modified times. */
@@ -2531,8 +2568,10 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 				}
 				require_once __DIR__ . '/class-cloud-media-inventory.php';
 				$lost = array();
+				$protected = self::source_lifecycle_summary()['items'];
 				foreach ( $page['managed_ids'] as $id ) {
-					$visible = Npcink_Cloud_Media_Inventory::public_eligibility( $id );
+					if ( isset( $protected[ 'media:' . $id ] ) ) { continue; }
+					$visible = Npcink_Cloud_Native_Media_Transport::managed_eligibility( $id );
 					if ( null === $visible ) { return false; }
 					if ( ! $visible ) { $lost[] = $id; }
 				}
@@ -2608,7 +2647,11 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			}
 		}
 
-		public static function handle_attachment_meta_change( $meta_id, $id, $key ): void {
+		public static function handle_attachment_meta_change( $meta_id, $id, $key, $value = null ): void {
+			if ( '_thumbnail_id' === $key && is_numeric( $value ) && (int) $value > 0 && self::managed_images()
+				&& in_array( get_post( (int) $id )->post_type ?? '', self::DEFAULT_POST_TYPES, true ) ) {
+				self::buffer_post_ids( array( (int) $value ), false, 3, true );
+			}
 			if ( in_array( $key, array( '_wp_attachment_image_alt', '_wp_attached_file' ), true ) || ( '_wp_attachment_metadata' === $key && self::managed_images() ) ) {
 				self::handle_attachment_change( (int) $id );
 			}
