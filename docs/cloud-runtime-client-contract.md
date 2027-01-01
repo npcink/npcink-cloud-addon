@@ -943,3 +943,5 @@ Local result: after a confirmed body submission the existing reservation carries
 `b65e0ee` strips Cloud codes in exchange. Only an explicit start budget or commercial quota refusal proves non-admission. Map exact HTTP/code pairs locally, not messages. Other service errors, tool submission, delivery and lost responses cannot release the task. Test signed responses and unknown outcomes. Revert the mapping independently if the envelope changes.
 
 Local verification: signed start fixtures distinguished budget, quota, generic denial and mismatched status. Poll did not release a receipt on the same budget code. No live dispatch or configuration change.
+
+An exact browser start 429 commercial.concurrency_exceeded is also a confirmed refusal before run creation. Generic 429 and later steps retain the receipt.

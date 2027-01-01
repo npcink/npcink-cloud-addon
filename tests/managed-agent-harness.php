@@ -326,6 +326,8 @@ namespace {
 		foreach ( array(
 			array( 403, 'managed_agent.budget_exceeded', 'budget' ),
 			array( 429, 'commercial.quota_exceeded', 'quota' ),
+			array( 429, 'commercial.concurrency_exceeded', 'concurrency' ),
+			array( 429, 'unknown', 'service_unavailable' ),
 			array( 403, 'managed_agent.disabled', 'service_unavailable' ),
 			array( 503, 'managed_agent.budget_exceeded', 'service_unavailable' ),
 		) as $refusal ) {

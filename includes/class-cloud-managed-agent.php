@@ -272,6 +272,9 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( 403 === $status && 'managed_agent.budget_exceeded' === $code ) {
 					return new WP_Error( 'managed_agent_budget', '', array( 'not_started' => true ) );
 				}
+				if ( 429 === $status && 'commercial.concurrency_exceeded' === $code ) {
+					return new WP_Error( 'managed_agent_concurrency', '', array( 'not_started' => true ) );
+				}
 				if ( 429 === $status && 'commercial.quota_exceeded' === $code ) {
 					return new WP_Error( 'managed_agent_quota', '', array( 'not_started' => true ) );
 				}
