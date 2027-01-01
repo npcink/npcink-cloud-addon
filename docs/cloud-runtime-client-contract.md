@@ -937,3 +937,7 @@ At `2af6d1a` a signed first question classified once, started a task and reserve
 At `5e9e210` the local browser bridge returns only answer text, so Toolbox cannot distinguish IDs in model prose from actual reads. Reuse the task transient, existing visibility check and successful receipt. Mark only completed public body reads, never reserved calls or title hits. Return local ID and title only to the same browser actor on success after rechecking visibility. No extra body read, Cloud field, session, fee or stored title. Test hidden posts, unknown outcomes and forged IDs. Roll back this optional projection independently; older tasks without markers remain text-only.
 
 Local result: after a confirmed body submission the existing reservation carries a read marker. The signed browser fixture read two bodies once each, then hid one draft; only the remaining public article was returned. Search hits alone and Cloud-supplied references produced no links. Browser, G2 and PHPStan passed. No live task or shared-site change.
+
+### Smart Ask admission errors (before change)
+
+`b65e0ee` strips Cloud codes in exchange. Only an explicit start budget or commercial quota refusal proves non-admission. Map exact HTTP/code pairs locally, not messages. Other service errors, tool submission, delivery and lost responses cannot release the task. Test signed responses and unknown outcomes. Revert the mapping independently if the envelope changes.
