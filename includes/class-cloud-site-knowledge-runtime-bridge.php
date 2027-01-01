@@ -288,7 +288,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			if ( $cache_key !== self::status_cache_key() || $article_generation !== get_option( 'npcink_cloud_native_article_capture', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
-			if ( $projection_only && ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) { return self::unavailable_status_summary( 'disabled' ); }
+			if ( $projection_only && ! Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) { return self::unavailable_status_summary( 'disabled' ); }
 			$media = 'succeeded' === ( $result['data']['status'] ?? null ) && is_array( $result['data']['result'] ?? null )
 				? self::media_grant( $result['data']['result'] ) : null;
 			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
