@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:829
+#: includes/bootstrap.php:832
 #: includes/class-cloud-settings-page.php:186
 #: includes/class-cloud-settings-page.php:197
 #: includes/class-cloud-settings-page.php:198
@@ -71,7 +71,7 @@ msgstr "Toolbox 内容支持需要使用其固定运行时合同。"
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:860
+#: includes/bootstrap.php:863
 msgid "Settings"
 msgstr "设置"
 
@@ -932,7 +932,7 @@ msgstr "你没有管理 Npcink Cloud 设置的权限。"
 msgid "Unknown entitlement refresh result."
 msgstr "未知的权益刷新结果。"
 
-#: includes/bootstrap.php:832
+#: includes/bootstrap.php:835
 #: includes/class-cloud-settings-page.php:261
 #: includes/class-cloud-settings-page.php:1110
 msgid "Connect this site"
@@ -1320,7 +1320,7 @@ msgstr "Npcink Cloud 无法投影替代文本 Ability 合同。"
 msgid "https://cloud.npc.ink/"
 msgstr "https://cloud.npc.ink/"
 
-#: includes/bootstrap.php:834
+#: includes/bootstrap.php:837
 msgid "Do not show again"
 msgstr "不再显示"
 
@@ -1565,7 +1565,7 @@ msgstr "重新连接"
 msgid "Check again"
 msgstr "重新检查"
 
-#: includes/bootstrap.php:830
+#: includes/bootstrap.php:833
 #: includes/class-cloud-settings-page.php:248
 #: includes/class-cloud-settings-page.php:1086
 msgid "Connect this site to Npcink Cloud to use AI features."
