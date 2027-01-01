@@ -312,7 +312,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 		}
 
 		/** Never promote another environment's queue or an existing host grant. */
-		public static function managed_article_environment(): bool {
+		public static function managed_article_environment( bool $fresh_status = false ): bool {
 			$env = wp_get_environment_type();
 			$binding = get_option( 'npcink_cloud_native_article_scope', '' );
 			if ( ! is_string( $binding ) ) { return false; }
@@ -322,7 +322,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 			$development = 'development' === $env;
 			if ( '' !== $generation && $development !== ( str_starts_with( $generation, 'capture:development:' ) || str_starts_with( $generation, 'denied:development:' ) ) ) { return false; }
 			if ( '' !== $binding ) {
-				return $development ? self::environment_scope() === $binding : str_starts_with( $binding, 'production:' );
+				if ( ! $development ) { return str_starts_with( $binding, 'production:' ); }
+				if ( self::environment_scope() === $binding ) { return true; }
+				// A new key can receive its own grant, never the old key's cached permission or queue.
+				if ( ! $fresh_status || ! preg_match( '/^development:([a-f0-9]{64})$/D', $binding, $match ) ) { return false; }
+				$old = self::delivery_state()['_lifecycle']['scopes'][ $match[1] ] ?? array();
+				if ( ! is_array( $old ) || ! empty( $old['articles'] ) || ! empty( $old['initial'] ) ) { return false; }
 			}
 			// Consent can be disabled while a pending marker still belongs to the other environment.
 			$prior = self::article_scope();
@@ -401,7 +406,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Change_Bridge' ) ) {
 
 		/** Bind before promotion. A missed queue CAS can resume on the next fresh status. */
 		public static function resolve_article_capture( string $generation, bool $allowed ): void {
-			if ( ! self::managed_article_environment() || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
+			if ( ! self::managed_article_environment( true ) || ! self::is_enabled() || ! in_array( 'post', self::post_types(), true ) ) { return; }
 			$scope = self::lifecycle_scope();
 			$option = 'npcink_cloud_native_article_capture';
 			if ( $generation !== get_option( $option, '' ) ) { return; }
