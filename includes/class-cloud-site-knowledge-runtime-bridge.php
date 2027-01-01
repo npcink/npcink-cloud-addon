@@ -238,7 +238,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		 *
 		 * @return array<string,mixed>
 		 */
-		public static function refresh_status_summary(): array {
+		public static function refresh_status_summary( bool $projection_only = false ): array {
 			if ( ! Npcink_Cloud_Addon_Settings::is_verified() ) {
 				return self::unavailable_status_summary( 'unverified' );
 			}
@@ -288,6 +288,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			if ( $cache_key !== self::status_cache_key() || $article_generation !== get_option( 'npcink_cloud_native_article_capture', '' ) ) { return self::unavailable_status_summary( 'unavailable' ); }
+			if ( $projection_only && ! Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) { return self::unavailable_status_summary( 'disabled' ); }
 			$media = 'succeeded' === ( $result['data']['status'] ?? null ) && is_array( $result['data']['result'] ?? null )
 				? self::media_grant( $result['data']['result'] ) : null;
 			if ( $media && Npcink_Cloud_Site_Knowledge_Change_Bridge::is_enabled() ) {
@@ -297,7 +298,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				// Never convert a host manifest or a binding from another environment.
 				$watermark = 'production_scope' === $key ? 'capture_scope' : 'development_capture_scope';
 				$capture = isset( $binding[ $watermark ] );
-				if ( is_array( $binding ) && ! array_diff( array_keys( $binding ), array( $capture ? $watermark : $key, 'since' ) )
+				if ( ! $projection_only && is_array( $binding ) && ! array_diff( array_keys( $binding ), array( $capture ? $watermark : $key, 'since' ) )
 					&& ( ! $binding || $capture || ( isset( $binding[ $key ] ) && $scope !== $binding[ $key ] ) ) ) {
 					$since = $capture && $scope === $binding[ $watermark ] && is_string( $binding['since'] ?? null ) ? $binding['since'] : gmdate( 'Y-m-d H:i:s' );
 					update_option( 'npcink_cloud_native_media_scope', array( $key => $scope, 'since' => $since ), false );
@@ -308,6 +309,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				}
 			}
 			set_transient( $cache_key, $summary, self::STATUS_CACHE_TTL_SECONDS );
+			if ( $projection_only ) { return self::get_cached_status_summary(); }
 			if ( ! empty( $summary['article_bound'] ) || ! empty( $summary['article_delivery_denied'] ) ) {
 				Npcink_Cloud_Site_Knowledge_Change_Bridge::resolve_article_capture( $article_generation, $summary['article_bound'] );
 			}

@@ -131,6 +131,10 @@ namespace {
 			throw new RuntimeException( 'Invalid signature or route' );
 		}
 		if ( '/v1/runtime/execute' === $path && ! $GLOBALS['g2'] && ! $GLOBALS['stdio'] ) {
+			if ( 'site_knowledge_status.v1' === ( json_decode( $body, true )['contract_version'] ?? '' ) ) {
+				if ( ! empty( $GLOBALS['revoke_status'] ) ) { maca_set_site_knowledge_delivery_enabled( false ); }
+				return array( 'headers' => array( 'Content-Type' => 'application/json' ), 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'status' => 'ok', 'data' => array_shift( $GLOBALS['replies'] ) ) ) );
+			}
 			++$GLOBALS['searches'];
 			if ( 'managed-search-' . $GLOBALS['id'] !== $key || ! is_wp_error( apply_filters( 'pre_http_request', false ) ) ) {
 				throw new RuntimeException( 'Wrong search key or missing offline guard' );
@@ -286,7 +290,22 @@ namespace {
 		maca_assert( ! Npcink_Cloud_Managed_Agent::can_classify() && ! $maca_http_requests, 'Sharing revoked before classification' );
 		maca_set_site_knowledge_delivery_enabled( true );
 		$running = array( 'task_id' => $id, 'status' => 'running' );
-		maca_assert( $running === step( $start, $running ) && hash_hmac( 'sha256', 'daily-actor:v4:' . $actor, wp_salt() ) === last_body()['actor'] && $actor !== last_body()['actor'], 'Bound start' );
+		$status = array( 'status' => 'succeeded', 'run_id' => 'run_' . $id, 'result' => array(
+			'contract_version' => 'site_knowledge_status.v1', 'coverage' => array( 'quota' => array( 'max_indexed_documents_per_site' => 50 ) ),
+			'article_delivery' => array( 'site_id' => 'site_test', 'environment' => 'development', 'enabled' => true, 'native_search' => true ),
+			'delivery_state' => array( 'article' => 'ready' ),
+		) );
+		$revoke_status = true;
+		maca_assert( is_wp_error( step( $start, $status ) ) && 1 === count( $maca_http_requests ), 'Sharing revoked during status read' );
+		$revoke_status = false;
+		maca_set_site_knowledge_delivery_enabled( true );
+		maca_assert( is_wp_error( step( $start, array() ) ) && 2 === count( $maca_http_requests ), 'No start on failed status' );
+		$refused = $status;
+		$refused['result']['article_delivery']['native_search'] = false;
+		maca_assert( is_wp_error( step( $start, $refused ) ) && is_wp_error( step( $start ) ) && 3 === count( $maca_http_requests ), 'Respect warm denial' );
+		$GLOBALS['maca_transients'] = array();
+		$maca_http_requests = array();
+		maca_assert( $running === step( $start, $status, $running ) && ! get_option( 'npcink_cloud_native_article_scope' ) && hash_hmac( 'sha256', 'daily-actor:v4:' . $actor, wp_salt() ) === last_body()['actor'] && $actor !== last_body()['actor'], 'Bound start' );
 		Npcink_Cloud_Managed_Agent::browser_end( null );
 		maca_assert( is_wp_error( step( $poll ) ), 'No stale request' );
 		$activate();
@@ -295,7 +314,7 @@ namespace {
 		$blog = 1;
 		maca_assert( $running === step( $poll, $running ), 'Same actor poll' );
 		maca_set_site_knowledge_delivery_enabled( false );
-		maca_assert( is_wp_error( step( $poll ) ) && 2 === count( $maca_http_requests ), 'Revoke before send' );
+		maca_assert( is_wp_error( step( $poll ) ) && 3 === count( $maca_http_requests ), 'Revoke before send' );
 		exit;
 	}
 	define( 'NPCINK_MANAGED_AGENT_PILOT', true );

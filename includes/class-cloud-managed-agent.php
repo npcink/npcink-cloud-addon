@@ -120,8 +120,18 @@ final class Npcink_Cloud_Managed_Agent {
 			|| ( 'start' === $action ? ( 3 !== count( $request ) || ! is_string( $request['task'] ?? null ) || '' === trim( $request['task'] ) ) : 2 !== count( $request ) ) ) {
 			return new WP_Error( 'managed_agent_invalid' );
 		}
-		if ( null !== self::$browser && 'start' === $action && ! self::can_classify() ) {
-			return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
+		if ( null !== self::$browser && 'start' === $action ) {
+			$bridge = Npcink_Cloud_Site_Knowledge_Change_Bridge::class;
+			$runtime = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::class;
+			$denied = new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
+			if ( ! self::can_classify() || ! $bridge::managed_article_environment() ) { return $denied; }
+			// Check before creating a remote task. Never reconcile delivery on a question.
+			$status = $runtime::get_cached_status_summary();
+			if ( in_array( $status['state'], array( 'not_refreshed', 'stale' ), true ) ) {
+				$status = $runtime::refresh_status_summary( true );
+			}
+			if ( 'cached' !== $status['state'] || true !== ( $status['article_search'] ?? false )
+				|| $actor !== self::actor() || ! self::can_classify() || ! $bridge::managed_article_environment() ) { return $denied; }
 		}
 		$key = 'npcink_ma_' . $id;
 		$lock = $key . '_lock';

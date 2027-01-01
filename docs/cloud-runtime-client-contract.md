@@ -927,3 +927,7 @@ Addon `c4509526` 的 `browser_scope` 依赖开发宿主发放的小时 transient
 ### 119 普通首问分类（2027-01-02）
 
 5a5fafa 的浏览器入口已验证共享与登录，但智能提问在付费分类之前还需重验，且原 smart_ask_ 请求的 10 秒传输余量未覆盖 smart_ask_direct_。沿用签名客户端、同一页面告知证明和当前站点/用户/会话，不继承其他入口许可；只补原分类的 HTTP 等待时间，不延长模型 15 秒预算或重试。以浏览器模拟撤权零发送、作用域切换、原超时回执和其他入口不变验证。配套回退到上述版本和 Toolbox b05ac0b5，先排空在途请求。
+
+### Smart Ask: cold article status (119)
+
+At `2af6d1a` a signed first question classified once, started a task and reserved a search call, but the missing site status stopped it before search HTTP. This is not a zero-hit result. Before starting an eligible browser article task, reuse the existing locked status read on absent/stale cache only. Keep the existing Cloud grant, scope, session, sharing and per-search checks. Refresh the projection only: no binding changes, capture resolution, refresh hooks, indexing or task replay. Denial or read failure must stop before start. Verify signed cold/warm paths, denial and revocation separately from live acceptance. Revert the paired bridge changes together if the status projection affects delivery; never resubmit an unknown task.
