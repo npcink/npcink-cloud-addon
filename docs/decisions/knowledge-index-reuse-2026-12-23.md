@@ -234,3 +234,7 @@ Inventory::inspect 自动投递只允许合格未挂载附件或父级公开且�
 `ab8ec76` 与 Cloud `674d3f5c` 的离线签名回放：仅投递获准时 Toolbox `Native_Article_Search::public_matches` 在 development 仍经 `dispatch_runtime` 发送一次查询，Cloud 403，新增运行、调用和预占均为零。生产模式文章及两环境图片均零查询。拟在原传输入口签名前只检查原生文章搜索的同站缓存，不另查网络、不把投递当搜索；保留开发旧宿主同站绑定、local 及通用查询。Cloud 继续实时判权。验证授权、仅投递、跨环境和停用；若兼容性异常先停受影响入口，回退至上述提交，不重放查询。
 
 本地复测：原断言先失败，签名前检查后 `composer test:all` 通过。合成 WordPress 与 Cloud TestClient 八组联合回放通过：仅投递时两环境两类查询均零发送，授权后可查询；缓存仍为允许而服务或站点已撤权时由 Cloud 403 拒绝，无新增运行、模型调用或预占。未验真实站点或语义质量，Toolbox 开发入口仍可见。
+
+### 受管开发站更换 WordPress 连接密钥（修复前）
+
+`612c6f3` 离线复现：同一已验证站点更换 key_id 后，旧 `development:<scope>` 使 `managed_article_environment` 在解析新状态和确认绑定时均拒绝，`Fresh same-site grant binds the replacement development key` 失败。此处是站点签名身份，不是上游供应商密钥。保留包含 key_id 的缓存、队列、撤回和回执隔离。仅在新状态判定及绑定时允许识别同环境格式正确的旧受管标记，仍检查当前站点、环境、完整成功响应、本地同意、当前代次和历史队列冲突；不把旧标记当新许可。不更改生产、宿主固定授权或收费路径。验证错站、无授权、恢复、旧回执和搜索隔离。异常时暂停相关投递，核对在途后回退本次代码，不重放旧记录；出现残留或跨站误判时重开。
