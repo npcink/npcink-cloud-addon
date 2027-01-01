@@ -245,6 +245,53 @@ namespace {
 	$poll = array( 'task_id' => $id, 'action' => 'poll' );
 	$start = array( 'action' => 'start', 'task' => 'Find articles' ) + $poll;
 	if ( ! $stdio ) { maca_assert( is_wp_error( step( $start ) ), 'Pilot disabled by default' ); }
+	if ( '--browser' === ( $argv[1] ?? '' ) ) {
+		define( 'NPCINK_CLOUD_ADDON_ALLOW_LOCAL_REQUESTS', true );
+		function wp_get_session_token() { return 'synthetic'; }
+		function wp_verify_nonce( $nonce, $action ) { return 'proof' === $nonce && 'terms' === $action; }
+		final class BrowserFixture {
+			public string $proof = '';
+			public static function fee_action() { return 'terms'; }
+			public function get_method() { return 'POST'; }
+			public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
+			public function get_json_params() { return array( 'agent_fee' => $this->proof ); }
+		}
+		class_alias( BrowserFixture::class, 'WP_REST_Request' );
+		class_alias( BrowserFixture::class, 'Npcink_Toolbox\Smart_Ask_Managed_Agent' );
+		class_alias( BrowserFixture::class, 'Npcink_Toolbox\Rest_Controller' );
+		$request = new BrowserFixture();
+		$activate = static function ( $method = 'smart_ask' ) use ( $request ) {
+			Npcink_Cloud_Managed_Agent::browser_request( null, $request, '', array( 'callback' => array( $request, $method ) ) );
+		};
+		maca_set_site_knowledge_delivery_enabled( true );
+		$actor = hash_hmac( 'sha256', 'managed-agent:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() . ':1:1', wp_salt() );
+		$key = 'npcink_ma_browser_' . $actor;
+		$grant = array( 'until' => time() + 300, 'id' => str_repeat( 'd', 64 ) );
+		set_transient( $key, $grant, 300 );
+		$maca_wp_environment_type = 'production';
+		$activate();
+		$maca_wp_environment_type = 'development';
+		$activate( 'other' );
+		maca_assert( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ), 'Only development and Smart Ask' );
+		$plugin_page = 'npcink-toolbox';
+		Npcink_Cloud_Managed_Agent::browser_page();
+		maca_assert( defined( 'NPCINK_MANAGED_AGENT_PILOT' ) && is_wp_error( step( $start ) ), 'Page cannot send' );
+		$activate();
+		maca_assert( is_wp_error( step( $start ) ) && ! $maca_http_requests, 'No proof' );
+		$request->proof = 'proof';
+		$running = array( 'task_id' => $id, 'status' => 'running' );
+		maca_assert( $running === step( $start, $running ) && NPCINK_MANAGED_AGENT_HTTP_GRANT === last_body()['actor'], 'Bound start' );
+		Npcink_Cloud_Managed_Agent::browser_end( null );
+		maca_assert( is_wp_error( step( $poll ) ), 'No stale request' );
+		$activate();
+		$blog = 2;
+		maca_assert( is_wp_error( step( $poll ) ), 'No other blog' );
+		$blog = 1;
+		maca_assert( $running === step( $poll, $running ), 'Same actor poll' );
+		delete_transient( $key );
+		maca_assert( is_wp_error( step( $poll ) ) && 2 === count( $maca_http_requests ), 'Revoke before send' );
+		exit;
+	}
 	define( 'NPCINK_MANAGED_AGENT_PILOT', true );
 	if ( $stdio ) {
 		while ( false !== ( $line = fgets( STDIN ) ) ) {
