@@ -250,11 +250,12 @@ namespace {
 		function wp_get_session_token() { return 'synthetic'; }
 		function wp_verify_nonce( $nonce, $action ) { return 'proof' === $nonce && 'terms' === $action; }
 		final class BrowserFixture {
-			public string $proof = '';
+			public ?string $proof = null;
+			public static function daily_fee_action() { return 'terms'; }
 			public static function fee_action() { return 'terms'; }
 			public function get_method() { return 'POST'; }
 			public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
-			public function get_json_params() { return array( 'agent_fee' => $this->proof ); }
+			public function get_json_params() { return null === $this->proof ? array( 'question' => 'plain' ) : array( 'agent_fee' => $this->proof ); }
 		}
 		class_alias( BrowserFixture::class, 'WP_REST_Request' );
 		class_alias( BrowserFixture::class, 'Npcink_Toolbox\Smart_Ask_Managed_Agent' );
@@ -265,9 +266,10 @@ namespace {
 		};
 		maca_set_site_knowledge_delivery_enabled( true );
 		$actor = hash_hmac( 'sha256', 'managed-agent:' . Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope() . ':1:1', wp_salt() );
-		$key = 'npcink_ma_browser_' . $actor;
-		$grant = array( 'until' => time() + 300, 'id' => str_repeat( 'd', 64 ) );
-		set_transient( $key, $grant, 300 );
+		$maca_wp_environment_type = 'development';
+		$activate();
+		maca_assert( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ), 'Ordinary question does not opt in' );
+		$request->proof = '';
 		$maca_wp_environment_type = 'production';
 		$activate();
 		$maca_wp_environment_type = 'development';
@@ -280,7 +282,7 @@ namespace {
 		maca_assert( is_wp_error( step( $start ) ) && ! $maca_http_requests, 'No proof' );
 		$request->proof = 'proof';
 		$running = array( 'task_id' => $id, 'status' => 'running' );
-		maca_assert( $running === step( $start, $running ) && NPCINK_MANAGED_AGENT_HTTP_GRANT === last_body()['actor'], 'Bound start' );
+		maca_assert( $running === step( $start, $running ) && hash_hmac( 'sha256', 'daily-actor:v4:' . $actor, wp_salt() ) === last_body()['actor'] && $actor !== last_body()['actor'], 'Bound start' );
 		Npcink_Cloud_Managed_Agent::browser_end( null );
 		maca_assert( is_wp_error( step( $poll ) ), 'No stale request' );
 		$activate();
@@ -288,7 +290,7 @@ namespace {
 		maca_assert( is_wp_error( step( $poll ) ), 'No other blog' );
 		$blog = 1;
 		maca_assert( $running === step( $poll, $running ), 'Same actor poll' );
-		delete_transient( $key );
+		maca_set_site_knowledge_delivery_enabled( false );
 		maca_assert( is_wp_error( step( $poll ) ) && 2 === count( $maca_http_requests ), 'Revoke before send' );
 		exit;
 	}
