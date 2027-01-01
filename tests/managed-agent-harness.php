@@ -130,6 +130,10 @@ namespace {
 		if ( 'POST' !== $method || hash_hmac( 'sha256', $canonical, str_repeat( 'T', 32 ) ) !== $headers['X-Npcink-Signature'] ) {
 			throw new RuntimeException( 'Invalid signature or route' );
 		}
+		if ( isset( $GLOBALS['refusal'] ) ) {
+			[ $http, $code ] = $GLOBALS['refusal'];
+			return array( 'response' => array( 'code' => $http ), 'headers' => array( 'Content-Type' => 'application/json' ), 'body' => wp_json_encode( array( 'status' => 'error', 'error_code' => $code, 'message' => 'PRIVATE' ) ) );
+		}
 		if ( '/v1/runtime/execute' === $path && ! $GLOBALS['g2'] && ! $GLOBALS['stdio'] ) {
 			if ( 'site_knowledge_status.v1' === ( json_decode( $body, true )['contract_version'] ?? '' ) ) {
 				if ( ! empty( $GLOBALS['revoke_status'] ) ) { maca_set_site_knowledge_delivery_enabled( false ); }
@@ -319,6 +323,18 @@ namespace {
 		maca_assert( $running === step( $poll, waiting( 'get_article', array( 'ids' => array( 1, 2 ) ), 'read' ), $running ), 'Browser reads' );
 		$posts[2]->post_status = 'draft';
 		maca_assert( array( array( 'id' => 1, 'title' => 'First' ) ) === step( $poll, $done )['read_posts'] && array( 1, 2 ) === $reads, 'Only still public reads, no reread' );
+		foreach ( array(
+			array( 403, 'managed_agent.budget_exceeded', 'budget' ),
+			array( 429, 'commercial.quota_exceeded', 'quota' ),
+			array( 403, 'managed_agent.disabled', 'service_unavailable' ),
+			array( 503, 'managed_agent.budget_exceeded', 'service_unavailable' ),
+		) as $refusal ) {
+			$error = step( array( 'task_id' => bin2hex( random_bytes( 16 ) ) ) + $start );
+			maca_assert( 'managed_agent_' . $refusal[2] === $error->get_error_code() && ( 'service_unavailable' !== $refusal[2] ) === ( $error->get_error_data()['not_started'] ?? false ), 'Signed start: ' . $refusal[2] );
+		}
+		$refusal = array( 403, 'managed_agent.budget_exceeded' );
+		maca_assert( 'managed_agent_service_unavailable' === step( $poll )->get_error_code(), 'Never release on poll' );
+		unset( $refusal );
 		$before = count( $maca_http_requests );
 		maca_set_site_knowledge_delivery_enabled( false );
 		maca_assert( is_wp_error( step( $poll ) ) && $before === count( $maca_http_requests ), 'Revoke before send' );
