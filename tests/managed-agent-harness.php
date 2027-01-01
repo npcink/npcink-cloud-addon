@@ -279,7 +279,12 @@ namespace {
 		maca_assert( defined( 'NPCINK_MANAGED_AGENT_PILOT' ) && is_wp_error( step( $start ) ), 'Page cannot send' );
 		$activate();
 		maca_assert( is_wp_error( step( $start ) ) && ! $maca_http_requests, 'No proof' );
+		maca_assert( ! Npcink_Cloud_Managed_Agent::can_classify(), 'No classification without displayed terms' );
 		$request->proof = 'proof';
+		maca_assert( Npcink_Cloud_Managed_Agent::can_classify(), 'Current request may classify' );
+		maca_set_site_knowledge_delivery_enabled( false );
+		maca_assert( ! Npcink_Cloud_Managed_Agent::can_classify() && ! $maca_http_requests, 'Sharing revoked before classification' );
+		maca_set_site_knowledge_delivery_enabled( true );
 		$running = array( 'task_id' => $id, 'status' => 'running' );
 		maca_assert( $running === step( $start, $running ) && hash_hmac( 'sha256', 'daily-actor:v4:' . $actor, wp_salt() ) === last_body()['actor'] && $actor !== last_body()['actor'], 'Bound start' );
 		Npcink_Cloud_Managed_Agent::browser_end( null );

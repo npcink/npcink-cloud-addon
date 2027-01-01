@@ -79,6 +79,17 @@ final class Npcink_Cloud_Managed_Agent {
 		return 'cli' === PHP_SAPI ? self::identity() : '';
 	}
 
+	/** @phpstan-impure Recheck the active REST request before paid classification or start. */
+	public static function can_classify(): bool {
+		if ( null === self::$browser || '' === self::actor() ) {
+			return false;
+		}
+		$proof = self::$request?->get_json_params()['ask_notice'] ?? null;
+		$fee = array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'notice_action' );
+		$terms = is_callable( $fee ) ? $fee() : '';
+		return is_string( $proof ) && '' !== $terms && (bool) wp_verify_nonce( $proof, $terms );
+	}
+
 	private static ?array $outgoing = null;
 
 	private static function send_once( callable $send, array $body, ?string $search_key = null ) {
@@ -109,13 +120,8 @@ final class Npcink_Cloud_Managed_Agent {
 			|| ( 'start' === $action ? ( 3 !== count( $request ) || ! is_string( $request['task'] ?? null ) || '' === trim( $request['task'] ) ) : 2 !== count( $request ) ) ) {
 			return new WP_Error( 'managed_agent_invalid' );
 		}
-		if ( null !== self::$browser && 'start' === $action ) {
-			$proof = self::$request?->get_json_params()['ask_notice'] ?? null;
-			$fee = array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'notice_action' );
-			$terms = is_callable( $fee ) ? $fee() : '';
-			if ( ! is_string( $proof ) || '' === $terms || ! wp_verify_nonce( $proof, $terms ) ) {
-				return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
-			}
+		if ( null !== self::$browser && 'start' === $action && ! self::can_classify() ) {
+			return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 		}
 		$key = 'npcink_ma_' . $id;
 		$lock = $key . '_lock';
