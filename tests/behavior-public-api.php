@@ -171,7 +171,7 @@ maca_assert(
 	'Behavior: Smart Ask with no Cloud response does not manufacture a receipt or resend execution.'
 );
 
-foreach ( array( $ask_key => 25, 'editor_other_fixture' => 15, 'smart_ask_attachment_answer_' . $ask_uuid => 15, 'smart_ask_read_followup_' . $ask_uuid => 15 ) as $key => $expected_timeout ) {
+foreach ( array( $ask_key => 25, 'smart_ask_direct_' . $ask_uuid => 25, 'smart_ask_direct_extra_' . $ask_uuid => 15, 'editor_other_fixture' => 15, 'smart_ask_attachment_answer_' . $ask_uuid => 15, 'smart_ask_read_followup_' . $ask_uuid => 15 ) as $key => $expected_timeout ) {
 	$request_count = count( $GLOBALS['maca_http_requests'] );
 	$GLOBALS['maca_http_response_queue'][] = array(
 		'response' => array( 'code' => 200 ),

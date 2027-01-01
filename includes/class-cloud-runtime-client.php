@@ -946,7 +946,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 					: Npcink_Cloud_Runtime_Request_Guards::WP_AI_CONNECTOR_MAX_TIMEOUT_SECONDS;
 				// Scope transport headroom to the caller, not the shared content-support ability.
 				$is_smart_ask_selector = 15 === $requested_timeout
-					&& 1 === preg_match( '/\Asmart_ask_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/', $idempotency_key );
+					&& 1 === preg_match( '/\Asmart_ask_(?:direct_)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/', $idempotency_key );
 				$content_support_margin = 'npcink-toolbox/ai-content-support' === $ability && 'hosted_ai_content_support.v1' === ( $payload['contract_version'] ?? '' )
 					&& ( $is_smart_ask_selector || 0 === strpos( $idempotency_key, 'editor_body_faq_' ) );
 				$margin = $content_support_margin || in_array( $ability, array( 'npcink-toolbox/review-article', 'npcink-cloud/image-context-evidence' ), true ) ? 10 : 0;
