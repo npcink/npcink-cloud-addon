@@ -27,7 +27,7 @@ final class Npcink_Cloud_Managed_Agent {
 
 	private static function activate_browser(): void {
 		if ( defined( 'NPCINK_MANAGED_AGENT_PILOT' ) || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
-			|| ! is_callable( array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'daily_fee_action' ) ) ) {
+			|| ! is_callable( array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'notice_action' ) ) ) {
 			return;
 		}
 		$scope = self::browser_scope();
@@ -49,7 +49,7 @@ final class Npcink_Cloud_Managed_Agent {
 		if ( null === $response && is_array( $callback ) && is_a( $callback[0] ?? null, 'Npcink_Toolbox\\Rest_Controller' )
 			&& 'smart_ask' === ( $callback[1] ?? null ) && 'POST' === $request->get_method() && '/npcink-toolbox/v1/smart-ask' === $request->get_route() ) {
 			$input = $request->get_json_params();
-			if ( ! is_array( $input ) || ( ! array_key_exists( 'agent_fee', $input ) && ! array_key_exists( 'agent_receipt', $input ) ) ) {
+			if ( ! is_array( $input ) || ( ! array_key_exists( 'ask_notice', $input ) && ! array_key_exists( 'agent_receipt', $input ) ) ) {
 				return $response;
 			}
 			self::activate_browser();
@@ -110,8 +110,8 @@ final class Npcink_Cloud_Managed_Agent {
 			return new WP_Error( 'managed_agent_invalid' );
 		}
 		if ( null !== self::$browser && 'start' === $action ) {
-			$proof = self::$request?->get_json_params()['agent_fee'] ?? null;
-			$fee = array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'fee_action' );
+			$proof = self::$request?->get_json_params()['ask_notice'] ?? null;
+			$fee = array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'notice_action' );
 			$terms = is_callable( $fee ) ? $fee() : '';
 			if ( ! is_string( $proof ) || '' === $terms || ! wp_verify_nonce( $proof, $terms ) ) {
 				return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
@@ -129,6 +129,10 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 			if ( null !== $grant && self::actor() === $actor && 0 === ( $args['redirection'] ?? null ) ) {
 				$base = Npcink_Cloud_Addon_Settings::get_settings()['base_url'];
+				// Legacy CLI fixtures may reach only the isolated loopback test server.
+				if ( null === self::$browser && ! preg_match( '~^http://127\.0\.0\.1:[0-9]{4,5}$~D', $base ) ) {
+					return new WP_Error( 'managed_agent_offline' );
+				}
 				if ( 'POST' === ( $args['method'] ?? '' ) && ! empty( $args['headers']['X-Npcink-Signature'] )
 					&& null !== self::$outgoing && $url === $base . self::$outgoing['path']
 					&& is_string( self::$outgoing['body'] ) && self::$outgoing['body'] === ( $args['body'] ?? null )

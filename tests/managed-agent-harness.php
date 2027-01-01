@@ -251,11 +251,10 @@ namespace {
 		function wp_verify_nonce( $nonce, $action ) { return 'proof' === $nonce && 'terms' === $action; }
 		final class BrowserFixture {
 			public ?string $proof = null;
-			public static function daily_fee_action() { return 'terms'; }
-			public static function fee_action() { return 'terms'; }
+			public static function notice_action() { return 'terms'; }
 			public function get_method() { return 'POST'; }
 			public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
-			public function get_json_params() { return null === $this->proof ? array( 'question' => 'plain' ) : array( 'agent_fee' => $this->proof ); }
+			public function get_json_params() { return null === $this->proof ? array( 'question' => 'plain' ) : array( 'ask_notice' => $this->proof ); }
 		}
 		class_alias( BrowserFixture::class, 'WP_REST_Request' );
 		class_alias( BrowserFixture::class, 'Npcink_Toolbox\Smart_Ask_Managed_Agent' );
