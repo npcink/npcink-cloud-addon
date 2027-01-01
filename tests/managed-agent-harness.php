@@ -57,7 +57,6 @@ namespace {
 			return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
 		}
 		function get_post_type( $id ) { return get_post( $id )->post_type; }
-		function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
 		function wp_safe_remote_get( $url, $options ) {
 			if ( ! empty( $options['cookies'] ) || 0 !== $options['redirection'] ) { throw new RuntimeException( 'Expected anonymous read' ); }
 			if ( $GLOBALS['direct'] ) {
@@ -82,6 +81,7 @@ namespace {
 		public string $post_password = '';
 		public function __construct( public string $post_title ) {}
 	}
+	function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
 	function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
 	function is_post_publicly_viewable( $post ) { return true; }
 	function get_current_blog_id() { return $GLOBALS['blog']; }
@@ -313,8 +313,15 @@ namespace {
 		maca_assert( is_wp_error( step( $poll ) ), 'No other blog' );
 		$blog = 1;
 		maca_assert( $running === step( $poll, $running ), 'Same actor poll' );
+		$done = array( 'task_id' => $id, 'status' => 'succeeded', 'answer' => '#99', 'read_posts' => array( array( 'id' => 99 ) ) );
+		maca_assert( $running === step( $poll, waiting( 'search_articles', array( 'query' => 'topic' ) ), $running ), 'Browser search' );
+		maca_assert( ! isset( step( $poll, $done )['read_posts'] ), 'Neither Cloud fields nor search hits create links' );
+		maca_assert( $running === step( $poll, waiting( 'get_article', array( 'ids' => array( 1, 2 ) ), 'read' ), $running ), 'Browser reads' );
+		$posts[2]->post_status = 'draft';
+		maca_assert( array( array( 'id' => 1, 'title' => 'First' ) ) === step( $poll, $done )['read_posts'] && array( 1, 2 ) === $reads, 'Only still public reads, no reread' );
+		$before = count( $maca_http_requests );
 		maca_set_site_knowledge_delivery_enabled( false );
-		maca_assert( is_wp_error( step( $poll ) ) && 3 === count( $maca_http_requests ), 'Revoke before send' );
+		maca_assert( is_wp_error( step( $poll ) ) && $before === count( $maca_http_requests ), 'Revoke before send' );
 		exit;
 	}
 	define( 'NPCINK_MANAGED_AGENT_PILOT', true );
