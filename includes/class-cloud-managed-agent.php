@@ -5,6 +5,69 @@ declare(strict_types=1);
 defined( 'ABSPATH' ) || exit;
 
 final class Npcink_Cloud_Managed_Agent {
+	private static ?string $browser = null;
+	private static ?WP_REST_Request $request = null;
+
+	/** A trusted host may delegate only to this site's current administrator. No network issuance. */
+	private static function browser_scope(): string {
+		if ( 'development' !== wp_get_environment_type() || ! current_user_can( 'manage_options' )
+			|| get_current_user_id() < 1 || '' === wp_get_session_token()
+			|| ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) {
+			return '';
+		}
+		$actor = self::identity();
+		$grant = get_transient( 'npcink_ma_browser_' . $actor );
+		if ( ! is_array( $grant ) || ! is_int( $grant['until'] ?? null ) || $grant['until'] <= time()
+			|| $grant['until'] > time() + 3600 || ! is_string( $grant['id'] ?? null )
+			|| ! preg_match( '/^[a-f0-9]{64}$/D', $grant['id'] ) ) {
+			return '';
+		}
+		return hash_hmac( 'sha256', 'browser:' . $actor . ':' . $grant['id'] . ':' . $grant['until'], wp_salt() );
+	}
+
+	public static function browser_page(): void {
+		global $plugin_page;
+		if ( 'npcink-toolbox' === $plugin_page ) {
+			self::activate_browser();
+		}
+	}
+
+	private static function activate_browser(): void {
+		if ( defined( 'NPCINK_MANAGED_AGENT_PILOT' ) || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+			|| ! is_callable( array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'fee_action' ) ) ) {
+			return;
+		}
+		$scope = self::browser_scope();
+		if ( '' !== $scope ) {
+			self::$browser = $scope;
+			define( 'NPCINK_MANAGED_AGENT_PILOT', true );
+			define( 'NPCINK_MANAGED_AGENT_HTTP_GRANT', $scope );
+		}
+	}
+
+	public static function browser_end( $response ) {
+		self::$request = null;
+		return $response;
+	}
+
+	public static function browser_request( $response, $request, $route, $handler ) {
+		self::$request = null;
+		$callback = $handler['callback'] ?? null;
+		if ( null === $response && is_array( $callback ) && is_a( $callback[0] ?? null, 'Npcink_Toolbox\\Rest_Controller' )
+			&& 'smart_ask' === ( $callback[1] ?? null ) && 'POST' === $request->get_method() && '/npcink-toolbox/v1/smart-ask' === $request->get_route() ) {
+			self::activate_browser();
+			if ( null !== self::$browser ) {
+				self::$request = $request;
+			}
+		}
+		return $response;
+	}
+
+	private static function identity(): string {
+		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
+		return hash_hmac( 'sha256', "managed-agent:$scope:" . get_current_blog_id() . ':' . get_current_user_id(), wp_salt() );
+	}
+
 	/** @phpstan-impure Recheck identity, connection and consent across each external call. */
 	private static function actor(): string {
 		if ( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ) || true !== NPCINK_MANAGED_AGENT_PILOT
@@ -13,8 +76,10 @@ final class Npcink_Cloud_Managed_Agent {
 			|| ! Npcink_Cloud_Addon_Settings::is_site_knowledge_delivery_enabled() ) {
 			return '';
 		}
-		$scope = Npcink_Cloud_Site_Knowledge_Change_Bridge::lifecycle_scope();
-		return hash_hmac( 'sha256', "managed-agent:$scope:" . get_current_blog_id() . ':' . get_current_user_id(), wp_salt() );
+		if ( null !== self::$browser ) {
+			return null !== self::$request && self::browser_scope() === self::$browser ? self::$browser : '';
+		}
+		return self::identity();
 	}
 
 	private static ?array $outgoing = null;
@@ -47,6 +112,14 @@ final class Npcink_Cloud_Managed_Agent {
 			|| ( 'start' === $action ? ( 3 !== count( $request ) || ! is_string( $request['task'] ?? null ) || '' === trim( $request['task'] ) ) : 2 !== count( $request ) ) ) {
 			return new WP_Error( 'managed_agent_invalid' );
 		}
+		if ( null !== self::$browser && 'start' === $action ) {
+			$proof = self::$request?->get_json_params()['agent_fee'] ?? null;
+			$fee = array( 'Npcink_Toolbox\\Smart_Ask_Managed_Agent', 'fee_action' );
+			$terms = is_callable( $fee ) ? $fee() : '';
+			if ( ! is_string( $proof ) || '' === $terms || ! wp_verify_nonce( $proof, $terms ) ) {
+				return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
+			}
+		}
 		$key = 'npcink_ma_' . $id;
 		$lock = $key . '_lock';
 		if ( ! add_option( $lock, 1, '', false ) ) {
@@ -77,7 +150,7 @@ final class Npcink_Cloud_Managed_Agent {
 		try {
 			$state = get_transient( $key );
 			if ( 'start' === $action && false === $state ) {
-				if ( null !== $grant && hash( 'sha256', $actor . ':' . $request['task'] ) !== $grant ) {
+				if ( null === self::$browser && null !== $grant && hash( 'sha256', $actor . ':' . $request['task'] ) !== $grant ) {
 					return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 				}
 				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );

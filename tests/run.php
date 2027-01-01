@@ -32,6 +32,10 @@ if ( 0 !== $workspace_status ) {
 	exit( $workspace_status );
 }
 
+passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/managed-agent-harness.php' ) . ' --browser', $managed_status );
+if ( 0 !== $managed_status ) {
+	exit( $managed_status );
+}
 passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __DIR__ . '/managed-agent-harness.php' ) . ' --g2', $managed_status );
 if ( 0 !== $managed_status ) {
 	exit( $managed_status );

@@ -746,6 +746,9 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		// Media recognition continuation state is owned by Workflow Toolbox as of 0.2.0.
 		Npcink_Cloud_Addon_Cleanup::delete_inactive_legacy_media_continuation();
 		Npcink_Cloud_Addon_Settings::register();
+		add_action( 'current_screen', array( Npcink_Cloud_Managed_Agent::class, 'browser_page' ) );
+		add_filter( 'rest_dispatch_request', array( Npcink_Cloud_Managed_Agent::class, 'browser_request' ), PHP_INT_MAX, 4 );
+		add_filter( 'rest_request_after_callbacks', array( Npcink_Cloud_Managed_Agent::class, 'browser_end' ), 1 );
 		add_filter( 'npcink_managed_agent_step', array( Npcink_Cloud_Runtime_Client::class, 'managed_agent_step' ), 10, 2 );
 		Npcink_Cloud_Observability_Collector::register();
 		Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
