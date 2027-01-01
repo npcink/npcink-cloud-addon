@@ -180,7 +180,7 @@ final class Npcink_Cloud_Managed_Agent {
 			$request['actor'] = $actor;
 			$data = self::exchange( $send, $request );
 			if ( is_wp_error( $data ) || 'waiting' !== $data['status'] ) {
-				return $data;
+				return self::with_read_posts( $data, $state, $actor );
 			}
 			$calls = $data['calls'];
 			if ( ! self::reserve( $calls, $state ) || ! set_transient( $key, $state, 900 ) ) {
@@ -223,12 +223,34 @@ final class Npcink_Cloud_Managed_Agent {
 			$data = self::exchange( $send, compact( 'actor', 'results' ) + array( 'task_id' => $id, 'action' => 'submit' ) );
 			if ( ! is_wp_error( $data ) ) {
 				unset( $data['calls'] );
+				if ( null !== self::$browser && isset( $results[0]['data']['articles'] ) && 'failed' !== $data['status'] ) {
+					foreach ( $check as $post_id => $_ ) {
+						$state['seen'][ 'post:' . $post_id ] = 'read';
+					}
+					// The reservation is already durable. Missing optional links must not block delivery.
+					if ( 'succeeded' !== $data['status'] ) { set_transient( $key, $state, 900 ); }
+				}
 			}
-			return $data;
+			return self::with_read_posts( $data, $state, $actor );
 		} finally {
 			remove_filter( 'pre_http_request', $guard, PHP_INT_MAX );
 			delete_option( $lock );
 		}
+	}
+
+	/** Local only: never use identifiers, titles or URLs supplied by the model. */
+	private static function with_read_posts( $data, array $state, string $actor ) {
+		if ( null === self::$browser || is_wp_error( $data ) || 'succeeded' !== $data['status'] ) {
+			return $data;
+		}
+		foreach ( $state['hits'] as $id => $_ ) {
+			if ( 'read' !== ( $state['seen'][ 'post:' . $id ] ?? null ) ) { continue; }
+			$post = self::visible( $id );
+			if ( $post && self::actor() === $actor ) {
+				$data['read_posts'][] = array( 'id' => $id, 'title' => wp_strip_all_tags( $post->post_title ) );
+			}
+		}
+		return $data;
 	}
 
 	private static function exchange( callable $send, array $body ) {
