@@ -360,7 +360,7 @@ namespace {
 		maca_assert( is_wp_error( step( $poll ) ) && $before === count( $maca_http_requests ), 'Revoke before send' );
 		exit;
 	}
-	define( 'NPCINK_MANAGED_AGENT_PILOT', true );
+	if ( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ) ) { define( 'NPCINK_MANAGED_AGENT_PILOT', true ); }
 	if ( $stdio ) {
 		while ( false !== ( $line = fgets( STDIN ) ) ) {
 			$packet = json_decode( $line, true, 32, JSON_THROW_ON_ERROR );
