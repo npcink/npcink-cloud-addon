@@ -62,3 +62,11 @@ impression may carry `retrieval_source=no_evidence` and omit candidate rank.
 Addon does not choose thresholds, judge tasks, backfill results or send raw
 query, title, URL, anchor or score in feedback. Cloud owns the rule; Toolbox
 projects the returned version and respects an explicit healthy abstention.
+
+## Local coverage selection before consolidation
+
+Addon `caa1736` selects the latest 1,001 published posts/pages in `local_public_post_ids()` without explicitly excluding passwords. Toolbox `c098701c` selects 1,000 without passwords but cannot detect truncation. Both can mistake database errors for no posts. Plan: share the Addon selection when installed, exclude passwords before limiting, preserve the 1,000-ID transport bound, and stop before dispatch on local failure. Keep host permissions, lock release, in-flight receipts and cache ownership unchanged. Verify empty, failure, password, overflow and call counts. Roll back Toolbox first, then Addon; suspend affected refreshes on scope drift. No index mutation or delivery replay.
+
+### 2027-01-02 读取归属（变更前）
+
+基线 Addon `340105b`、Toolbox `b1c2e900`。复用未合并的 `2698541` / `1d3ce00` 清单改动，原工作树不动。原生文章、覆盖查询和 Toolbox 分别组装 inline 请求，图片候选和识别服务分别解释同一份状态。计划由现有 Runtime Bridge 统一构建只读请求、核对已有视觉证据和最新替换来源。Toolbox 保留意图、入口授权、宿主过滤器、展示、主动识别和在途续跑；Addon 不新增路由、许可、缓存、调度、识别或写入。验证原生/组合检索不重试、失败与空集、撤权、覆盖截断、替换与人工复核。先升级 Addon；异常停止新投递，确认原 run_id 后先回退 Toolbox 再回退 Addon。只有新的实际调用缺口才扩展。
