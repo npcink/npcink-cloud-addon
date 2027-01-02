@@ -240,8 +240,8 @@ namespace {
 		'Behavior: execute receives only the source artifact id and bounded text context.'
 	);
 	maca_assert(
-		'vision.ai' === (string) ( $execute_call['request']['profile_id'] ?? '' ),
-		'Behavior: alt-text execution selects the vision.ai routing profile explicitly.'
+		'cloud.vision-runtime' === (string) ( $execute_call['request']['profile_id'] ?? '' ),
+		'Behavior: alt-text execution selects the cloud.vision-runtime routing profile explicitly.'
 	);
 
 	$long_context = 'X' . str_repeat( '这是关于无障碍旅行规划的文章上下文。', 40 ) . 'FULL_ARTICLE_END_SENTINEL';

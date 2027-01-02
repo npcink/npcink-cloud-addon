@@ -685,7 +685,7 @@ if ( interface_exists( 'WordPress\AiClient\Providers\Models\Contracts\ModelInter
 			if ( $config !== Npcink_Cloud_WordPress_AI_Workspace_Local_Config::transport() ) {
 				self::throw_user_facing( __( 'Workspace read-only request is not supported.', 'npcink-cloud-addon' ) );
 			}
-			$request = array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'wp-ai.short-text', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 );
+			$request = array( 'contract_version' => 'cloud_connector_runtime.v1', 'operation_contract' => array( 'contract_version' => 'wordpress_operation.v1', 'task' => 'workspace_readonly', 'request' => array( 'messages' => $messages, 'tools' => $tools, 'system_instruction' => (string) $this->config->getSystemInstruction(), 'max_tokens' => $this->config->getMaxTokens() ?? 16384 ) ), 'profile_id' => 'cloud.text-runtime', 'timeout_seconds' => 60, 'retention_ttl' => 0, 'retry_max' => 0 );
 			if ( array() === $config && function_exists( 'apply_filters' ) ) {
 				$request['operation_contract']['request'] = Npcink_Cloud_Workspace_Batch::bound_round(
 					$request['operation_contract']['request'], (int) apply_filters( 'npcink_workspace_round_limit', 0 )

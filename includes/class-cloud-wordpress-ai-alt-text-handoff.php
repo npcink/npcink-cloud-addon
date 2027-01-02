@@ -101,7 +101,7 @@ if (
 
 			$request = array(
 				'contract_version'   => 'cloud_connector_runtime.v1',
-				'profile_id'         => 'vision.ai',
+				'profile_id'         => 'cloud.vision-runtime',
 				'operation_contract' => array(
 					'contract_version' => 'wordpress_operation.v1',
 					'task'             => 'alt_text_suggest',
