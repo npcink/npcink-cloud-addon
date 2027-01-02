@@ -15,7 +15,7 @@ runtime truth rules here beyond addon-owned connector contracts.
 
 ## Boundaries
 
-- Keep this addon a Cloud connector only.
+- Keep this addon a Cloud connector. It also owns direct use of Cloud article and image description search in native WordPress lists, including local verification. No workflow UI or orchestration. See docs/native-media-search.md.
 - Do not add router, prompt, preset, approval, proposal, workflow/task queue,
   scheduler truth, workflow engine, billing truth, or WordPress write ownership.
 - Bounded observability buffering and WP-Cron flushing are allowed only for

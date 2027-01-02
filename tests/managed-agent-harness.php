@@ -1,7 +1,7 @@
 <?php
 /**
  * CLI only, no sockets except explicit --shared loopback on a test port. php tests/managed-agent-harness.php [--stdio]
- * --g2 [TOOLBOX] checks keyed search receipts with the fixture or a trusted checkout.
+ * --g2 checks keyed receipts with the Addon reader.
  * --shared TOOLBOX TOOLKIT [case] uses trusted local checkouts instead of tool stubs.
  * JSONL: input Toolbox start/poll; for each output {http:{method,path,headers,body}}
  * input one {status:"ok",data:...}; {result:...} or {error:...} ends the step.
@@ -37,21 +37,14 @@ namespace {
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-managed-agent.php';
 	$shared = '--shared' === ( $argv[1] ?? '' );
 	$g2 = '--g2' === ( $argv[1] ?? '' );
-	if ( ! $shared && ( ! $g2 || ! isset( $argv[2] ) ) ) {
-		require __DIR__ . '/managed-agent-native-fixture.php';
-	} elseif ( $g2 ) {
-		foreach ( array( 'Toolbox_Asset_Paths', 'Article_Credential_Rules', 'Native_Article_Search' ) as $file ) {
-			require_once $argv[2] . '/includes/' . $file . '.php';
-		}
+	require_once MACA_TEST_ROOT . '/includes/Native_Article_Search.php';
+	if ( ! $shared ) {
 		function npcink_cloud_addon_dispatch_site_knowledge_runtime( $payload ) {
 			return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::dispatch_runtime( $payload );
 		}
 	}
 	if ( $shared ) {
 		$includes = $argv[2] . '/includes/';
-		require_once $includes . 'Toolbox_Asset_Paths.php';
-		require_once $includes . 'Article_Credential_Rules.php';
-		require_once $includes . 'Native_Article_Search.php';
 		require_once $includes . 'Smart_Ask_Managed_Agent.php';
 		function wp_get_session_token() { return 'synthetic-session'; }
 		function wp_create_nonce( $action ) { return 'ticket:' . $action; }
@@ -155,8 +148,14 @@ namespace {
 			array_unshift( $GLOBALS['replies'], array(
 				'status' => 'succeeded', 'run_id' => 'run_' . $GLOBALS['id'],
 				'result' => array(
-					'results' => array_map( static fn( $id ) => array( 'post_id' => $id ), $ids ),
-					'rerank' => array( 'status' => 'topic' === $query ? 'failed' : 'disabled' ),
+					'status' => 'ready', 'search_surface' => 'wordpress_native_articles_v1', 'intent' => 'site_search',
+					'result_granularity' => 'document', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+					'results' => array_map( static fn( $id ) => array( 'post_id' => $id, 'source_id' => $id, 'source_type' => 'post' ), $ids ),
+					'rerank' => match ( $query ) {
+						'topic' => array( 'status' => 'failed', 'reason' => 'timeout', 'fallback' => 'vector_order', 'candidate_count' => 2 ),
+						'empty' => array( 'status' => 'skipped', 'reason' => 'no_candidates', 'candidate_count' => 0 ),
+						default => array( 'status' => 'disabled', 'candidate_count' => count( $ids ) ),
+					},
 				),
 			) );
 		}

@@ -14,6 +14,10 @@ maca_load_addon_classes();
 maca_seed_settings( true );
 maca_set_monitoring_enabled( true );
 
+if ( ! function_exists( 'is_admin' ) ) {
+	function is_admin(): bool { return (bool) ( $GLOBALS['maca_is_admin'] ?? false ); }
+}
+
 if ( ! function_exists( 'plugin_basename' ) ) {
 	function plugin_basename( string $file ): string {
 		return basename( $file );

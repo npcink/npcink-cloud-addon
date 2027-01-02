@@ -1,0 +1,38 @@
+.upload-php .media-toolbar .npcink-media-search label.npcink-description-mode,
+.upload-php .search-box.npcink-media-search .npcink-description-mode {
+	position: static;
+	clip-path: none;
+	width: auto;
+	height: auto;
+	overflow: visible;
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: 8px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.upload-php .npcink-media-search .npcink-description-mode input { margin: 0 4px 0 0; }
+.upload-php .npcink-media-search small {
+	display: block;
+	text-align: end;
+	line-height: 20px;
+	white-space: normal;
+}
+.upload-php .npcink-media-search [hidden] { display: none !important; }
+.upload-php .npcink-media-search .spinner { float: none; margin: 0 4px; }
+.upload-php .npcink-media-search .media-search-input-label { position: absolute; clip-path: inset(50%); }
+.upload-php .npcink-media-search #media-search-input { min-width: 0; }
+.upload-php .media-toolbar .npcink-media-search .button { flex-shrink: 0; }
+@media (max-width: 782px) {
+	.upload-php .mode-grid .attachments-browser .media-toolbar-primary.npcink-media-search { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
+/* Core paints aria-label over each thumbnail. Keep it for focus, hover and touch. */
+@media (hover: hover) {
+	.upload-php .npcink-image-results .attachment:has(.type-image):not(:hover):not(:focus-within)::after { opacity: 0; }
+}
+/* Keep the status below controls only when there is a delay or error. */
+.upload-php .media-toolbar-primary.npcink-media-search:has(small:not([hidden], .screen-reader-text)) { flex-wrap: wrap; }
+.upload-php .npcink-media-search small:not(.screen-reader-text) { flex-basis: 100%; grid-column: 1 / -1; }
+@media (min-width: 1280px) {
+	.upload-php .search-box.npcink-media-search #media-search-input { width: 12em; }
+}

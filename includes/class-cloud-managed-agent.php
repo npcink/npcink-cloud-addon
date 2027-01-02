@@ -575,7 +575,7 @@ final class Npcink_Cloud_Managed_Agent {
 			&& '' === $post->post_password && is_post_publicly_viewable( $post ) && current_user_can( 'read_post', $id ) ? $post : null;
 	}
 
-	/** Request-local only: Toolbox dispatches synchronously via the existing Addon facade. */
+	/** Request-local only: The native reader dispatches synchronously via the existing Addon facade. */
 	private static ?array $pending = null;
 
 	public static function has_pending_search(): bool {
@@ -611,23 +611,19 @@ final class Npcink_Cloud_Managed_Agent {
 		return $result;
 	}
 
-	/** @phpstan-impure Read the receipt populated by the synchronous Toolbox callback. */
+	/** @phpstan-impure Read the receipt populated by the synchronous Addon search. */
 	private static function search_receipt(): array {
 		return array( self::$pending['run'] ?? null, self::$pending['rows'] ?? null );
 	}
 
 	private static function search( string $query, string $actor, string $key ): ?array {
-		$class = 'Npcink_Toolbox\Native_Article_Search';
-		if ( ! class_exists( $class ) ) {
-			return null;
-		}
 		$grant = static fn() => self::actor() === $actor;
 		if ( null !== self::$pending || sanitize_text_field( $query ) !== $query ) {
 			return null;
 		}
 		self::$pending = compact( 'query', 'actor', 'key' ) + array( 'used' => false );
 		try {
-			$found = ( new $class() )->public_matches( $query, $grant );
+			$found = ( new \Npcink_Cloud_Addon\Search\Native_Article_Search() )->public_matches( $query, $grant );
 			list( $run, $rows ) = self::search_receipt();
 		} finally {
 			self::$pending = null;

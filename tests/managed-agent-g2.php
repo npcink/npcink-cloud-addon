@@ -1,5 +1,5 @@
 <?php
-/** Included by managed-agent-harness.php --g2 TOOLBOX. Synthetic signed wire only. */
+/** Included by managed-agent-harness.php --g2. Synthetic signed wire only. */
 if ( 'cli' !== PHP_SAPI || empty( $g2 ) ) { exit( 1 ); }
 foreach ( array( 'start', 'poll', 'no-key', 'bad-key', 'no-run', 'revoke', 'lost', 'hidden', 'empty' ) as $case ) {
 	maca_set_site_knowledge_delivery_enabled( true );
@@ -53,5 +53,5 @@ $case = 'ordinary';
 $events = array();
 $expected_key = null;
 $replies = array( $receipt );
-$native = ( new \Npcink_Toolbox\Native_Article_Search() )->public_matches( 'topic', static fn() => true );
+$native = ( new \Npcink_Cloud_Addon\Search\Native_Article_Search() )->public_matches( 'topic', static fn() => true );
 maca_assert( array( 'execute' ) === $events && array() === ( $native['ids'] ?? null ), 'Normal search remains independent' );

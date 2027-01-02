@@ -1,5 +1,7 @@
 # Npcink Cloud Addon
 
+[Native description search](docs/native-media-search.md) uses the existing Posts and Media Library screens. The Addon owns both integrations without Toolbox or Toolkit; Cloud connection, eligible indexed content, separate search grants and user permissions still apply. Workflow composition stays in Toolbox.
+
 WordPress AI owns feature availability and editor copy. This connector does
 not hide Meta Description or rewrite host feature descriptions. Native text
 requests use `text_generation`; a dedicated retired specialist task is not an
