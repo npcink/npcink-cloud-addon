@@ -174,7 +174,7 @@ final class Npcink_Cloud_Managed_Agent {
 				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
 				if ( ( null !== self::$browser || ( null === $grant && 'cli' === PHP_SAPI && 'local' === wp_get_environment_type() ) )
 					&& is_callable( $supports ) && $supports() ) {
-					$state['reader'] = 'markdown.v1';
+					$state['reader'] = self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1';
 				}
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
@@ -348,9 +348,10 @@ final class Npcink_Cloud_Managed_Agent {
 					return false;
 				}
 			} elseif ( 'list_recent_posts' === ( $call['name'] ?? null ) ) {
-				// No browser, network grant or prior calls in the isolated CLI replay.
+				$daily = null !== self::$browser && 'markdown.v2' === ( $state['reader'] ?? null );
+				$offline = 'cli' === PHP_SAPI && null === self::$browser && ! defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' );
 				$limit = $input['limit'] ?? null;
-				if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+				if ( ( ! $daily && ! $offline )
 					|| 'development' !== wp_get_environment_type() || $state['seen'] || ! is_int( $limit ) || $limit < 1 || $limit > 5 ) {
 					return false;
 				}
@@ -399,14 +400,27 @@ final class Npcink_Cloud_Managed_Agent {
 		return true;
 	}
 
+	/** Discovery only. The list and batch recheck ownership and permissions at execution. */
+	public static function can_list_recent_posts(): bool {
+		$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
+		return self::can_classify() && self::recent_available() && is_callable( $supports ) && $supports();
+	}
+
 	/** Same-request list and preflight: references never leave Toolkit or become body grants. */
+	private static function recent_available(): bool {
+		return is_callable( array( 'Npcink_Abilities_Toolkit\Plugin', 'instance' ) )
+			&& function_exists( 'wp_has_ability' ) && wp_has_ability( 'npcink-abilities-toolkit/list-posts' )
+			&& wp_has_ability( 'npcink-abilities-toolkit/get-article-publish-preflight-context' )
+			&& wp_has_ability( 'npcink-abilities-toolkit/get-bulk-publishing-checklist' )
+			&& is_callable( array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'project_batch' ) );
+	}
+
 	private static function recent_posts( int $limit, string $actor ): ?array {
 		$projection = 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection';
 		$plugin = 'Npcink_Abilities_Toolkit\Plugin';
 		$name = 'npcink-abilities-toolkit/list-posts';
 		$single = 'npcink-abilities-toolkit/get-article-publish-preflight-context';
-		if ( ! is_callable( array( $projection, 'project_batch' ) ) || ! is_callable( array( $plugin, 'instance' ) )
-			|| ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $name ) || ! wp_has_ability( $single ) ) {
+		if ( ! self::recent_available() ) {
 			return null;
 		}
 		$list = wp_get_ability( $name );

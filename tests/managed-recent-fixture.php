@@ -20,18 +20,18 @@ final class RecentFixture {
 		if ( str_ends_with( $this->name, '/list-posts' ) ) {
 			$reads[] = 'list';
 			recent_assert( 'date' === $args['orderby'] && 'DESC' === $args['order'] && 3 === $args['per_page'] && 'publish' === $args['status'] && $args['public_titles_only'], 'Latest public titles only' );
-			if ( 'recent-error' === $scenario ) { return new WP_Error( 'offline' ); }
-			$ids = 'recent-empty' === $scenario ? array() : array( 3, 1, 2 );
+			if ( str_ends_with( $scenario, '-error' ) ) { return new WP_Error( 'offline' ); }
+			$ids = str_ends_with( $scenario, '-empty' ) ? array() : array( 3, 1, 2 );
 			return array( 'total' => count( $ids ), 'items' => array_map( static fn( $id ) => compact( 'id' ), $ids ) );
 		}
 		recent_assert( array( 3, 1, 2 ) === $args['post_ids'], 'Batch only listed IDs, in order' );
 		$reads[] = 'batch';
-		if ( 'recent-revoke' === $scenario ) { $posts[1]->post_password = 'protected'; }
+		if ( str_ends_with( $scenario, '-revoke' ) ) { $posts[1]->post_password = 'protected'; }
 		$items = array();
 		foreach ( $args['post_ids'] as $id ) {
 			$items[] = array( 'post_id' => $id, 'summary' => 'PRIVATE', 'check_statuses' => array(
 				'excerpt' => 3 === $id ? 'pass' : 'warning', 'featured_media' => 1 === $id ? 'warning' : 'pass',
-				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => 'warning' )[ $id ],
+				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => 'recent-daily' === $scenario ? 'pass' : 'warning' )[ $id ],
 			) );
 		}
 		return array( 'success' => true, 'data' => array( 'total' => 3, 'items' => $items ) );
@@ -43,3 +43,24 @@ foreach ( array( 'list-posts', 'get-article-publish-preflight-context', 'get-bul
 	$recent_registry[ $name ] = new RecentFixture( $name );
 }
 function recent_assert( $ok, $label ) { if ( ! $ok ) { throw new RuntimeException( $label ); } }
+
+if ( str_starts_with( $scenario, 'recent-daily' ) ) {
+	require __DIR__ . '/managed-markdown-fixture.php';
+	final class RecentRequest {
+		public function get_method() { return 'POST'; }
+		public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
+		public function get_json_params() { return array( 'ask_notice' => wp_create_nonce( \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action() ) ); }
+	}
+	class_alias( RecentRequest::class, 'WP_REST_Request' );
+	class_alias( RecentRequest::class, 'Npcink_Toolbox\Rest_Controller' );
+	maca_set_site_knowledge_delivery_enabled( true );
+	recent_assert( ! Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'No discovery outside the active request' );
+	$request = new RecentRequest();
+	Npcink_Cloud_Managed_Agent::browser_request( null, $request, '', array( 'callback' => array( $request, 'smart_ask' ) ) );
+	recent_assert( Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Available for the current notice' );
+	$bulk = 'npcink-abilities-toolkit/get-bulk-publishing-checklist';
+	$held = $recent_registry[ $bulk ];
+	unset( $recent_registry[ $bulk ] );
+	recent_assert( ! Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Missing batch means no offer' );
+	$recent_registry[ $bulk ] = $held;
+}
