@@ -198,6 +198,82 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			);
 		}
 
+		/** Read-only projection of a caller-authorized status read. Null is unknown, never a paid miss. */
+		public static function existing_visual_evidence( array $status, array $fingerprints ): ?array {
+			$items = $status['media_evidence_items'] ?? null;
+			if ( ! is_array( $items ) || array_values( $items ) !== $items || count( $fingerprints ) > 20
+				|| ! in_array( $status['status'] ?? null, array( 'ready', 'empty', 'syncing', 'failed' ), true ) ) {
+				return null;
+			}
+			$seen = $hits = array();
+			foreach ( $items as $item ) {
+				$id = $item['attachment_id'] ?? null;
+				$visual = $item['visual_evidence'] ?? null;
+				if ( ! is_int( $id ) || $id < 1 || ! is_string( $fingerprints[ $id ] ?? null ) || isset( $seen[ $id ] )
+					|| ! is_array( $visual ) || ! is_string( $item['media_fingerprint'] ?? null ) ) {
+					return null;
+				}
+				$seen[ $id ] = true;
+				if ( 'metadata_only' === ( $visual['status'] ?? null ) ) {
+					continue;
+				}
+				if ( 'ready' !== ( $visual['status'] ?? null ) || '' === self::fingerprint( $item['media_fingerprint'] )
+					|| ! in_array( $visual['visual_reuse_policy'] ?? '', array( '', 'reuse', 'reuse_with_human_check', 'requires_reidentification' ), true ) ) {
+					return null;
+				}
+				$policy = self::reuse_policy( $id, $fingerprints[ $id ], $item['media_fingerprint'], $visual );
+				if ( '' === $policy ) { continue; }
+				$hits[ $id ] = array(
+					'attachment_id'          => $id,
+					'media_fingerprint'      => $fingerprints[ $id ],
+					'evidence_reuse'         => 'site_knowledge_projection',
+					'visual_reuse_policy'    => $policy,
+					'write_posture'          => 'suggestion_only',
+					'direct_wordpress_write' => false,
+				) + $visual;
+			}
+			return $hits;
+		}
+
+		private static function fingerprint( string $value ): string {
+			return preg_match( '/^(?:sha256:)?([a-f0-9]{64})$/iD', trim( $value ), $matches ) ? 'sha256:' . strtolower( $matches[1] ) : '';
+		}
+
+		private static function reuse_policy( int $attachment_id, string $current_fingerprint, string $evidence_fingerprint, array $visual ): string {
+			$current_fingerprint  = self::fingerprint( $current_fingerprint );
+			$evidence_fingerprint = self::fingerprint( $evidence_fingerprint );
+			$evidence_policy      = $visual['visual_reuse_policy'] ?? '';
+			if ( '' === $current_fingerprint || '' === $evidence_fingerprint || 'requires_reidentification' === $evidence_policy ) {
+				return '';
+			}
+			if ( $current_fingerprint === $evidence_fingerprint ) {
+				return 'reuse_with_human_check' === $evidence_policy ? $evidence_policy : 'reuse';
+			}
+			if ( ! function_exists( 'get_post_meta' ) ) {
+				return '';
+			}
+			$history = get_post_meta( $attachment_id, '_npcink_ai_media_file_replacement_history', true );
+			if ( ! is_array( $history ) || empty( $history ) ) {
+				return '';
+			}
+			$latest = end( $history );
+			if (
+				! is_array( $latest )
+				|| ! is_string( $latest['new_media_fingerprint'] ?? null )
+				|| ! is_string( $latest['derived_from_media_fingerprint'] ?? null )
+				|| $current_fingerprint !== self::fingerprint( (string) ( $latest['new_media_fingerprint'] ?? '' ) )
+				|| $evidence_fingerprint !== self::fingerprint( (string) ( $latest['derived_from_media_fingerprint'] ?? '' ) )
+			) {
+				return '';
+			}
+			$policy = $latest['visual_reuse_policy'] ?? '';
+			$facts  = is_array( $latest['transform_facts'] ?? null ) ? $latest['transform_facts'] : array();
+			if ( ! in_array( $policy, array( 'reuse', 'reuse_with_human_check' ), true ) || empty( $facts ) ) {
+				return '';
+			}
+			return 'reuse_with_human_check' === $evidence_policy ? $evidence_policy : $policy;
+		}
+
 		private static function read_coverage( array $post_ids ) {
 			return self::dispatch_runtime( self::read_payload(
 				'npcink-cloud/site-knowledge-status',
