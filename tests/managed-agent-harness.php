@@ -12,6 +12,11 @@ declare(strict_types=1);
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	if ( '--shared' !== ( $argv[1] ?? '' ) ) {
 		final class Smart_Ask_Projection {
+			public static function supports_article_markdown(): bool { return ! empty( $GLOBALS['supports_reader'] ); }
+			public static function public_article_markdown( int $id, int $offset, ?string $version ): ?array {
+				$GLOBALS['reads'][] = $id;
+				return array( 'body' => '## Heading', 'body_offset' => $offset, 'version' => 'local-only', 'truncated' => false, 'links' => 1, 'images' => 0 );
+			}
 			public static function public_article_text( int $id ): ?string {
 				$GLOBALS['reads'][] = $id;
 				if ( ! empty( $GLOBALS['revoke'] ) ) { $GLOBALS['admin'] = false; }
@@ -340,6 +345,16 @@ namespace {
 		$refusal = array( 403, 'managed_agent.budget_exceeded' );
 		maca_assert( 'managed_agent_service_unavailable' === step( $poll )->get_error_code(), 'Never release on poll' );
 		unset( $refusal );
+		$supports_reader = true;
+		$posts[2]->post_status = 'publish';
+		$refusal = null;
+		$id = bin2hex( random_bytes( 16 ) );
+		$running['task_id'] = $poll['task_id'] = $start['task_id'] = $id;
+		maca_assert( $running === step( $start, $running ) && 'markdown.v1' === last_body()['reader'], 'Signed browser reader capability' );
+		maca_assert( $running === step( $poll, waiting( 'search_articles', array( 'query' => 'topic' ) ), $running ), 'Browser reader search' );
+		maca_assert( is_wp_error( step( $poll, waiting( 'get_article', array( 'ids' => array( 1 ) ), 'plain' ) ) ), 'No downgrade' );
+		maca_assert( $running === step( $poll, waiting( 'get_article', array( 'ids' => array( 1 ), 'offset' => 0 ), 'reader' ), $running ), 'Browser reader' );
+		maca_assert( '## Heading' === last_body()['results'][0]['data']['articles'][0]['text'] && ! str_contains( wp_json_encode( last_body() ), 'local-only' ), 'Local version stays private' );
 		$before = count( $maca_http_requests );
 		maca_set_site_knowledge_delivery_enabled( false );
 		maca_assert( is_wp_error( step( $poll ) ) && $before === count( $maca_http_requests ), 'Revoke before send' );

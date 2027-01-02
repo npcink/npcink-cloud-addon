@@ -171,12 +171,18 @@ final class Npcink_Cloud_Managed_Agent {
 					return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 				}
 				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );
+				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
+				if ( ( null !== self::$browser || ( null === $grant && 'cli' === PHP_SAPI && 'local' === wp_get_environment_type() ) )
+					&& is_callable( $supports ) && $supports() ) {
+					$state['reader'] = 'markdown.v1';
+				}
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
 				}
 			} elseif ( 'poll' !== $action || ( $state['grant'] ?? null ) !== $grant || ( $state['actor'] ?? null ) !== $actor ) {
 				return new WP_Error( 'managed_agent_session' );
 			}
+			if ( 'start' === $action && isset( $state['reader'] ) ) { $request['reader'] = $state['reader']; }
 			$request['actor'] = $actor;
 			$data = self::exchange( $send, $request );
 			if ( is_wp_error( $data ) || 'waiting' !== $data['status'] ) {
@@ -354,10 +360,11 @@ final class Npcink_Cloud_Managed_Agent {
 					return false;
 				}
 				$offset = 0;
+				if ( isset( $state['reader'] ) !== array_key_exists( 'offset', $input ) ) { return false; }
 				if ( array_key_exists( 'offset', $input ) ) {
 					$offset = $input['offset'];
-					if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
-						|| 'local' !== wp_get_environment_type() || ! is_int( $offset ) || $offset < 0 ) {
+					if ( ( null === self::$browser && ( 'cli' !== PHP_SAPI || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) || 'local' !== wp_get_environment_type() ) )
+						|| ! is_int( $offset ) || $offset < 0 ) {
 						return false;
 					}
 					if ( $offset ) {
@@ -533,7 +540,14 @@ final class Npcink_Cloud_Managed_Agent {
 		$articles = array();
 		foreach ( $input['ids'] as $id ) {
 			if ( self::actor() !== $actor || ! self::visible( $id ) ) { return null; }
-			$page = $read( $id, $input['offset'], $state['pages'][ $id ]['version'] ?? null );
+			if ( null !== self::$browser ) {
+				self::$reading = add_query_arg( array( 'context' => 'view', '_fields' => 'id,content.rendered,content.protected' ), rest_url( 'wp/v2/posts/' . $id ) );
+			}
+			try {
+				$page = $read( $id, $input['offset'], $state['pages'][ $id ]['version'] ?? null );
+			} finally {
+				self::$reading = null;
+			}
 			if ( ! $page || self::actor() !== $actor ) { return null; }
 			$next = $page['next_offset'] ?? null;
 			$state['pages'][ $id ] = array( 'version' => $page['version'], 'next' => $next );
