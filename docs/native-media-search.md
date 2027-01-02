@@ -67,3 +67,7 @@ Addon 现在持有两套列表钩子和 `Npcink_Cloud_Addon\Search\Native_Articl
 ### 本地候选（归档 a742689，尚未切换编辑器）
 
 原生 AJAX 和可直接调用的 description_ids 共用筛查、一次 Transport::search 及结果复核；can_return 供组装候选后复核访问权。只在原有环境和授权下运行。离线 AJAX 48 例、列表 12 例及读取、撤权、未配对零请求检查通过。未验证实站或真实计费。Toolbox 2adfb4f7 的 image-candidates 要求 edit_posts，角色测试含作者和编辑，原生读取另需 manage_options 和 upload_files。未获角色范围决定前不接管编辑器，不放开托管调用，也不更改原生列表授权。
+
+### 编辑器调用方已切换（本地，替代上段待定项）
+
+Toolbox `42a06426` 已复用本仓 `eab0ba7` 的读取接口。只向具备 manage_options 和 upload_files 的管理员提供本站描述找图，仍须站点许可及逐对象复核；未增加角色设置或变更原生列表权限。跨仓模拟传输验证非管理员零检索、单次命中及读证据中途撤权不返回候选。尚未合并、实站验收或验证真实计费。
