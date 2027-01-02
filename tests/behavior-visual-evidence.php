@@ -30,3 +30,12 @@ $row['visual_evidence']['visual_reuse_policy'] = 'reuse_with_human_check';
 maca_assert( 'reuse_with_human_check' === $read( array( $row ), $b )[7]['visual_reuse_policy'], 'Retain the stricter evidence policy.' );
 $row['visual_evidence']['visual_reuse_policy'] = 'requires_reidentification';
 maca_assert( array() === $read( array( $row ), $a ), 'Explicit reidentification blocks exact reuse.' );
+$row['visual_evidence'] = array( 'status' => 'metadata_only' );
+maca_assert( array() === $read( array( $row ), $a ), 'Valid metadata only is a miss.' );
+maca_assert( null === $read( array( array( 'media_fingerprint' => 'bad' ) + $row ), $a ), 'Bad metadata fingerprint blocks recognition.' );
+foreach ( array( array(), array( 'visual_summary' => '  ' ), array( 'subject_tags' => array( false ) ), array( 'visible_text' => 'bad' ), array( 'alt_text_basis' => array() ) ) as $empty ) {
+	$row['visual_evidence'] = array( 'status' => 'ready' ) + $empty;
+	maca_assert( null === $read( array( $row ), $a ), 'Empty or malformed ready evidence is unknown.' );
+}
+$row['visual_evidence'] = array( 'status' => 'ready', 'subject_tags' => array( 'Cat' ) );
+maca_assert( isset( $read( array( $row ), $a )[7] ), 'A valid subject tag can establish visual content.' );

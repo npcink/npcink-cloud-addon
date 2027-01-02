@@ -214,10 +214,13 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 					return null;
 				}
 				$seen[ $id ] = true;
+				if ( '' === self::fingerprint( $item['media_fingerprint'] ) || '' === self::fingerprint( $fingerprints[ $id ] ) ) {
+					return null;
+				}
 				if ( 'metadata_only' === ( $visual['status'] ?? null ) ) {
 					continue;
 				}
-				if ( 'ready' !== ( $visual['status'] ?? null ) || '' === self::fingerprint( $item['media_fingerprint'] )
+				if ( 'ready' !== ( $visual['status'] ?? null ) || ! self::has_visual_content( $visual )
 					|| ! in_array( $visual['visual_reuse_policy'] ?? '', array( '', 'reuse', 'reuse_with_human_check', 'requires_reidentification' ), true ) ) {
 					return null;
 				}
@@ -233,6 +236,26 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				) + $visual;
 			}
 			return $hits;
+		}
+
+		private static function has_visual_content( array $visual ): bool {
+			$found = false;
+			foreach ( array( 'visual_summary', 'alt_text_basis', 'visible_text', 'subject_tags' ) as $key ) {
+				if ( ! array_key_exists( $key, $visual ) ) {
+					continue;
+				}
+				$values = in_array( $key, array( 'visible_text', 'subject_tags' ), true ) ? $visual[ $key ] : array( $visual[ $key ] );
+				if ( ! is_array( $values ) || array_values( $values ) !== $values ) {
+					return false;
+				}
+				foreach ( $values as $value ) {
+					if ( ! is_string( $value ) ) {
+						return false;
+					}
+					$found = $found || '' !== trim( $value );
+				}
+			}
+			return $found;
 		}
 
 		private static function fingerprint( string $value ): string {
@@ -454,7 +477,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				! empty( $compared_post_ids )
 				&& (
 					! is_array( $indexed_post_ids_source )
-					|| count( $compared_post_ids ) !== absint( $coverage['indexed_post_ids_requested'] ?? 0 )
+					|| count( $compared_post_ids ) !== ( $coverage['indexed_post_ids_requested'] ?? null )
 				)
 			) {
 				return self::unavailable_status_summary( 'not_returned' );
