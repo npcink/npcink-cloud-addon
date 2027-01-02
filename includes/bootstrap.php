@@ -36,6 +36,7 @@ require_once __DIR__ . '/class-cloud-observability-collector.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-change-bridge.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-runtime-bridge.php';
 require_once __DIR__ . '/class-cloud-native-media-transport.php';
+require_once __DIR__ . '/Native_Article_Search.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-projection.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-actions.php';
 require_once __DIR__ . '/class-cloud-addon-localization.php';
@@ -753,6 +754,18 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		Npcink_Cloud_Observability_Collector::register();
 		Npcink_Cloud_Site_Knowledge_Change_Bridge::register();
 		Npcink_Cloud_Native_Media_Transport::register();
+		// A paired upgrade can briefly have old Toolbox hooks registered at priority 10.
+		$production = is_admin() && 'production' === wp_get_environment_type();
+		$pilot      = in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
+		if ( ! class_exists( 'Npcink_Toolbox\Native_Media_Search', false )
+			&& ( $production || ( $pilot && defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT ) ) ) {
+			require_once __DIR__ . '/Native_Media_Search.php';
+			( new \Npcink_Cloud_Addon\Search\Native_Media_Search() )->register_hooks();
+		}
+		if ( ! class_exists( 'Npcink_Toolbox\Native_Article_Search', false )
+			&& ( $production || ( $pilot && defined( 'NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_ARTICLE_PILOT ) ) ) {
+			( new \Npcink_Cloud_Addon\Search\Native_Article_Search() )->register_hooks();
+		}
 		Npcink_Cloud_Site_Knowledge_Runtime_Bridge::register();
 		Npcink_Cloud_Addon_Localization::register();
 		Npcink_Cloud_AI_Plugin_Localization::register();

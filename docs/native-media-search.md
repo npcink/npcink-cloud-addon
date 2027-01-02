@@ -8,6 +8,12 @@
 
 验证单装、共存、旧版混装、撤权、无匹配与故障、一次请求及回执。异常先停止新请求并核对回执，按上述版本先恢复 Toolbox 再恢复 Addon，不重放、不恢复撤销的许可。仅当独立安装或现有消费者有可复现阻塞时重审归属。
 
+### 本地候选复核（归档 Addon `0c8d922`、Toolbox `77f7b064`）
+
+Addon 现在持有两套列表钩子和 `Npcink_Cloud_Addon\Search\Native_Article_Search::public_matches`。旧 Toolbox 已加载原生类时让出对应钩子，仅用于配对升级；确认现场移除旧版再退役判断。`NPCINK_TOOLBOX_NATIVE_*_PILOT` 沿用开发配置名，不依赖插件。Toolbox 已移除两套搜索实现和资源，Daily 消费 Addon；旧 Addon 缺读取类时 Smart Ask 不新建任务和回执，已有轮询保留。Agent 的 Smart Ask 通知和 REST 入口仍依赖 Toolbox，不属于原生搜索。下文原试点安装与测试路径仅作历史参考。
+
+两仓 `composer test:all`、PHPStan 通过。Addon 的 `tests/native-search-owner.php` 模拟独立与加载新版消费者时每类各一个处理器，旧类已加载或开发未开时各零个新增处理器。文章 95、媒体 48、列表 12 例及 JS 替身通过。签名模拟一次 start、一次搜索、一次 submit，丢回执不重发；撤权拒绝，空结果可提交、故障不冒充空集。无真实模型、费用、内容写入、重建或回执重放。Addon 翻译检查、67 文件打包校验通过。未验真实插件升级/停用/卸载、PC 浏览器、119、线上授权、真实扣费、CI、生产或人工验收。
+
 `Npcink_Cloud_Native_Media_Transport` 仅允许 local/development、已验证站点、已启用知识交付、当前用户具有管理及媒体上传权限。`npcink_cloud_native_media_scope` 绑定 `lifecycle_scope()`，`items` 按附件 ID 指定 `source` 输入版本和 `sha256` 交付 JPEG 的摘要（[缩略图选择及旧授权兼容](media-inventory-scale.md)）。Cloud 另需匹配的独立媒体授权。无自动扩权，不因已有文章授权或管理员身份允许整库外发。手工试验许可只覆盖原清单。单独授权的开发机可按下文轮换清单，不改变普通站点默认行为。
 
 - 文章正文索引仍只允许公开且无密码的文章。图片索引不要求关联文章；关联公开内容须可公开查看且当前用户可读，关联标准文章草稿、待审核或定时发布须可读且可编辑。附件本身也必须可读、可编辑、状态为 inherit。

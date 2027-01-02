@@ -8,7 +8,7 @@ if ( ! defined( 'NPCINK_G1_FIXTURE' ) || true !== NPCINK_G1_FIXTURE || 'local' !
 $check = static function ( bool $ok, string $label ): void {
 	if ( ! $ok ) { throw new RuntimeException( 'G1: ' . $label ); }
 };
-require dirname( __DIR__ ) . '/managed-agent-native-fixture.php';
+$check( class_exists( \Npcink_Cloud_Addon\Search\Native_Article_Search::class ), 'Addon search reader' );
 $admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
 wp_set_current_user( (int) $admin[0] );
 $base = 'http://127.0.0.1:1';
@@ -33,7 +33,9 @@ add_filter( 'pre_http_request', static function ( $pre, $args, $url ) use ( &$ac
 	if ( 'execute' === $action ) {
 		$check( 'search' === $mode && $h['Idempotency-Key'] === $search_key && 'topic' === $body['input']['query'], 'signed search key' );
 		$data = array( 'run_id' => 'run_playground', 'status' => 'succeeded', 'result' => array(
-			'results' => array(), 'rerank' => array( 'status' => 'skipped' ),
+			'status' => 'ready', 'search_surface' => 'wordpress_native_articles_v1', 'intent' => 'site_search',
+			'result_granularity' => 'document', 'write_posture' => 'suggestion_only', 'direct_wordpress_write' => false,
+			'results' => array(), 'rerank' => array( 'status' => 'skipped', 'candidate_count' => 0, 'reason' => 'no_candidates' ),
 		) );
 	} else {
 		$data = array( 'task_id' => $body['task_id'], 'status' => 'running' );

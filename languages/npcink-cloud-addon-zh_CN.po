@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: npcink-cloud-addon.php
-#: includes/bootstrap.php:832
+#: includes/bootstrap.php:845
 #: includes/class-cloud-settings-page.php:186
 #: includes/class-cloud-settings-page.php:197
 #: includes/class-cloud-settings-page.php:198
@@ -28,22 +28,22 @@ msgstr "Npcink Cloud Addon"
 msgid "Npcink"
 msgstr "Npcink"
 
-#: includes/bootstrap.php:185
-#: includes/bootstrap.php:215
-#: includes/bootstrap.php:298
-#: includes/bootstrap.php:329
-#: includes/bootstrap.php:360
-#: includes/bootstrap.php:383
-#: includes/bootstrap.php:399
-#: includes/bootstrap.php:421
-#: includes/bootstrap.php:508
-#: includes/bootstrap.php:532
-#: includes/bootstrap.php:540
-#: includes/bootstrap.php:548
-#: includes/bootstrap.php:556
-#: includes/bootstrap.php:564
-#: includes/bootstrap.php:580
-#: includes/bootstrap.php:588
+#: includes/bootstrap.php:186
+#: includes/bootstrap.php:216
+#: includes/bootstrap.php:299
+#: includes/bootstrap.php:330
+#: includes/bootstrap.php:361
+#: includes/bootstrap.php:384
+#: includes/bootstrap.php:400
+#: includes/bootstrap.php:422
+#: includes/bootstrap.php:509
+#: includes/bootstrap.php:533
+#: includes/bootstrap.php:541
+#: includes/bootstrap.php:549
+#: includes/bootstrap.php:557
+#: includes/bootstrap.php:565
+#: includes/bootstrap.php:581
+#: includes/bootstrap.php:589
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:891
 #: includes/class-cloud-runtime-client.php:1009
@@ -51,27 +51,27 @@ msgstr "Npcink"
 msgid "Npcink Cloud is not configured."
 msgstr "Npcink Cloud 尚未配置。"
 
-#: includes/bootstrap.php:460
+#: includes/bootstrap.php:461
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr "Toolbox 运行请求超过固定大小限制。"
 
-#: includes/bootstrap.php:474
+#: includes/bootstrap.php:475
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr "Toolbox 运行请求包含固定合同之外的字段。"
 
-#: includes/bootstrap.php:482
+#: includes/bootstrap.php:483
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr "Toolbox 运行限制超出连接器固定策略。"
 
-#: includes/bootstrap.php:504
+#: includes/bootstrap.php:505
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr "Toolbox 内容支持需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:528
+#: includes/bootstrap.php:529
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr "Toolbox 站点助手需要使用其固定运行时合同。"
 
-#: includes/bootstrap.php:863
+#: includes/bootstrap.php:876
 msgid "Settings"
 msgstr "设置"
 
@@ -932,7 +932,7 @@ msgstr "你没有管理 Npcink Cloud 设置的权限。"
 msgid "Unknown entitlement refresh result."
 msgstr "未知的权益刷新结果。"
 
-#: includes/bootstrap.php:835
+#: includes/bootstrap.php:848
 #: includes/class-cloud-settings-page.php:261
 #: includes/class-cloud-settings-page.php:1110
 msgid "Connect this site"
@@ -1218,31 +1218,31 @@ msgstr "没有找到可用于站点知识库索引的公开文章或页面。"
 msgid "Site Knowledge delete cleanup is waiting for a local retry."
 msgstr "Site Knowledge 删除清理正在等待本地重试。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:786
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:788
 msgid "Site Knowledge runtime requests require a supported ability and contract pair."
 msgstr "站点知识库运行时请求需要受支持的 ability 与 contract 组合。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:795
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:797
 msgid "Site Knowledge runtime requests require the expected execution pattern."
 msgstr "站点知识库运行时请求需要符合预期的执行模式。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:808
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:810
 msgid "Site Knowledge runtime requests must be suggestion-only and no-write."
 msgstr "站点知识库运行时请求必须是 suggestion-only 且不写入。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:819
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:821
 msgid "Site Knowledge sync transport only accepts public refresh requests. Rebuild, delete, and collection lifecycle operations belong in Cloud Site Knowledge."
 msgstr "站点知识库同步传输只接受公开刷新请求。重建、删除和集合生命周期操作属于 Cloud 站点知识库。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:828
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:830
 msgid "Site Knowledge runtime requests must not include credentials or signing fields."
 msgstr "站点知识库运行时请求不得包含凭据或签名字段。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:846
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:848
 msgid "Site Knowledge runtime payload could not be encoded."
 msgstr "无法编码站点知识库运行时 payload。"
 
-#: includes/class-cloud-site-knowledge-runtime-bridge.php:853
+#: includes/class-cloud-site-knowledge-runtime-bridge.php:855
 msgid "Site Knowledge runtime payload exceeds the transport size limit."
 msgstr "站点知识库运行时 payload 超过传输大小限制。"
 
@@ -1320,7 +1320,7 @@ msgstr "Npcink Cloud 无法投影替代文本 Ability 合同。"
 msgid "https://cloud.npc.ink/"
 msgstr "https://cloud.npc.ink/"
 
-#: includes/bootstrap.php:837
+#: includes/bootstrap.php:850
 msgid "Do not show again"
 msgstr "不再显示"
 
@@ -1565,7 +1565,7 @@ msgstr "重新连接"
 msgid "Check again"
 msgstr "重新检查"
 
-#: includes/bootstrap.php:833
+#: includes/bootstrap.php:846
 #: includes/class-cloud-settings-page.php:248
 #: includes/class-cloud-settings-page.php:1086
 msgid "Connect this site to Npcink Cloud to use AI features."
@@ -2466,3 +2466,104 @@ msgstr "未确认"
 #, php-format
 msgid "Article updates: %1$s · Media updates: %2$s"
 msgstr "文章更新：%1$s · 媒体更新：%2$s"
+
+#: includes/Native_Article_Search.php:57
+msgid "Search by keyword or description"
+msgstr "输入关键词或描述文章内容"
+
+#: includes/Native_Article_Search.php:58
+msgid "Keywords only"
+msgstr "仅关键词"
+
+#: includes/Native_Article_Search.php:59
+msgid "Smart search sends your query to Cloud and may incur charges. Only published posts are searched. Do not enter private information."
+msgstr "智能搜索仅检索公开文章，搜索词会发送到云端，可能产生费用。请勿输入隐私信息。"
+
+#: includes/Native_Article_Search.php:60
+#: includes/Native_Media_Search.php:70
+msgid "Smart search · Cloud may charge"
+msgstr "智能搜索 · 云端处理，可能计费"
+
+#: includes/Native_Article_Search.php:61
+#: includes/Native_Media_Search.php:66
+msgid "Still searching…"
+msgstr "还在查找，请稍候…"
+
+#: includes/Native_Article_Search.php:62
+#: includes/Native_Media_Search.php:67
+msgid "Stop waiting"
+msgstr "停止等待"
+
+#: includes/Native_Article_Search.php:63
+msgid "Loading results…"
+msgstr "正在加载结果…"
+
+#: includes/Native_Article_Search.php:64
+msgid "Smart search unavailable. Showing keyword matches only."
+msgstr "智能搜索暂不可用，仅显示关键词结果。"
+
+#: includes/Native_Article_Search.php:65
+msgid "Showing up to 500 keyword matches. Refine your search or use Keywords only to see all keyword matches."
+msgstr "最多显示 500 条关键词匹配。请缩小范围，或勾选「仅关键词」查看全部关键词结果。"
+
+#: includes/Native_Article_Search.php:66
+msgid "These results expired. Search again."
+msgstr "结果已过期，请重新搜索。"
+
+#: includes/Native_Article_Search.php:67
+msgid "All posts"
+msgstr "全部文章"
+
+#: includes/Native_Article_Search.php:68
+msgid "No matching posts. The current list is unchanged."
+msgstr "未找到匹配文章，当前列表未更改。"
+
+#: includes/Native_Article_Search.php:69
+msgid "Looking for relevant posts…"
+msgstr "正在查找相关文章…"
+
+#: includes/Native_Article_Search.php:70
+#: includes/Native_Media_Search.php:73
+#: includes/Native_Media_Search.php:134
+msgid "Description search is unavailable. Try again later or use keyword search."
+msgstr "按描述查找暂不可用。请稍后再试，或使用关键词搜索。"
+
+#: includes/Native_Article_Search.php:71
+#: includes/Native_Media_Search.php:74
+msgid "Check the description for credentials or excessive length. Nothing was sent to Cloud."
+msgstr "描述可能包含凭据或过长，请检查后再试。未发送到 Cloud。"
+
+#: includes/Native_Article_Search.php:72
+msgid "Reranking unavailable. Showing related posts in the original search order."
+msgstr "重排暂不可用，以下相关文章按原始检索顺序显示。"
+
+#: includes/Native_Media_Search.php:40
+#: includes/Native_Media_Search.php:63
+msgid "Search"
+msgstr "搜索"
+
+#: includes/Native_Media_Search.php:42
+#: includes/Native_Media_Search.php:65
+msgid "Find by description"
+msgstr "按描述查找"
+
+#: includes/Native_Media_Search.php:43
+#: includes/Native_Media_Search.php:71
+msgid "Cloud searches indexed images. Do not enter private information."
+msgstr "Cloud 仅搜索已索引的图片。请勿输入隐私信息。"
+
+#: includes/Native_Media_Search.php:64
+msgid "Keywords"
+msgstr "关键词"
+
+#: includes/Native_Media_Search.php:68
+msgid "Request failed."
+msgstr "请求失败。"
+
+#: includes/Native_Media_Search.php:69
+msgid "Searching"
+msgstr "搜索中"
+
+#: includes/Native_Media_Search.php:72
+msgid "Finding similar images…"
+msgstr "正在查找相似图片…"
