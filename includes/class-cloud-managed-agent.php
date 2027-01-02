@@ -266,6 +266,22 @@ final class Npcink_Cloud_Managed_Agent {
 			if ( ! empty( $error['dispatch_unconfirmed'] ) ) {
 				return new WP_Error( 'managed_agent_receipt_unknown' );
 			}
+			$status = $error['cloud_http_status'] ?? null;
+			$code = $error['cloud_error_code'] ?? null;
+			if ( null !== self::$browser && 'start' === $body['action'] ) {
+				if ( 403 === $status && 'managed_agent.budget_exceeded' === $code ) {
+					return new WP_Error( 'managed_agent_budget', '', array( 'not_started' => true ) );
+				}
+				if ( 429 === $status && 'commercial.concurrency_exceeded' === $code ) {
+					return new WP_Error( 'managed_agent_concurrency', '', array( 'not_started' => true ) );
+				}
+				if ( 429 === $status && 'commercial.quota_exceeded' === $code ) {
+					return new WP_Error( 'managed_agent_quota', '', array( 'not_started' => true ) );
+				}
+			}
+			if ( null !== self::$browser && is_int( $status ) && $status >= 400 ) {
+				return new WP_Error( 'managed_agent_service_unavailable' );
+			}
 			return new WP_Error( $reply->get_error_code() );
 		}
 		$data = $reply['data'] ?? null;
