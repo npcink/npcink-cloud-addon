@@ -371,7 +371,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Client' ) ) {
 			$runtime_payload = array(
 				'ability_name'        => 'npcink-cloud/image-context-evidence',
 				'contract_version'    => 'image_context_evidence_request.v1',
-				'profile_id'          => 'vision.ai',
+				'profile_id'          => 'cloud.vision-runtime',
 				'execution_kind'      => 'image_context_evidence',
 				'execution_pattern'   => 'inline',
 				'input'               => array(

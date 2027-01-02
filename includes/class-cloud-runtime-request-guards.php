@@ -390,7 +390,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 			$is_image_editing = 'image_editing' === $task;
 			$profile_id = self::normalize_identifier( (string) ( $request['profile_id'] ?? '' ) );
 			if ( '' === $profile_id && 'text_generation' !== $task ) {
-				$profile_id = $is_image_editing ? 'wp-ai.image-editing' : ( $is_alt_text ? 'vision.ai' : 'text.ai' );
+				$profile_id = $is_image_editing ? 'wp-ai.image-editing' : ( $is_alt_text ? 'cloud.vision-runtime' : 'cloud.text-runtime' );
 			}
 			$contains_pii = self::wordpress_ai_scene_contains_obvious_pii( $scene_request );
 
@@ -974,7 +974,7 @@ if ( ! class_exists( 'Npcink_Cloud_Runtime_Request_Guards' ) ) {
 				'channel'             => 'toolbox_article_review',
 				'execution_kind'      => 'text',
 				'execution_pattern'   => 'inline',
-				'profile_id'          => 'wp-ai.editorial',
+				'profile_id'          => 'cloud.text-runtime',
 				'input'               => $request,
 				'data_classification' => 'pii',
 				'storage_mode'        => 'no_store',

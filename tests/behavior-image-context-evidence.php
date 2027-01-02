@@ -248,7 +248,7 @@ maca_assert(
 	is_array( $evidence_request_body )
 	&& 'npcink-cloud/image-context-evidence' === (string) ( $evidence_request_body['ability_name'] ?? '' )
 	&& 'image_context_evidence_request.v1' === (string) ( $evidence_request_body['contract_version'] ?? '' )
-	&& 'vision.ai' === (string) ( $evidence_request_body['profile_id'] ?? '' )
+	&& 'cloud.vision-runtime' === (string) ( $evidence_request_body['profile_id'] ?? '' )
 	&& 'image_context_evidence' === (string) ( $evidence_request_body['execution_kind'] ?? '' )
 	&& false === (bool) ( $evidence_request_body['policy']['allow_fallback'] ?? true )
 	&& 'bounded_media_urls_for_visual_context_only' === (string) ( $evidence_request_body['input']['image_context_evidence_request']['source_policy'] ?? '' )

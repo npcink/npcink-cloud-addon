@@ -117,7 +117,7 @@ foreach ( array( 'editor_body_faq_fixture' => 40, 'editor_other_fixture' => 30 )
 }
 
 $ask_runtime = array_merge( $faq_runtime, array(
-	'profile_id'          => 'text.ai',
+	'profile_id'          => 'cloud.text-runtime',
 	'execution_kind'      => 'text',
 	'execution_pattern'   => 'inline',
 	'data_classification' => 'pii',
