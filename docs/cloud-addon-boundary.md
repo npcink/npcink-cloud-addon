@@ -319,3 +319,9 @@ Addon may show Cloud connection and service-status diagnostics, but it must not
 1:1 recreate the old Toolbox page or move Toolbox product workflows into this
 settings surface. Missing Cloud service contracts must be shown as not
 connected or Cloud-owned rather than simulated locally.
+
+### 2027-01-02 — Recent public posts, offline candidate
+
+At `9ca55fd`, semantic hits cannot establish recency or publication checks. The isolated CLI replay may project a date-ordered Toolkit list and one preflight batch in the same request. Only titles, IDs and three check states cross the fixture boundary. Do not treat listing as permission to read bodies, expose raw checks, inherit Workspace grants, or enable browser delivery. Preserve the existing search and receipt path. Verify withdrawal, missing fields, failures and duplicate calls before considering a paired rollout. Revert the candidate with its Cloud counterpart, never replay a pending submission.
+
+Local evidence: Cloud `tests/api/test_managed_recent.py` uses `tests/managed-agent-harness.php --shared` with Toolbox `6064444a`, Toolkit `0cb2374` and synthetic WordPress callbacks. One list and one batch for three articles, one list for empty results; no submission or retry on read error or visibility withdrawal. No site or provider was contacted. This does not prove browser routing or model selection.

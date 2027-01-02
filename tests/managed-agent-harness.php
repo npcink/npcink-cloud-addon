@@ -77,6 +77,7 @@ namespace {
 	}
 	final class WP_Post {
 		public string $post_type = 'post';
+		public string $post_date = "2027-01-01 00:00:00", $post_modified = "2027-01-01 00:00:00";
 		public string $post_status = 'publish';
 		public string $post_password = '';
 		public function __construct( public string $post_title ) {}
@@ -248,6 +249,7 @@ namespace {
 		);
 		$posts = array_map( static fn( $article ) => new WP_Post( $article['title'] ), $articles );
 	}
+	if ( $shared && str_starts_with( $argv[4] ?? '', 'recent' ) ) { require __DIR__ . '/managed-recent-fixture.php'; }
 	$stdio = $shared || '--stdio' === ( $argv[1] ?? '' );
 	$id = str_repeat( 'a', 32 );
 	$poll = array( 'task_id' => $id, 'action' => 'poll' );
