@@ -367,6 +367,12 @@ namespace {
 			$result = $shared && is_string( $packet )
 				? \Npcink_Toolbox\Smart_Ask_Managed_Agent::answer( $packet, $packet )
 				: step( $packet );
+			if ( isset( $request ) && $request instanceof RecentRequest && ! $request->poll ) {
+				Npcink_Cloud_Managed_Agent::browser_end( null );
+				$request->poll = true;
+				Npcink_Cloud_Managed_Agent::browser_request( null, $request, '', array( 'callback' => array( $request, 'smart_ask' ) ) );
+				recent_assert( ! Npcink_Cloud_Managed_Agent::can_query_public_content(), 'Receipt alone cannot authorize a new catalog task' );
+			}
 			$message = is_wp_error( $result ) ? array( 'error' => $result->get_error_code() ) : array( 'result' => $result );
 			if ( $shared ) { $message['reads'] = $reads; }
 			if ( $reads && 'markdown-revoke' === ( $argv[4] ?? '' ) ) { $posts[1]->post_status = 'draft'; }

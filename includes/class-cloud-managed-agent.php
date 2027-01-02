@@ -174,13 +174,16 @@ final class Npcink_Cloud_Managed_Agent {
 				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
 				if ( ( null !== self::$browser || self::offline_reader() )
 					&& is_callable( $supports ) && $supports() ) {
-					$state['reader'] = self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1';
+					$state['reader'] = self::can_query_public_content() ? 'markdown.v3' : ( self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1' );
 				}
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
 				}
 			} elseif ( 'poll' !== $action || ( $state['grant'] ?? null ) !== $grant || ( $state['actor'] ?? null ) !== $actor ) {
 				return new WP_Error( 'managed_agent_session' );
+			}
+			if ( 'markdown.v3' === ( $state['reader'] ?? null ) && ! self::catalog_available() ) {
+				return new WP_Error( 'managed_agent_denied' );
 			}
 			if ( 'start' === $action && isset( $state['reader'] ) ) { $request['reader'] = $state['reader']; }
 			$request['actor'] = $actor;
@@ -234,6 +237,9 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
 				}
+			}
+			if ( 'markdown.v3' === ( $state['reader'] ?? null ) && ! self::catalog_available() ) {
+				return new WP_Error( 'managed_agent_denied' );
 			}
 			// At most one tool batch per browser step. Poll for the next batch.
 			$data = self::exchange( $send, compact( 'actor', 'results' ) + array( 'task_id' => $id, 'action' => 'submit' ) );
@@ -341,7 +347,8 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 			$keys = array( 'call:' . hash( 'sha256', $id ) );
 			if ( in_array( $call['name'] ?? null, array( 'list_posts', 'list_taxonomy_terms' ), true ) ) {
-				if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+				$daily = null !== self::$browser && 'markdown.v3' === ( $state['reader'] ?? null ) && self::catalog_available();
+				if ( ( ! $daily && ! self::offline_reader() )
 					|| 'development' !== wp_get_environment_type() || isset( $state['seen']['recent'] ) ) { return false; }
 				if ( 'list_taxonomy_terms' === $call['name'] ) {
 					$taxonomy = $input['taxonomy'] ?? null;
@@ -460,6 +467,27 @@ final class Npcink_Cloud_Managed_Agent {
 			$terms[] = array( 'name' => $label, 'count' => $row['count'] );
 		}
 		return compact( 'taxonomy', 'terms' ) + array( 'total' => $page['total'] );
+	}
+
+	/** The expanded sharing notice is verified only at start. Polls inherit the signed task, never a new selection. */
+	public static function can_query_public_content(): bool {
+		$notice = array( 'Npcink_Toolbox\Smart_Ask_Managed_Agent', 'content_notice_action' );
+		if ( ! self::can_list_recent_posts() || ! is_callable( $notice ) ) { return false; }
+		$action = $notice();
+		$proof = self::$request?->get_json_params()['ask_notice'] ?? null;
+		return is_string( $action ) && '' !== $action && is_string( $proof ) && wp_verify_nonce( $proof, $action ) && self::catalog_available();
+	}
+
+	private static function catalog_available(): bool {
+		$plugin = 'Npcink_Abilities_Toolkit\Plugin';
+		if ( ! self::recent_available() || ! is_callable( array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'for_workspace' ) )
+			|| ! wp_has_ability( 'npcink-abilities-toolkit/list-taxonomy-terms' ) || ! self::term_access( 'category' ) || ! self::term_access( 'post_tag' ) ) { return false; }
+		foreach ( array( 'list-taxonomy-terms', 'list-posts', 'get-article-publish-preflight-context', 'get-bulk-publishing-checklist' ) as $suffix ) {
+			$name = 'npcink-abilities-toolkit/' . $suffix;
+			$ability = wp_get_ability( $name );
+			if ( ! $ability || ! $plugin::instance()->owns_read( $name, $ability ) ) { return false; }
+		}
+		return true;
 	}
 
 	/** Discovery only. The list and batch recheck ownership and permissions at execution. */

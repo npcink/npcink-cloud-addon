@@ -346,3 +346,9 @@ Local joint replay with Cloud `test_managed_recent.py`: `can_list_recent_posts()
 ### Combined catalog replay (offline only)
 
 Toolkit batch preflight requires the synthetic `development` environment. Use that environment for the same CLI Markdown replay when the renderer is present, without any HTTP grant. The existing `local` parser-only fixture remains supported. Neither enables real HTTP. Catalog calls require CLI, development, no browser or HTTP grant, the existing administrator and sharing checks, and Toolkit registration ownership. Directory names or requested memberships additionally require public taxonomies and term permissions. List IDs never join search hits. Old browser profiles and their receipts are unchanged. Roll back with the paired Cloud replay; no data migration.
+
+### Daily public content (development candidate)
+
+Supersedes offline-only catalog access for the existing development Smart Ask browser session after current Toolbox content notice proof and Toolkit readiness. Persist `markdown.v3` at start, never upgrade a poll. Recheck the actor, sharing, registration and taxonomy permissions before catalog access and submission. Prior profiles and receipts remain unchanged. Roll back new starts before reverting Cloud; drain tasks and do not retry unknown submissions.
+
+Local checks with Toolbox `c3b80916`: PHP harness (default and browser), PHPStan and Cloud recent fixtures passed. After start, receipt-only polls continue the bound task without enabling new catalog starts. Revocation stops further reads. Simulated transport only; live supplier negotiation and site installation remain unverified.

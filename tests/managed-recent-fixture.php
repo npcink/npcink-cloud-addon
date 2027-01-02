@@ -41,7 +41,7 @@ final class RecentFixture {
 				$GLOBALS['expected_ids'] = array( 1 );
 				return array( 'total' => 1, 'items' => array( array( 'id' => 1 ) ) );
 			}
-			if ( str_starts_with( $scenario, 'recent-window' ) ) {
+			if ( str_contains( $scenario, '-window' ) ) {
 				recent_assert( 'date' === $args['orderby'] && 3 === $args['per_page'] && 'publish' === $args['status'] && $args['public_titles_only'] && ! isset( $args['fields'] ), 'Filtered public titles only' );
 				recent_assert( '2027-01-01' === $args['date_after'] && '2027-01-03' === $args['date_before'], 'Both inclusive dates' );
 				foreach ( $posts as $id => $post ) { $post->post_date = '2027-01-0' . $id . ' 00:00:00'; }
@@ -56,13 +56,13 @@ final class RecentFixture {
 		}
 		recent_assert( ( $GLOBALS['expected_ids'] ?? array( 3, 1, 2 ) ) === $args['post_ids'], 'Batch only listed IDs, in order' );
 		$reads[] = 'batch';
-		if ( 'recent-window-revoke' === $scenario ) { $GLOBALS['term_revoked'] = true; }
-		if ( 'recent-window-revoke' !== $scenario && str_ends_with( $scenario, '-revoke' ) ) { $posts[1]->post_password = 'protected'; }
+		if ( str_ends_with( $scenario, '-window-revoke' ) ) { $GLOBALS['term_revoked'] = true; }
+		if ( ! str_ends_with( $scenario, '-window-revoke' ) && str_ends_with( $scenario, '-revoke' ) ) { $posts[1]->post_password = 'protected'; }
 		$items = array();
 		foreach ( $args['post_ids'] as $id ) {
 			$items[] = array( 'post_id' => $id, 'summary' => 'PRIVATE', 'check_statuses' => array(
 				'excerpt' => 3 === $id ? 'pass' : 'warning', 'featured_media' => 1 === $id ? 'warning' : 'pass',
-				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => 'recent-daily' === $scenario ? 'pass' : 'warning' )[ $id ],
+				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => in_array( $scenario, array( 'recent-daily', 'recent-daily-window' ), true ) ? 'pass' : 'warning' )[ $id ],
 			) );
 		}
 		return array( 'success' => true, 'data' => array( 'total' => count( $items ), 'items' => $items ) );
@@ -78,9 +78,10 @@ function recent_assert( $ok, $label ) { if ( ! $ok ) { throw new RuntimeExceptio
 if ( str_starts_with( $scenario, 'recent-daily' ) ) {
 	require __DIR__ . '/managed-markdown-fixture.php';
 	final class RecentRequest {
+		public bool $poll = false;
 		public function get_method() { return 'POST'; }
 		public function get_route() { return '/npcink-toolbox/v1/smart-ask'; }
-		public function get_json_params() { return array( 'ask_notice' => wp_create_nonce( \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action() ) ); }
+		public function get_json_params() { return $this->poll ? array( 'agent_receipt' => 'fixture' ) : array( 'ask_notice' => wp_create_nonce( \Npcink_Toolbox\Smart_Ask_Managed_Agent::notice_action() ) ); }
 	}
 	class_alias( RecentRequest::class, 'WP_REST_Request' );
 	class_alias( RecentRequest::class, 'Npcink_Toolbox\Rest_Controller' );
@@ -89,6 +90,9 @@ if ( str_starts_with( $scenario, 'recent-daily' ) ) {
 	$request = new RecentRequest();
 	Npcink_Cloud_Managed_Agent::browser_request( null, $request, '', array( 'callback' => array( $request, 'smart_ask' ) ) );
 	recent_assert( Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Available for the current notice' );
+	$catalog = str_contains( $scenario, '-terms' ) || str_contains( $scenario, '-window' );
+	if ( ! $catalog ) { unset( $recent_registry['npcink-abilities-toolkit/list-taxonomy-terms'] ); }
+	recent_assert( $catalog === Npcink_Cloud_Managed_Agent::can_query_public_content(), 'New notice plus installed catalog required' );
 	$old_owner = true;
 	recent_assert( ! Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Older Toolkit has registrations but cannot prove ownership' );
 	$old_owner = false;
