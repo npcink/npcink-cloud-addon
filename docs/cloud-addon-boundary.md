@@ -341,3 +341,14 @@ Supersedes the replay-only scope above for the Markdown candidate, not recent po
 Baseline #477 only permits the existing list and preflight projection offline. A browser with current sharing, notice, actor and all three Toolkit abilities may sign `markdown.v2` at start. Keep v1 for older installs and in-flight tasks. One latest-public list and one same-order batch, no body, URL, term names, private fields or links to unread posts. Reject failure, changed visibility or lost access; distinguish empty and unknown. No extra setting, credentials, routing or fee logic. Verify signed poll, revocation and delivery against simulated Cloud before coordinated rollout. Roll back the Addon declaration first, drain existing tasks, then revert Cloud.
 
 Local joint replay with Cloud `test_managed_recent.py`: `can_list_recent_posts()` is false outside the current request or without bulk support. Three public posts use one list and one batch. Empty lists skip the batch; lookup errors or loss of visibility never submit and do not reread. Unknown remains distinct from missing. Signed terminal replay charged once only for complete nonempty fields in the synthetic ledger. Browser routing, deployed ability registrations and real provider use are not established by the fixture.
+
+
+### Combined catalog replay (offline only)
+
+Toolkit batch preflight requires the synthetic `development` environment. Use that environment for the same CLI Markdown replay when the renderer is present, without any HTTP grant. The existing `local` parser-only fixture remains supported. Neither enables real HTTP. Catalog calls require CLI, development, no browser or HTTP grant, the existing administrator and sharing checks, and Toolkit registration ownership. Directory names or requested memberships additionally require public taxonomies and term permissions. List IDs never join search hits. Old browser profiles and their receipts are unchanged. Roll back with the paired Cloud replay; no data migration.
+
+### Daily public content (development candidate)
+
+Supersedes offline-only catalog access for the existing development Smart Ask browser session after current Toolbox content notice proof and Toolkit readiness. Persist `markdown.v3` at start, never upgrade a poll. Recheck the actor, sharing, registration and taxonomy permissions before catalog access and submission. Prior profiles and receipts remain unchanged. Roll back new starts before reverting Cloud; drain tasks and do not retry unknown submissions.
+
+Local checks with Toolbox `c3b80916`: PHP harness (default and browser), PHPStan and Cloud recent fixtures passed. After start, receipt-only polls continue the bound task without enabling new catalog starts. Revocation stops further reads. Simulated transport only; live supplier negotiation and site installation remain unverified.
