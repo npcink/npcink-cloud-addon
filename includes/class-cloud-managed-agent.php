@@ -195,7 +195,9 @@ final class Npcink_Cloud_Managed_Agent {
 				$result = match ( $call['name'] ) {
 					'search_articles' => self::search( $call['input']['query'], $actor, $call['search_key'] ),
 					'list_recent_posts' => self::recent_posts( $call['input']['limit'], $actor ),
-					'get_article' => self::articles( $call['input']['ids'], $actor ),
+					'get_article' => array_key_exists( 'offset', $call['input'] )
+						? self::pages( $call['input'], $actor, $state )
+						: self::articles( $call['input']['ids'], $actor ),
 					default => null,
 				};
 				if ( null === $result ) {
@@ -215,6 +217,9 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( self::actor() !== $actor || ! self::visible( $post_id ) ) {
 					return new WP_Error( 'managed_agent_denied' );
 				}
+			}
+			if ( isset( $results[0]['data']['articles'][0]['offset'] ) && ! set_transient( $key, $state, 900 ) ) {
+				return new WP_Error( 'managed_agent_storage' );
 			}
 			if ( isset( $results[0]['data']['matches'] ) && array_diff_key( $check, $state['hits'] ) ) {
 				$state['hits'] += $check;
@@ -322,7 +327,7 @@ final class Npcink_Cloud_Managed_Agent {
 		foreach ( $calls as $call ) {
 			$id = $call['id'] ?? null;
 			$input = $call['input'] ?? null;
-			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || 1 !== count( $input )
+			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || ( 'get_article' === ( $call['name'] ?? null ) && array_key_exists( 'offset', $input ) ? 2 : 1 ) !== count( $input )
 				|| ( 'search_articles' === ( $call['name'] ?? null ) ? 4 : 3 ) !== count( $call ) ) {
 				return false;
 			}
@@ -348,9 +353,23 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( ! is_array( $ids ) || ! $ids || count( $ids ) > 3 || array_values( $ids ) !== $ids ) {
 					return false;
 				}
+				$offset = 0;
+				if ( array_key_exists( 'offset', $input ) ) {
+					$offset = $input['offset'];
+					if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+						|| 'local' !== wp_get_environment_type() || ! is_int( $offset ) || $offset < 0 ) {
+						return false;
+					}
+					if ( $offset ) {
+						if ( 1 !== count( $ids ) || ! is_int( $ids[0] ) || ( $state['pages'][ $ids[0] ]['next'] ?? null ) !== $offset
+							|| ( $state['continuations'] ?? 0 ) >= 2 ) { return false; }
+						$state['continuations'] = ( $state['continuations'] ?? 0 ) + 1;
+						unset( $state['pages'][ $ids[0] ]['next'] );
+					}
+				}
 				// A previous batch reserves the whole read, including unconfirmed results.
 				foreach ( array_keys( $state['seen'] ) as $marker ) {
-					if ( str_starts_with( $marker, 'post:' ) ) {
+					if ( ! $offset && str_starts_with( $marker, 'post:' ) ) {
 						return false;
 					}
 				}
@@ -358,7 +377,7 @@ final class Npcink_Cloud_Managed_Agent {
 					if ( ! is_int( $post_id ) || ! isset( $state['hits'][ $post_id ] ) ) {
 						return false;
 					}
-					$keys[] = 'post:' . $post_id;
+					$keys[] = $offset ? 'page:' . $post_id . ':' . $offset : 'post:' . $post_id;
 				}
 			} else {
 				return false;
@@ -507,6 +526,25 @@ final class Npcink_Cloud_Managed_Agent {
 	}
 
 	private static ?string $reading = null;
+
+	private static function pages( array $input, string $actor, array &$state ): ?array {
+		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_markdown' );
+		if ( ! is_callable( $read ) ) { return null; }
+		$articles = array();
+		foreach ( $input['ids'] as $id ) {
+			if ( self::actor() !== $actor || ! self::visible( $id ) ) { return null; }
+			$page = $read( $id, $input['offset'], $state['pages'][ $id ]['version'] ?? null );
+			if ( ! $page || self::actor() !== $actor ) { return null; }
+			$next = $page['next_offset'] ?? null;
+			$state['pages'][ $id ] = array( 'version' => $page['version'], 'next' => $next );
+			$articles[] = array(
+				'id' => $id, 'text' => $page['body'], 'truncated' => $page['truncated'],
+				'offset' => $page['body_offset'], 'next_offset' => $next ?? 0,
+				'links' => $page['links'], 'images' => $page['images'],
+			);
+		}
+		return array( 'articles' => $articles );
+	}
 
 	private static function articles( array $ids, string $actor ): ?array {
 		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_text' );

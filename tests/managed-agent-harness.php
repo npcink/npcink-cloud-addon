@@ -69,7 +69,7 @@ namespace {
 				if ( rest_url( 'wp/v2/posts/' . $id ) !== strtok( $url, '?' ) ) { continue; }
 				$GLOBALS['reads'][] = $id;
 				return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array(
-					'id' => $id, 'content' => array( 'protected' => false, 'rendered' => '<p>' . $article['text'] . '</p>' ),
+					'id' => $id, 'content' => array( 'protected' => false, 'rendered' => ( $article['html'] ?? '<p>' . $article['text'] . '</p>' ) . ( 'markdown-change' === $GLOBALS['argv'][4] && count( $GLOBALS['reads'] ) > 1 ? 'changed' : '' ) ),
 				) ) );
 			}
 			throw new RuntimeException( 'Unexpected read' );
@@ -250,6 +250,7 @@ namespace {
 		$posts = array_map( static fn( $article ) => new WP_Post( $article['title'] ), $articles );
 	}
 	if ( $shared && str_starts_with( $argv[4] ?? '', 'recent' ) ) { require __DIR__ . '/managed-recent-fixture.php'; }
+	if ( $shared && str_starts_with( $argv[4] ?? '', 'markdown' ) ) { require __DIR__ . '/managed-markdown-fixture.php'; }
 	$stdio = $shared || '--stdio' === ( $argv[1] ?? '' );
 	$id = str_repeat( 'a', 32 );
 	$poll = array( 'task_id' => $id, 'action' => 'poll' );
@@ -353,6 +354,7 @@ namespace {
 				: step( $packet );
 			$message = is_wp_error( $result ) ? array( 'error' => $result->get_error_code() ) : array( 'result' => $result );
 			if ( $shared ) { $message['reads'] = $reads; }
+			if ( $reads && 'markdown-revoke' === ( $argv[4] ?? '' ) ) { $posts[1]->post_status = 'draft'; }
 			echo json_encode( $message ) . "\n";
 		}
 		exit;

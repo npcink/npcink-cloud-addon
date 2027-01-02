@@ -325,3 +325,9 @@ connected or Cloud-owned rather than simulated locally.
 At `9ca55fd`, semantic hits cannot establish recency or publication checks. The isolated CLI replay may project a date-ordered Toolkit list and one preflight batch in the same request. Only titles, IDs and three check states cross the fixture boundary. Do not treat listing as permission to read bodies, expose raw checks, inherit Workspace grants, or enable browser delivery. Preserve the existing search and receipt path. Verify withdrawal, missing fields, failures and duplicate calls before considering a paired rollout. Revert the candidate with its Cloud counterpart, never replay a pending submission.
 
 Local evidence: Cloud `tests/api/test_managed_recent.py` uses `tests/managed-agent-harness.php --shared` with Toolbox `6064444a`, Toolkit `0cb2374` and synthetic WordPress callbacks. One list and one batch for three articles, one list for empty results; no submission or retry on read error or visibility withdrawal. No site or provider was contacted. This does not prove browser routing or model selection.
+
+### 2027-01-02 | Bounded article replay
+
+The CLI fixture only (`local` mock environment, no browser or HTTP grant) extends `d03a32a` with `get_article(ids, offset)`. Reserve before reading. Retain only the local version and issued byte position per hit in the existing task transient, never the body or destinations. Recheck actor and visibility. A changed document, unavailable renderer or unconfirmed result must not cause automatic resubmission. Leave browser, legacy calls and charging unchanged. Revert with the paired Cloud replay after outstanding calls stop.
+
+The shared Markdown fixture loads parser and converter sources from a trusted `WP_REPLAY_ROOT`, not a site bootstrap. Synthetic success reads twice, changed content stops before the second submission and draft withdrawal prevents the second read. No live model or WordPress acceptance implied.
