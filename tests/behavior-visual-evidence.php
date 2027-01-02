@@ -39,3 +39,19 @@ foreach ( array( array(), array( 'visual_summary' => '  ' ), array( 'subject_tag
 }
 $row['visual_evidence'] = array( 'status' => 'ready', 'subject_tags' => array( 'Cat' ) );
 maca_assert( isset( $read( array( $row ), $a )[7] ), 'A valid subject tag can establish visual content.' );
+
+maca_seed_settings( true );
+$grant = array( 'site_id' => 'site_test', 'enabled' => true, 'native_search' => false, 'generation' => str_repeat( 'a', 32 ) );
+$matches = static function ( array $grant, string $version = 'site_knowledge_status.v1' ): bool {
+	return Npcink_Cloud_Site_Knowledge_Runtime_Bridge::matches_media_delivery( array( 'contract_version' => $version, 'media_delivery' => $grant ) );
+};
+foreach ( array( 'production', 'development' ) as $env ) {
+	$GLOBALS['maca_wp_environment_type'] = $env;
+	$valid = array( 'environment' => $env ) + $grant;
+	maca_assert( $matches( $valid ) && ! $matches( $valid, 'other' ), 'Only the matching status contract binds.' );
+	foreach ( array( 'site_id' => 'other', 'environment' => 'production' === $env ? 'development' : 'production', 'enabled' => 1, 'native_search' => null, 'generation' => 'g1' ) as $key => $bad ) {
+		maca_assert( ! $matches( array( $key => $bad ) + $valid ), 'Reject mismatched media delivery: ' . $key );
+	}
+}
+$GLOBALS['maca_wp_environment_type'] = 'local';
+maca_assert( ! $matches( array( 'environment' => 'local' ) + $grant ), 'A matching local label is not a managed binding.' );
