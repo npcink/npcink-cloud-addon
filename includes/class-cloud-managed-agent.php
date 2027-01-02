@@ -174,7 +174,7 @@ final class Npcink_Cloud_Managed_Agent {
 				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
 				if ( ( null !== self::$browser || self::offline_reader() )
 					&& is_callable( $supports ) && $supports() ) {
-					$state['reader'] = self::can_query_public_content() ? 'markdown.v3' : ( self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1' );
+					$state['reader'] = self::can_query_public_content() ? 'markdown.v4' : ( self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1' );
 				}
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
@@ -182,7 +182,7 @@ final class Npcink_Cloud_Managed_Agent {
 			} elseif ( 'poll' !== $action || ( $state['grant'] ?? null ) !== $grant || ( $state['actor'] ?? null ) !== $actor ) {
 				return new WP_Error( 'managed_agent_session' );
 			}
-			if ( 'markdown.v3' === ( $state['reader'] ?? null ) && ! self::catalog_available() ) {
+			if ( in_array( $state['reader'] ?? null, array( 'markdown.v3', 'markdown.v4' ), true ) && ! self::catalog_available() ) {
 				return new WP_Error( 'managed_agent_denied' );
 			}
 			if ( 'start' === $action && isset( $state['reader'] ) ) { $request['reader'] = $state['reader']; }
@@ -232,18 +232,21 @@ final class Npcink_Cloud_Managed_Agent {
 			if ( isset( $results[0]['data']['articles'][0]['offset'] ) && ! set_transient( $key, $state, 900 ) ) {
 				return new WP_Error( 'managed_agent_storage' );
 			}
-			if ( isset( $results[0]['data']['matches'] ) && array_diff_key( $check, $state['hits'] ) ) {
-				$state['hits'] += $check;
-				if ( ! set_transient( $key, $state, 900 ) ) {
-					return new WP_Error( 'managed_agent_storage' );
-				}
-			}
-			if ( 'markdown.v3' === ( $state['reader'] ?? null ) && ! self::catalog_available() ) {
+			if ( in_array( $state['reader'] ?? null, array( 'markdown.v3', 'markdown.v4' ), true ) && ! self::catalog_available() ) {
 				return new WP_Error( 'managed_agent_denied' );
 			}
 			// At most one tool batch per browser step. Poll for the next batch.
 			$data = self::exchange( $send, compact( 'actor', 'results' ) + array( 'task_id' => $id, 'action' => 'submit' ) );
 			if ( ! is_wp_error( $data ) ) {
+				// Candidates are task-local. Reading still requires a fresh public projection.
+				$candidates = isset( $results[0]['data']['matches'] )
+					|| ( 'markdown.v4' === ( $state['reader'] ?? null ) && isset( $results[0]['data']['window'] ) );
+				if ( $candidates && 'running' === $data['status'] && array_diff_key( $check, $state['hits'] ) ) {
+					$state['hits'] += $check;
+					if ( ! set_transient( $key, $state, 900 ) ) {
+						return new WP_Error( 'managed_agent_storage' );
+					}
+				}
 				unset( $data['calls'] );
 				if ( null !== self::$browser && isset( $results[0]['data']['articles'] ) && 'failed' !== $data['status'] ) {
 					foreach ( $check as $post_id => $_ ) {
@@ -347,7 +350,7 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 			$keys = array( 'call:' . hash( 'sha256', $id ) );
 			if ( in_array( $call['name'] ?? null, array( 'list_posts', 'list_taxonomy_terms' ), true ) ) {
-				$daily = null !== self::$browser && 'markdown.v3' === ( $state['reader'] ?? null ) && self::catalog_available();
+				$daily = null !== self::$browser && in_array( $state['reader'] ?? null, array( 'markdown.v3', 'markdown.v4' ), true ) && self::catalog_available();
 				if ( ( ! $daily && ! self::offline_reader() )
 					|| 'development' !== wp_get_environment_type() || isset( $state['seen']['recent'] ) ) { return false; }
 				if ( 'list_taxonomy_terms' === $call['name'] ) {
@@ -475,7 +478,7 @@ final class Npcink_Cloud_Managed_Agent {
 		if ( ! self::can_list_recent_posts() || ! is_callable( $notice ) ) { return false; }
 		$action = $notice();
 		$proof = self::$request?->get_json_params()['ask_notice'] ?? null;
-		return is_string( $action ) && '' !== $action && is_string( $proof ) && wp_verify_nonce( $proof, $action ) && self::catalog_available();
+		return is_string( $action ) && str_starts_with( $action, 'npcink_ask:direct:delivery5:usage-v7:' ) && is_string( $proof ) && wp_verify_nonce( $proof, $action ) && self::catalog_available();
 	}
 
 	private static function catalog_available(): bool {

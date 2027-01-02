@@ -62,7 +62,7 @@ final class RecentFixture {
 		foreach ( $args['post_ids'] as $id ) {
 			$items[] = array( 'post_id' => $id, 'summary' => 'PRIVATE', 'check_statuses' => array(
 				'excerpt' => 3 === $id ? 'pass' : 'warning', 'featured_media' => 1 === $id ? 'warning' : 'pass',
-				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => in_array( $scenario, array( 'recent-daily', 'recent-daily-window' ), true ) ? 'pass' : 'warning' )[ $id ],
+				'categories' => array( 3 => 'pass', 1 => 'fail', 2 => in_array( $scenario, array( 'recent-daily', 'recent-daily-window', 'recent-daily-window-read', 'recent-daily-window-decline' ), true ) ? 'pass' : 'warning' )[ $id ],
 			) );
 		}
 		return array( 'success' => true, 'data' => array( 'total' => count( $items ), 'items' => $items ) );
