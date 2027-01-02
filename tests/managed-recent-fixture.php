@@ -8,7 +8,7 @@ function rest_validate_value_from_schema( $value, $rule, $key ) { return true; }
 function wp_has_ability( $name ) { return isset( $GLOBALS['recent_registry'][ $name ] ); }
 function wp_get_ability( $name ) { return $GLOBALS['recent_registry'][ $name ] ?? null; }
 final class RecentFixture {
-	public static function instance() { return new self( 'owner' ); }
+	public static function instance() { return ! empty( $GLOBALS['old_owner'] ) ? new stdClass() : new self( 'owner' ); }
 	public function owns_read( $name, $ability ) { return wp_get_ability( $name ) === $ability; }
 	public function __construct( private string $name ) {}
 	public function get_name() { return $this->name; }
@@ -58,6 +58,9 @@ if ( str_starts_with( $scenario, 'recent-daily' ) ) {
 	$request = new RecentRequest();
 	Npcink_Cloud_Managed_Agent::browser_request( null, $request, '', array( 'callback' => array( $request, 'smart_ask' ) ) );
 	recent_assert( Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Available for the current notice' );
+	$old_owner = true;
+	recent_assert( ! Npcink_Cloud_Managed_Agent::can_list_recent_posts(), 'Older Toolkit has registrations but cannot prove ownership' );
+	$old_owner = false;
 	$bulk = 'npcink-abilities-toolkit/get-bulk-publishing-checklist';
 	$held = $recent_registry[ $bulk ];
 	unset( $recent_registry[ $bulk ] );

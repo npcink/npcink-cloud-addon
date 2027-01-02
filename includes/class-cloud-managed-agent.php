@@ -409,6 +409,7 @@ final class Npcink_Cloud_Managed_Agent {
 	/** Same-request list and preflight: references never leave Toolkit or become body grants. */
 	private static function recent_available(): bool {
 		return is_callable( array( 'Npcink_Abilities_Toolkit\Plugin', 'instance' ) )
+			&& is_callable( array( \Npcink_Abilities_Toolkit\Plugin::instance(), 'owns_read' ) )
 			&& function_exists( 'wp_has_ability' ) && wp_has_ability( 'npcink-abilities-toolkit/list-posts' )
 			&& wp_has_ability( 'npcink-abilities-toolkit/get-article-publish-preflight-context' )
 			&& wp_has_ability( 'npcink-abilities-toolkit/get-bulk-publishing-checklist' )
