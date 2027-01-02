@@ -352,3 +352,9 @@ Toolkit batch preflight requires the synthetic `development` environment. Use th
 Supersedes offline-only catalog access for the existing development Smart Ask browser session after current Toolbox content notice proof and Toolkit readiness. Persist `markdown.v3` at start, never upgrade a poll. Recheck the actor, sharing, registration and taxonomy permissions before catalog access and submission. Prior profiles and receipts remain unchanged. Roll back new starts before reverting Cloud; drain tasks and do not retry unknown submissions.
 
 Local checks with Toolbox `c3b80916`: PHP harness (default and browser), PHPStan and Cloud recent fixtures passed. After start, receipt-only polls continue the bound task without enabling new catalog starts. Revocation stops further reads. Simulated transport only; live supplier negotiation and site installation remain unverified.
+
+## 智能问答：列表选读与组合限制（变更前归档）
+
+基线 Cloud 95ef496f6、Addon 97a8b4a、Toolbox 8fbe5fe9。日常问答经 usage-v6、Addon 任务预约、Cloud markdown.v3 和智谱适配器，只接受检索命中后的正文。119 原题「接下来写什么」在列表、分类、标签、检索后，第五次读被总次数拒绝；「最近发布的文章」在列表、检索后读被范围拒绝（未保存请求 ID）。两次均 503，不能据此推断具体文章。
+
+计划新告知 v7 绑定 v4：保留各工具限额和单批上限，取消重复的累计四次限制。仅本任务已核列表或绑定检索可提供候选；仍由 Toolkit 提供事实，Addon 复核公开性、权限和版本。只允许一次无数据的范围反馈，不放行撤权、未知投递或预算失败。旧任务不升级，保留回执。验证第五次读、免检索选读、越界与重复、撤权和不完整不签收，再复测原题。未验证不视为上线。异常时停新起、保存在途至终态后回退上述版本；仅有新失败证据再调整限制。
