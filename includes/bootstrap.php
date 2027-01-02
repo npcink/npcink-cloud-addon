@@ -37,6 +37,7 @@ require_once __DIR__ . '/class-cloud-site-knowledge-change-bridge.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-runtime-bridge.php';
 require_once __DIR__ . '/class-cloud-native-media-transport.php';
 require_once __DIR__ . '/Native_Article_Search.php';
+require_once __DIR__ . '/Native_Media_Search.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-projection.php';
 require_once __DIR__ . '/class-cloud-site-knowledge-admin-actions.php';
 require_once __DIR__ . '/class-cloud-addon-localization.php';
@@ -759,7 +760,6 @@ if ( ! function_exists( 'npcink_cloud_addon_bootstrap' ) ) {
 		$pilot      = in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		if ( ! class_exists( 'Npcink_Toolbox\Native_Media_Search', false )
 			&& ( $production || ( $pilot && defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT ) ) ) {
-			require_once __DIR__ . '/Native_Media_Search.php';
 			( new \Npcink_Cloud_Addon\Search\Native_Media_Search() )->register_hooks();
 		}
 		if ( ! class_exists( 'Npcink_Toolbox\Native_Article_Search', false )

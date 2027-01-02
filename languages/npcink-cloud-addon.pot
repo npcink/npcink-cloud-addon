@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-02T09:35:25+00:00\n"
+"POT-Creation-Date: 2027-01-02T13:47:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: npcink-cloud-addon\n"
@@ -39,22 +39,22 @@ msgstr ""
 msgid "https://cloud.npc.ink/"
 msgstr ""
 
-#: includes/bootstrap.php:186
-#: includes/bootstrap.php:216
-#: includes/bootstrap.php:299
-#: includes/bootstrap.php:330
-#: includes/bootstrap.php:361
-#: includes/bootstrap.php:384
-#: includes/bootstrap.php:400
-#: includes/bootstrap.php:422
-#: includes/bootstrap.php:509
-#: includes/bootstrap.php:533
-#: includes/bootstrap.php:541
-#: includes/bootstrap.php:549
-#: includes/bootstrap.php:557
-#: includes/bootstrap.php:565
-#: includes/bootstrap.php:581
-#: includes/bootstrap.php:589
+#: includes/bootstrap.php:187
+#: includes/bootstrap.php:217
+#: includes/bootstrap.php:300
+#: includes/bootstrap.php:331
+#: includes/bootstrap.php:362
+#: includes/bootstrap.php:385
+#: includes/bootstrap.php:401
+#: includes/bootstrap.php:423
+#: includes/bootstrap.php:510
+#: includes/bootstrap.php:534
+#: includes/bootstrap.php:542
+#: includes/bootstrap.php:550
+#: includes/bootstrap.php:558
+#: includes/bootstrap.php:566
+#: includes/bootstrap.php:582
+#: includes/bootstrap.php:590
 #: includes/class-cloud-runtime-client-factory.php:33
 #: includes/class-cloud-runtime-client.php:891
 #: includes/class-cloud-runtime-client.php:1009
@@ -62,23 +62,23 @@ msgstr ""
 msgid "Npcink Cloud is not configured."
 msgstr ""
 
-#: includes/bootstrap.php:461
+#: includes/bootstrap.php:462
 msgid "Toolbox runtime payload exceeds the bounded size limit."
 msgstr ""
 
-#: includes/bootstrap.php:475
+#: includes/bootstrap.php:476
 msgid "Toolbox runtime payload contains fields outside its fixed contract."
 msgstr ""
 
-#: includes/bootstrap.php:483
+#: includes/bootstrap.php:484
 msgid "Toolbox runtime limits exceed the fixed connector policy."
 msgstr ""
 
-#: includes/bootstrap.php:505
+#: includes/bootstrap.php:506
 msgid "Toolbox content support requires its fixed runtime contract."
 msgstr ""
 
-#: includes/bootstrap.php:529
+#: includes/bootstrap.php:530
 msgid "Toolbox site helpers require their fixed runtime contract."
 msgstr ""
 
@@ -2525,7 +2525,7 @@ msgstr ""
 
 #: includes/Native_Article_Search.php:70
 #: includes/Native_Media_Search.php:73
-#: includes/Native_Media_Search.php:134
+#: includes/Native_Media_Search.php:167
 msgid "Description search is unavailable. Try again later or use keyword search."
 msgstr ""
 

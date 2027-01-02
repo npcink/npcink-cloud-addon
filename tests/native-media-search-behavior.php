@@ -8,6 +8,11 @@ namespace Npcink_Cloud_Addon\Search {
 namespace {
 function __( $s, $domain ) { return $s; }
 define( 'ABSPATH', __DIR__ );
+class WP_Error {
+	public function __construct( public $code, $message, private $data ) {}
+	public function get_error_data() { return $this->data; }
+}
+function wp_get_environment_type() { return $GLOBALS['env'] ?? 'production'; }
 require_once __DIR__ . '/../includes/Native_Media_Search.php';
 class Npcink_Cloud_Native_Media_Transport {
 	public static function managed() { return ! empty( $GLOBALS['managed'] ); }
@@ -49,6 +54,23 @@ $deny = array();
 $ids = array( 7 );
 $posts[7] = (object) array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 0, 'post_password' => '', 'post_title' => '<b>snow</b>' );
 $rows = array( 7 );
+$reader = new Npcink_Cloud_Addon\Search\Native_Media_Search();
+$env = 'development';
+if ( ! ( $reader->description_ids( 'snow' ) instanceof WP_Error ) || $calls ) { throw new LogicException( 'Unpaired pilot' ); }
+$env = 'production';
+if ( $rows !== $reader->description_ids( 'snow' ) || 1 !== $calls || ! $reader->can_return( $rows ) ) { throw new LogicException( 'Shared reader' ); }
+$managed = true;
+$eligible = array();
+if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Withdrawn managed use' ); }
+$eligible = $rows;
+$failed = true;
+if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Unknown managed use' ); }
+$failed = false;
+if ( ! $reader->can_return( $rows ) || 1 !== $calls ) { throw new LogicException( 'Managed use check must stay local' ); }
+$managed = false;
+$deny = array( 'edit_post', 7 );
+if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Stale permission' ); }
+$deny = array();
 foreach ( array( '', array(), '  ', 'pk-abcdefghijklmno', 'bearer abcdefghijklmnop', str_repeat( 'q', 201 ) ) as $bad ) {
 	$_POST['query'] = $bad;
 	verify_media( 422, null, 0 );

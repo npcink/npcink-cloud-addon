@@ -59,3 +59,15 @@ Addon 现在持有两套列表钩子和 `Npcink_Cloud_Addon\Search\Native_Articl
 授权清单比对成功且本地写入确认后，单个模型请求仍待确认不应阻止后续历史发现；该请求仍须保留阻塞标记，不得因此重试、计作完成或放宽预算。旧公开媒体的自动撤回见[独立撤回边界](site-knowledge-full-index-delivery.md#trusted-cli-step-for-pending-media-withdrawals)。
 
 宿主丢失轮换响应时，可用 `recovery_ids` 补查已知的窗口外 ID。只允许最多 100 个唯一正整数（最大 2147483647），连续下标从 0 开始。顺序为原授权、补查、普通发现；补查不改变游标和容量。返回原序列供宿主核对，缺失或不一致即停止。补查项要核对数据库，合格却无法取指纹或容纳时整轮失败。补查不授予权限，不能用 `eligible()` 的单次结果证明可撤回。
+
+## 编辑器复用原生检索（实施前决策）
+
+基线 Addon c5d901c / Toolbox 2adfb4f7。原生媒体库经 Native_Media_Search → Native_Media_Transport 检索并复核文件和可见性；编辑器另走通用 media_library_search，远程文本后端可能拒绝。提取同一只读 ID 查询，保留管理、上传、逐附件、连接与范围授权，生产 REST 不应依赖 admin 页面加载。试点仍按原开关，不复用 AJAX nonce 为其他入口授权。无新索引、重试、写入或计费。测敏感输入、权限变化、一次请求、空结果和异常；回退先停用编辑器调用，再还原本基线。仅有新的检索范围阻塞再拆分。
+
+### 本地候选（归档 a742689，尚未切换编辑器）
+
+原生 AJAX 和可直接调用的 description_ids 共用筛查、一次 Transport::search 及结果复核；can_return 供组装候选后复核访问权。只在原有环境和授权下运行。离线 AJAX 48 例、列表 12 例及读取、撤权、未配对零请求检查通过。未验证实站或真实计费。Toolbox 2adfb4f7 的 image-candidates 要求 edit_posts，角色测试含作者和编辑，原生读取另需 manage_options 和 upload_files。未获角色范围决定前不接管编辑器，不放开托管调用，也不更改原生列表授权。
+
+### 编辑器调用方已切换（本地，替代上段待定项）
+
+Toolbox `42a06426` 已复用本仓 `eab0ba7` 的读取接口。只向具备 manage_options 和 upload_files 的管理员提供本站描述找图，仍须站点许可及逐对象复核；未增加角色设置或变更原生列表权限。跨仓模拟传输验证非管理员零检索、单次命中及读证据中途撤权不返回候选。尚未合并、实站验收或验证真实计费。
