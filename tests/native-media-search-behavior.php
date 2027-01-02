@@ -59,6 +59,15 @@ $env = 'development';
 if ( ! ( $reader->description_ids( 'snow' ) instanceof WP_Error ) || $calls ) { throw new LogicException( 'Unpaired pilot' ); }
 $env = 'production';
 if ( $rows !== $reader->description_ids( 'snow' ) || 1 !== $calls || ! $reader->can_return( $rows ) ) { throw new LogicException( 'Shared reader' ); }
+$managed = true;
+$eligible = array();
+if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Withdrawn managed use' ); }
+$eligible = $rows;
+$failed = true;
+if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Unknown managed use' ); }
+$failed = false;
+if ( ! $reader->can_return( $rows ) || 1 !== $calls ) { throw new LogicException( 'Managed use check must stay local' ); }
+$managed = false;
 $deny = array( 'edit_post', 7 );
 if ( $reader->can_return( $rows ) ) { throw new LogicException( 'Stale permission' ); }
 $deny = array();

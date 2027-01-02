@@ -102,6 +102,11 @@ final class Native_Media_Search {
 				return false;
 			}
 		}
+		if ( $this->managed_search() ) {
+			$failed  = false;
+			$visible = Transport::managed_list_ids( $ids, $failed );
+			return ! $failed && $visible === $ids && $this->allowed();
+		}
 		return true;
 	}
 
