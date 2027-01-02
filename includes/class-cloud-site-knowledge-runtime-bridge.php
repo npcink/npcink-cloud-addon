@@ -710,12 +710,18 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 				&& self::ALLOWED_CONTRACTS[ $ability_name ] === $contract_version;
 		}
 
+		/** Validate a status receipt without exposing the delivery manifest or authorizing a write. */
+		public static function matches_media_delivery( array $result ): bool {
+			return null !== self::media_grant( $result );
+		}
+
 		private static function media_grant( array $result ): ?array {
 			$grant = $result['media_delivery'] ?? null;
 			return in_array( wp_get_environment_type(), array( 'production', 'development' ), true )
 				&& 'site_knowledge_status.v1' === ( $result['contract_version'] ?? null )
 				&& is_array( $grant ) && wp_get_environment_type() === ( $grant['environment'] ?? null )
-				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === ( $grant['site_id'] ?? null )
+				&& is_string( $grant['site_id'] ?? null ) && '' !== $grant['site_id']
+				&& Npcink_Cloud_Addon_Settings::get_settings()['site_id'] === $grant['site_id']
 				&& is_bool( $grant['enabled'] ?? null ) && is_bool( $grant['native_search'] ?? null )
 				&& is_string( $grant['generation'] ?? null ) && preg_match( '/^[a-f0-9]{32}$/D', $grant['generation'] ) ? $grant : null;
 		}

@@ -80,3 +80,5 @@ Addon `caa1736` selects the latest 1,001 published posts/pages in `local_public_
 119 的同组 9 ID 状态已通过 Cloud #1725 返回 200，但 Toolbox `8fbe5fe9` 的 `Provider_Site_Knowledge_Service` 只接受 production，丢弃合法开发回执，且未校验站点。Addon `97a8b4a` 的 `media_grant` 已校验本机环境、绑定站点、契约、代际和布尔标志。计划只暴露布尔判定，Toolbox 删除重复判断；不传出清单，不把匹配当用户授权。客户站直连正式 Cloud，无 119 依赖。Cloud 的账户、环境、代际和预算校验不变。
 
 验证同环境两种回执、跨站/跨环境、旧 Addon、异常与空列表、在途续跑及重复收费风险。无托管字段的原有读取保留；字段异常或判定不可用必须按未知处理，不授权识别。先更新 Addon 再更新 Toolbox，回退相反；只有正式契约变化或真实失败才重开。不得以重放、篡改环境或启动识别验证。
+
+配对验证：Addon `matches_media_delivery()` 只返回原 `media_grant` 判定，Toolbox 对显式 null 及缺少校验器均拒绝。真实两插件 PHP 测试使用模拟回执：开发空列表可读、生产同指纹命中一次，错误站点、环境不符和异常零上传零识别；后台在途续查不重投。非生产实测。
