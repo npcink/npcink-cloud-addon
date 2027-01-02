@@ -174,29 +174,35 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			return $cached;
 		}
 
-		private static function read_coverage( array $post_ids ) {
-			return self::dispatch_runtime(
-				array(
-					'ability_name' => 'npcink-cloud/site-knowledge-status',
-					'contract_version' => 'site_knowledge_status.v1',
-					'execution_pattern' => 'inline',
-					'input' => array(
-						'contract_version' => 'site_knowledge_status.v1',
-						'include_coverage' => true,
-						'post_ids' => $post_ids,
-						'write_posture' => 'suggestion_only',
-						'direct_wordpress_write' => false,
-					),
-					'data_classification' => 'public_site_content',
-					'storage_mode' => 'result_only',
-					'retention_ttl' => DAY_IN_SECONDS,
-					'timeout_seconds' => 20,
-					'retry_max' => 0,
-					'policy' => array( 'allow_fallback' => true ),
-				),
-				'npcink-cloud/site-knowledge-status',
-				'site_knowledge_status.v1'
+		/** Build only a read envelope. Callers retain consent, intent and output authorization. */
+		public static function read_payload( string $ability, array $input ): array {
+			if ( ! in_array( $ability, array( 'npcink-cloud/site-knowledge-search', 'npcink-cloud/site-knowledge-status' ), true ) ) {
+				throw new InvalidArgumentException( 'Expected a Site Knowledge read.' );
+			}
+			$contract = self::ALLOWED_CONTRACTS[ $ability ];
+			return array(
+				'ability_name'        => $ability,
+				'contract_version'    => $contract,
+				'execution_pattern'   => 'inline',
+				'input'               => array(
+					'contract_version'       => $contract,
+					'write_posture'          => 'suggestion_only',
+					'direct_wordpress_write' => false,
+				) + $input,
+				'data_classification' => 'public_site_content',
+				'storage_mode'        => 'result_only',
+				'retention_ttl'       => 86400,
+				'timeout_seconds'     => 20,
+				'retry_max'           => 0,
+				'policy'              => array( 'allow_fallback' => 'site_knowledge_status.v1' === $contract ),
 			);
+		}
+
+		private static function read_coverage( array $post_ids ) {
+			return self::dispatch_runtime( self::read_payload(
+				'npcink-cloud/site-knowledge-status',
+				array( 'include_coverage' => true, 'post_ids' => $post_ids )
+			) );
 		}
 
 		/** Check the exact manual selection. Never cache a tail page as the site summary. */
@@ -260,10 +266,12 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 			}
 
 			$article_generation = (string) get_option( 'npcink_cloud_native_article_capture', '' );
-			$post_id_selection = self::local_public_post_ids();
-			$post_ids = $post_id_selection['post_ids'];
-			$result = null;
 			try {
+				$post_id_selection = self::local_public_post_ids();
+				if ( null === $post_id_selection ) {
+					return self::unavailable_status_summary( 'unavailable' );
+				}
+				$post_ids = $post_id_selection['post_ids'];
 				$result = self::read_coverage( $post_ids );
 			} finally {
 				delete_option( $lock_key );
@@ -506,17 +514,20 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		/**
 		 * Selects the most recently modified public posts/pages for Cloud comparison.
 		 *
-		 * @return array{post_ids:array<int,int>,has_more:bool}
+		 * @return array{post_ids:array<int,int>,has_more:bool}|null Null on local read failure. No transport authorization.
 		 */
-		private static function local_public_post_ids(): array {
+		public static function local_public_post_ids(): ?array {
+			global $wpdb;
 			if ( ! function_exists( 'get_posts' ) ) {
-				return array( 'post_ids' => array(), 'has_more' => false );
+				return null;
 			}
 
 			$post_ids = get_posts(
 				array(
 					'post_type' => array( 'post', 'page' ),
 					'post_status' => 'publish',
+					'has_password' => false,
+					'cache_results' => false,
 					'posts_per_page' => self::MAX_STATUS_POST_IDS + 1,
 					'orderby' => 'modified',
 					'order' => 'DESC',
@@ -524,7 +535,17 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 					'no_found_rows' => true,
 				)
 			);
-			$post_ids = is_array( $post_ids ) ? array_values( array_unique( array_filter( array_map( 'absint', $post_ids ) ) ) ) : array();
+			if ( ! empty( $wpdb->last_error ) || ! is_array( $post_ids ) || count( $post_ids ) > self::MAX_STATUS_POST_IDS + 1 ) {
+				return null;
+			}
+			foreach ( $post_ids as $id ) {
+				if ( ! is_int( $id ) || $id <= 0 ) {
+					return null;
+				}
+			}
+			if ( count( array_unique( $post_ids ) ) !== count( $post_ids ) ) {
+				return null;
+			}
 
 			return array(
 				'post_ids' => array_slice( $post_ids, 0, self::MAX_STATUS_POST_IDS ),
@@ -540,6 +561,7 @@ if ( ! class_exists( 'Npcink_Cloud_Site_Knowledge_Runtime_Bridge' ) ) {
 		 */
 		private static function is_public_article( $post ): bool {
 			return is_object( $post )
+				&& '' === ( $post->post_password ?? '' )
 				&& 'publish' === sanitize_key( (string) ( $post->post_status ?? '' ) )
 				&& in_array( sanitize_key( (string) ( $post->post_type ?? '' ) ), array( 'post', 'page' ), true );
 		}

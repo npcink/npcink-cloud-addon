@@ -339,6 +339,7 @@ $GLOBALS['wpdb'] = null;
 Npcink_Cloud_Site_Knowledge_Change_Bridge::buffer_recent_public_content();
 $GLOBALS['wpdb'] = $reconcile_wpdb;
 $reconcile_wpdb->fail_read = false;
+$reconcile_wpdb->last_error = ''; // End this injected failure; the get_posts fixture does not use wpdb.
 maca_assert(
 	$reconcile_cursor === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::RECONCILIATION_OPTION )
 	&& false === get_option( Npcink_Cloud_Site_Knowledge_Change_Bridge::BUFFER_OPTION, false )
