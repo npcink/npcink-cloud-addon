@@ -163,17 +163,17 @@ foreach ( array(
 			maca_assert( is_array( $normalized ) && ! array_key_exists( 'profile_id', $normalized ), 'Standard text leaves implicit profile selection to Cloud.' );
 			continue;
 		}
-		$expected = '' === trim( (string) $provided_profile ) ? 'text.ai' : $provided_profile;
+		$expected = '' === trim( (string) $provided_profile ) ? 'cloud.text-runtime' : $provided_profile;
 		maca_assert( ! is_wp_error( $normalized ) && 'text' === $normalized['execution_kind'] && $expected === $normalized['profile_id'], $profile_task . ' defaults only missing or blank profiles: ' . json_encode( $options ) );
 	}
 }
 
 $media_scene = array( 'source_artifact_id' => 'art_' . str_repeat( 'a', 32 ), 'prompt' => 'Describe the subject.' );
 foreach ( array(
-	'alt_text_suggest' => array( 'vision.ai', 'vision' ),
+	'alt_text_suggest' => array( 'cloud.vision-runtime', 'vision' ),
 	'image_editing'    => array( 'wp-ai.image-editing', 'image_generation' ),
 ) as $media_task => $media_contract ) {
-	foreach ( array( null, '', " \t\n", $media_contract[0], 'text.balanced', 'text.ai', 'custom.media' ) as $provided_profile ) {
+	foreach ( array( null, '', " \t\n", $media_contract[0], 'text.balanced', 'cloud.text-runtime', 'custom.media' ) as $provided_profile ) {
 		$options = null === $provided_profile ? array() : array( 'profile_id' => $provided_profile );
 		$expected = '' === trim( (string) $provided_profile ) ? $media_contract[0] : $provided_profile;
 		$normalized = Npcink_Cloud_Runtime_Request_Guards::normalize_wordpress_ai_connector_request(

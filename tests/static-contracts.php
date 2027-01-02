@@ -1048,7 +1048,7 @@ maca_assert(
 	&& false !== strpos( $runtime_client, 'normalize_image_context_evidence_request' )
 	&& false !== strpos( $runtime_client, 'normalize_image_context_evidence_response' )
 	&& false !== strpos( $runtime_client, "'ability_name'        => 'npcink-cloud/image-context-evidence'" )
-	&& false !== strpos( $runtime_client, "'profile_id'          => 'vision.ai'" )
+	&& false !== strpos( $runtime_client, "'profile_id'          => 'cloud.vision-runtime'" )
 	&& false !== strpos( $runtime_client, "'execution_kind'      => 'image_context_evidence'" )
 	&& false !== strpos( $runtime_guards, "'expected_response_contract' => 'image_context_evidence.v1'" )
 	&& false !== strpos( $runtime_guards, "'no_local_model'             => true" )
