@@ -171,12 +171,18 @@ final class Npcink_Cloud_Managed_Agent {
 					return new WP_Error( 'managed_agent_denied', '', array( 'not_started' => true ) );
 				}
 				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );
+				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
+				if ( ( null !== self::$browser || ( null === $grant && 'cli' === PHP_SAPI && 'local' === wp_get_environment_type() ) )
+					&& is_callable( $supports ) && $supports() ) {
+					$state['reader'] = 'markdown.v1';
+				}
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
 				}
 			} elseif ( 'poll' !== $action || ( $state['grant'] ?? null ) !== $grant || ( $state['actor'] ?? null ) !== $actor ) {
 				return new WP_Error( 'managed_agent_session' );
 			}
+			if ( 'start' === $action && isset( $state['reader'] ) ) { $request['reader'] = $state['reader']; }
 			$request['actor'] = $actor;
 			$data = self::exchange( $send, $request );
 			if ( is_wp_error( $data ) || 'waiting' !== $data['status'] ) {
@@ -192,13 +198,18 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( self::actor() !== $actor ) {
 					return new WP_Error( 'managed_agent_denied' );
 				}
-				$result = 'search_articles' === $call['name']
-					? self::search( $call['input']['query'], $actor, $call['search_key'] )
-					: self::articles( $call['input']['ids'], $actor );
+				$result = match ( $call['name'] ) {
+					'search_articles' => self::search( $call['input']['query'], $actor, $call['search_key'] ),
+					'list_recent_posts' => self::recent_posts( $call['input']['limit'], $actor ),
+					'get_article' => array_key_exists( 'offset', $call['input'] )
+						? self::pages( $call['input'], $actor, $state )
+						: self::articles( $call['input']['ids'], $actor ),
+					default => null,
+				};
 				if ( null === $result ) {
 					return new WP_Error( 'managed_agent_tool_unavailable' );
 				}
-				foreach ( $result['matches'] ?? $result['articles'] as $row ) {
+				foreach ( $result['matches'] ?? $result['posts'] ?? $result['articles'] as $row ) {
 					$check[ $row['id'] ] = true;
 				}
 				$entry = array( 'id' => $call['id'] );
@@ -213,7 +224,10 @@ final class Npcink_Cloud_Managed_Agent {
 					return new WP_Error( 'managed_agent_denied' );
 				}
 			}
-			if ( array_diff_key( $check, $state['hits'] ) ) {
+			if ( isset( $results[0]['data']['articles'][0]['offset'] ) && ! set_transient( $key, $state, 900 ) ) {
+				return new WP_Error( 'managed_agent_storage' );
+			}
+			if ( isset( $results[0]['data']['matches'] ) && array_diff_key( $check, $state['hits'] ) ) {
 				$state['hits'] += $check;
 				if ( ! set_transient( $key, $state, 900 ) ) {
 					return new WP_Error( 'managed_agent_storage' );
@@ -319,7 +333,7 @@ final class Npcink_Cloud_Managed_Agent {
 		foreach ( $calls as $call ) {
 			$id = $call['id'] ?? null;
 			$input = $call['input'] ?? null;
-			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || 1 !== count( $input )
+			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || ( 'get_article' === ( $call['name'] ?? null ) && array_key_exists( 'offset', $input ) ? 2 : 1 ) !== count( $input )
 				|| ( 'search_articles' === ( $call['name'] ?? null ) ? 4 : 3 ) !== count( $call ) ) {
 				return false;
 			}
@@ -333,14 +347,36 @@ final class Npcink_Cloud_Managed_Agent {
 					|| ! preg_match( '/\Amanaged-search-[a-f0-9]{32}\z/', $call['search_key'] ) ) {
 					return false;
 				}
+			} elseif ( 'list_recent_posts' === ( $call['name'] ?? null ) ) {
+				// No browser, network grant or prior calls in the isolated CLI replay.
+				$limit = $input['limit'] ?? null;
+				if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+					|| 'development' !== wp_get_environment_type() || $state['seen'] || ! is_int( $limit ) || $limit < 1 || $limit > 5 ) {
+					return false;
+				}
 			} elseif ( 'get_article' === ( $call['name'] ?? null ) ) {
 				$ids = $input['ids'] ?? null;
 				if ( ! is_array( $ids ) || ! $ids || count( $ids ) > 3 || array_values( $ids ) !== $ids ) {
 					return false;
 				}
+				$offset = 0;
+				if ( isset( $state['reader'] ) !== array_key_exists( 'offset', $input ) ) { return false; }
+				if ( array_key_exists( 'offset', $input ) ) {
+					$offset = $input['offset'];
+					if ( ( null === self::$browser && ( 'cli' !== PHP_SAPI || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) || 'local' !== wp_get_environment_type() ) )
+						|| ! is_int( $offset ) || $offset < 0 ) {
+						return false;
+					}
+					if ( $offset ) {
+						if ( 1 !== count( $ids ) || ! is_int( $ids[0] ) || ( $state['pages'][ $ids[0] ]['next'] ?? null ) !== $offset
+							|| ( $state['continuations'] ?? 0 ) >= 2 ) { return false; }
+						$state['continuations'] = ( $state['continuations'] ?? 0 ) + 1;
+						unset( $state['pages'][ $ids[0] ]['next'] );
+					}
+				}
 				// A previous batch reserves the whole read, including unconfirmed results.
 				foreach ( array_keys( $state['seen'] ) as $marker ) {
-					if ( str_starts_with( $marker, 'post:' ) ) {
+					if ( ! $offset && str_starts_with( $marker, 'post:' ) ) {
 						return false;
 					}
 				}
@@ -348,7 +384,7 @@ final class Npcink_Cloud_Managed_Agent {
 					if ( ! is_int( $post_id ) || ! isset( $state['hits'][ $post_id ] ) ) {
 						return false;
 					}
-					$keys[] = 'post:' . $post_id;
+					$keys[] = $offset ? 'page:' . $post_id . ':' . $offset : 'post:' . $post_id;
 				}
 			} else {
 				return false;
@@ -361,6 +397,54 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 		}
 		return true;
+	}
+
+	/** Same-request list and preflight: references never leave Toolkit or become body grants. */
+	private static function recent_posts( int $limit, string $actor ): ?array {
+		$projection = 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection';
+		$plugin = 'Npcink_Abilities_Toolkit\Plugin';
+		$name = 'npcink-abilities-toolkit/list-posts';
+		$single = 'npcink-abilities-toolkit/get-article-publish-preflight-context';
+		if ( ! is_callable( array( $projection, 'project_batch' ) ) || ! is_callable( array( $plugin, 'instance' ) )
+			|| ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $name ) || ! wp_has_ability( $single ) ) {
+			return null;
+		}
+		$list = wp_get_ability( $name );
+		$check = wp_get_ability( $single );
+		$guard = static fn() => self::actor() === $actor && 'development' === wp_get_environment_type();
+		$view = $projection::with_public_text( $guard );
+		$args = array( 'post_type' => 'post', 'per_page' => $limit, 'orderby' => 'date', 'order' => 'DESC' );
+		$input = $view->prepare( $name, $args );
+		$allowed = static fn() => $list && $check && $input && $list === wp_get_ability( $name )
+			&& $plugin::instance()->owns_read( $name, $list ) && $list->validate_input( $input ) === true
+			&& $list->check_permissions( $input ) === true && $guard();
+		if ( ! $allowed() ) { return null; }
+		$raw = $list->execute( $input );
+		if ( ! is_array( $raw ) || ! $allowed() ) { return null; }
+		$page = $view->project( $name, $args, $raw );
+		$items = $page['items'] ?? null;
+		if ( ! is_array( $items ) || count( $items ) !== min( $limit, $page['total'] ) || count( $items ) !== count( $raw['items'] ) ) { return null; }
+		if ( ! $items ) { return array( 'posts' => array() ); }
+		$refs = array( 'references' => implode( ',', array_column( $items, 'reference' ) ) );
+		$batch = $view->prepare_batch( $check, $refs );
+		if ( ! $batch || ! $guard() ) { return null; }
+		$result = $batch['bulk']->execute( $batch['input'] );
+		if ( ! is_array( $result ) || ! $allowed() || $view->prepare_batch( $check, $refs ) !== $batch || ! $guard() ) { return null; }
+		$rows = $projection::project_batch( $batch, $result )['items'] ?? null;
+		if ( ! is_array( $rows ) || count( $rows ) !== count( $items ) ) { return null; }
+		$posts = array();
+		foreach ( $rows as $i => $row ) {
+			$title = trim( wp_strip_all_tags( $items[ $i ]['title'] ) );
+			if ( '' === $title || preg_match( '/^.{1,300}$/usD', $title ) !== 1 ) { return null; }
+			$posts[] = array(
+				'id' => $batch['input']['post_ids'][ $i ],
+				'title' => $title,
+				'manual_excerpt' => $row['excerpt']['present'] ?? 'unknown',
+				'featured_media' => $row['featured_media']['assigned'] ?? 'unknown',
+				'categories' => $row['categories']['assigned'] ?? 'unknown',
+			);
+		}
+		return compact( 'posts' );
 	}
 
 	private static function visible( int $id ): ?WP_Post {
@@ -449,6 +533,32 @@ final class Npcink_Cloud_Managed_Agent {
 	}
 
 	private static ?string $reading = null;
+
+	private static function pages( array $input, string $actor, array &$state ): ?array {
+		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_markdown' );
+		if ( ! is_callable( $read ) ) { return null; }
+		$articles = array();
+		foreach ( $input['ids'] as $id ) {
+			if ( self::actor() !== $actor || ! self::visible( $id ) ) { return null; }
+			if ( null !== self::$browser ) {
+				self::$reading = add_query_arg( array( 'context' => 'view', '_fields' => 'id,content.rendered,content.protected' ), rest_url( 'wp/v2/posts/' . $id ) );
+			}
+			try {
+				$page = $read( $id, $input['offset'], $state['pages'][ $id ]['version'] ?? null );
+			} finally {
+				self::$reading = null;
+			}
+			if ( ! $page || self::actor() !== $actor ) { return null; }
+			$next = $page['next_offset'] ?? null;
+			$state['pages'][ $id ] = array( 'version' => $page['version'], 'next' => $next );
+			$articles[] = array(
+				'id' => $id, 'text' => $page['body'], 'truncated' => $page['truncated'],
+				'offset' => $page['body_offset'], 'next_offset' => $next ?? 0,
+				'links' => $page['links'], 'images' => $page['images'],
+			);
+		}
+		return array( 'articles' => $articles );
+	}
 
 	private static function articles( array $ids, string $actor ): ?array {
 		$read = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'public_article_text' );
