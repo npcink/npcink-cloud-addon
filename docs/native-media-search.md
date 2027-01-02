@@ -1,5 +1,13 @@
 # 后台媒体描述搜索：开发候选，默认关闭
 
+## 2027-01-02 原生描述搜索移交（变更前归档，取代旧归属，不是部署记录）
+
+基线 Addon `f706170`、Toolbox `c8b20236`。Toolbox #491、#501 的 Plugin 在文章列表和媒体库加载 Native_Article_Search、Native_Media_Search、Native_Search_List 和 native-description-search.js。文章组装请求交给 Addon runtime，媒体调用 Native_Media_Transport；Cloud 按原契约检索和计量。#538 后 Daily_Article_Access 复用 public_matches，Smart_Ask_Managed_Agent 在 REST 强制加载界面类，Addon managed-agent 又反向调用它。独立安装 Addon 因而不能完成本属 Cloud 的基础检索。
+
+本次批准把两个原生入口、筛查、结果和本地复核移到 Addon，Toolbox 只消费，不另建索引、调度、授权或计费。保留 WordPress 关键词、个人偏好、开发试点开关、独立文章/媒体同意、Agent 单次键与在途回执；不扩大公开读取、写入或模型范围。只迁移本功能，非通用工作台。内部配对升级，先 Addon 后 Toolbox；旧界面仍注册时不得重复接管。反向混装缺能力时停用相应入口，不回退付费。
+
+验证单装、共存、旧版混装、撤权、无匹配与故障、一次请求及回执。异常先停止新请求并核对回执，按上述版本先恢复 Toolbox 再恢复 Addon，不重放、不恢复撤销的许可。仅当独立安装或现有消费者有可复现阻塞时重审归属。
+
 `Npcink_Cloud_Native_Media_Transport` 仅允许 local/development、已验证站点、已启用知识交付、当前用户具有管理及媒体上传权限。`npcink_cloud_native_media_scope` 绑定 `lifecycle_scope()`，`items` 按附件 ID 指定 `source` 输入版本和 `sha256` 交付 JPEG 的摘要（[缩略图选择及旧授权兼容](media-inventory-scale.md)）。Cloud 另需匹配的独立媒体授权。无自动扩权，不因已有文章授权或管理员身份允许整库外发。手工试验许可只覆盖原清单。单独授权的开发机可按下文轮换清单，不改变普通站点默认行为。
 
 - 文章正文索引仍只允许公开且无密码的文章。图片索引不要求关联文章；关联公开内容须可公开查看且当前用户可读，关联标准文章草稿、待审核或定时发布须可读且可编辑。附件本身也必须可读、可编辑、状态为 inherit。
