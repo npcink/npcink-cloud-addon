@@ -319,3 +319,25 @@ Addon may show Cloud connection and service-status diagnostics, but it must not
 1:1 recreate the old Toolbox page or move Toolbox product workflows into this
 settings surface. Missing Cloud service contracts must be shown as not
 connected or Cloud-owned rather than simulated locally.
+
+### 2027-01-02 — Recent public posts, offline candidate
+
+At `9ca55fd`, semantic hits cannot establish recency or publication checks. The isolated CLI replay may project a date-ordered Toolkit list and one preflight batch in the same request. Only titles, IDs and three check states cross the fixture boundary. Do not treat listing as permission to read bodies, expose raw checks, inherit Workspace grants, or enable browser delivery. Preserve the existing search and receipt path. Verify withdrawal, missing fields, failures and duplicate calls before considering a paired rollout. Revert the candidate with its Cloud counterpart, never replay a pending submission.
+
+Local evidence: Cloud `tests/api/test_managed_recent.py` uses `tests/managed-agent-harness.php --shared` with Toolbox `6064444a`, Toolkit `0cb2374` and synthetic WordPress callbacks. One list and one batch for three articles, one list for empty results; no submission or retry on read error or visibility withdrawal. No site or provider was contacted. This does not prove browser routing or model selection.
+
+### 2027-01-02 | Bounded article replay
+
+The CLI fixture only (`local` mock environment, no browser or HTTP grant) extends `d03a32a` with `get_article(ids, offset)`. Reserve before reading. Retain only the local version and issued byte position per hit in the existing task transient, never the body or destinations. Recheck actor and visibility. A changed document, unavailable renderer or unconfirmed result must not cause automatic resubmission. Leave browser, legacy calls and charging unchanged. Revert with the paired Cloud replay after outstanding calls stop.
+
+The shared Markdown fixture loads parser and converter sources from a trusted `WP_REPLAY_ROOT`, not a site bootstrap. Synthetic success reads twice, changed content stops before the second submission and draft withdrawal prevents the second read. No live model or WordPress acceptance implied.
+
+### 2027-01-02 | Reader capability on the existing signed start
+
+Supersedes the replay-only scope above for the Markdown candidate, not recent posts. The authorized development browser bridge advertises `reader: markdown.v1` only when the installed Toolkit can render the projection. The UI cannot supply this field. Preserve the existing task profile and exact anonymous REST restriction on each read. Older installations and in-flight tasks retain the original input. Update Cloud first, then Toolkit and Addon; drain before reverting. Browser fixture checks capability, downgrade refusal and local-only version. Shared PHP and simulated daily dispatch cover delivery and withholding; no real provider acceptance. Pending independent review and coordinated deployment.
+
+### Recent article fields in the development bridge (candidate, 2027-01-02)
+
+Baseline #477 only permits the existing list and preflight projection offline. A browser with current sharing, notice, actor and all three Toolkit abilities may sign `markdown.v2` at start. Keep v1 for older installs and in-flight tasks. One latest-public list and one same-order batch, no body, URL, term names, private fields or links to unread posts. Reject failure, changed visibility or lost access; distinguish empty and unknown. No extra setting, credentials, routing or fee logic. Verify signed poll, revocation and delivery against simulated Cloud before coordinated rollout. Roll back the Addon declaration first, drain existing tasks, then revert Cloud.
+
+Local joint replay with Cloud `test_managed_recent.py`: `can_list_recent_posts()` is false outside the current request or without bulk support. Three public posts use one list and one batch. Empty lists skip the batch; lookup errors or loss of visibility never submit and do not reread. Unknown remains distinct from missing. Signed terminal replay charged once only for complete nonempty fields in the synthetic ledger. Browser routing, deployed ability registrations and real provider use are not established by the fixture.

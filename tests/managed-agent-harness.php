@@ -12,6 +12,11 @@ declare(strict_types=1);
 namespace Npcink_Abilities_Toolkit\Packages\Read_Definitions {
 	if ( '--shared' !== ( $argv[1] ?? '' ) ) {
 		final class Smart_Ask_Projection {
+			public static function supports_article_markdown(): bool { return ! empty( $GLOBALS['supports_reader'] ); }
+			public static function public_article_markdown( int $id, int $offset, ?string $version ): ?array {
+				$GLOBALS['reads'][] = $id;
+				return array( 'body' => '## Heading', 'body_offset' => $offset, 'version' => 'local-only', 'truncated' => false, 'links' => 1, 'images' => 0 );
+			}
 			public static function public_article_text( int $id ): ?string {
 				$GLOBALS['reads'][] = $id;
 				if ( ! empty( $GLOBALS['revoke'] ) ) { $GLOBALS['admin'] = false; }
@@ -69,7 +74,7 @@ namespace {
 				if ( rest_url( 'wp/v2/posts/' . $id ) !== strtok( $url, '?' ) ) { continue; }
 				$GLOBALS['reads'][] = $id;
 				return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array(
-					'id' => $id, 'content' => array( 'protected' => false, 'rendered' => '<p>' . $article['text'] . '</p>' ),
+					'id' => $id, 'content' => array( 'protected' => false, 'rendered' => ( $article['html'] ?? '<p>' . $article['text'] . '</p>' ) . ( 'markdown-change' === $GLOBALS['argv'][4] && count( $GLOBALS['reads'] ) > 1 ? 'changed' : '' ) ),
 				) ) );
 			}
 			throw new RuntimeException( 'Unexpected read' );
@@ -77,6 +82,7 @@ namespace {
 	}
 	final class WP_Post {
 		public string $post_type = 'post';
+		public string $post_date = "2027-01-01 00:00:00", $post_modified = "2027-01-01 00:00:00";
 		public string $post_status = 'publish';
 		public string $post_password = '';
 		public function __construct( public string $post_title ) {}
@@ -248,6 +254,8 @@ namespace {
 		);
 		$posts = array_map( static fn( $article ) => new WP_Post( $article['title'] ), $articles );
 	}
+	if ( $shared && str_starts_with( $argv[4] ?? '', 'recent' ) ) { require __DIR__ . '/managed-recent-fixture.php'; }
+	if ( $shared && str_starts_with( $argv[4] ?? '', 'markdown' ) ) { require __DIR__ . '/managed-markdown-fixture.php'; }
 	$stdio = $shared || '--stdio' === ( $argv[1] ?? '' );
 	$id = str_repeat( 'a', 32 );
 	$poll = array( 'task_id' => $id, 'action' => 'poll' );
@@ -337,12 +345,22 @@ namespace {
 		$refusal = array( 403, 'managed_agent.budget_exceeded' );
 		maca_assert( 'managed_agent_service_unavailable' === step( $poll )->get_error_code(), 'Never release on poll' );
 		unset( $refusal );
+		$supports_reader = true;
+		$posts[2]->post_status = 'publish';
+		$refusal = null;
+		$id = bin2hex( random_bytes( 16 ) );
+		$running['task_id'] = $poll['task_id'] = $start['task_id'] = $id;
+		maca_assert( $running === step( $start, $running ) && 'markdown.v1' === last_body()['reader'], 'Signed browser reader capability' );
+		maca_assert( $running === step( $poll, waiting( 'search_articles', array( 'query' => 'topic' ) ), $running ), 'Browser reader search' );
+		maca_assert( is_wp_error( step( $poll, waiting( 'get_article', array( 'ids' => array( 1 ) ), 'plain' ) ) ), 'No downgrade' );
+		maca_assert( $running === step( $poll, waiting( 'get_article', array( 'ids' => array( 1 ), 'offset' => 0 ), 'reader' ), $running ), 'Browser reader' );
+		maca_assert( '## Heading' === last_body()['results'][0]['data']['articles'][0]['text'] && ! str_contains( wp_json_encode( last_body() ), 'local-only' ), 'Local version stays private' );
 		$before = count( $maca_http_requests );
 		maca_set_site_knowledge_delivery_enabled( false );
 		maca_assert( is_wp_error( step( $poll ) ) && $before === count( $maca_http_requests ), 'Revoke before send' );
 		exit;
 	}
-	define( 'NPCINK_MANAGED_AGENT_PILOT', true );
+	if ( ! defined( 'NPCINK_MANAGED_AGENT_PILOT' ) ) { define( 'NPCINK_MANAGED_AGENT_PILOT', true ); }
 	if ( $stdio ) {
 		while ( false !== ( $line = fgets( STDIN ) ) ) {
 			$packet = json_decode( $line, true, 32, JSON_THROW_ON_ERROR );
@@ -351,6 +369,7 @@ namespace {
 				: step( $packet );
 			$message = is_wp_error( $result ) ? array( 'error' => $result->get_error_code() ) : array( 'result' => $result );
 			if ( $shared ) { $message['reads'] = $reads; }
+			if ( $reads && 'markdown-revoke' === ( $argv[4] ?? '' ) ) { $posts[1]->post_status = 'draft'; }
 			echo json_encode( $message ) . "\n";
 		}
 		exit;
