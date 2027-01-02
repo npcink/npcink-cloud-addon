@@ -35,6 +35,8 @@ namespace {
 	maca_load_addon_classes();
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-site-knowledge-change-bridge.php';
 	require_once MACA_TEST_ROOT . '/includes/class-cloud-managed-agent.php';
+	// A successful empty manifest still permits a status request.
+	function get_posts( array $args ): array { return array(); }
 	$shared = '--shared' === ( $argv[1] ?? '' );
 	$g2 = '--g2' === ( $argv[1] ?? '' );
 	require_once MACA_TEST_ROOT . '/includes/Native_Article_Search.php';

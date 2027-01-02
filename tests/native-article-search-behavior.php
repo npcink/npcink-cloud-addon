@@ -54,6 +54,7 @@ check_contract( str_contains( $media_search_js, 'resultText(data.token, query, {
 	}
 }
 namespace Npcink_Cloud_Addon\Search {
+	require_once dirname( __DIR__ ) . '/includes/class-cloud-site-knowledge-runtime-bridge.php';
 	require_once dirname( __DIR__ ) . '/includes/Native_Article_Search.php';
 
 	final class Permission {

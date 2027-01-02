@@ -21,7 +21,6 @@ final class Native_Article_Search {
 	private const LIMIT         = 5;
 	private const HYBRID_LIMIT  = 50;
 	private const KEYWORD_LIMIT = 500;
-	private const TIMEOUT       = 20;
 
 	public function register_hooks(): void {
 		add_action( 'pre_get_posts', array( $this, 'filter_list' ), 99 );
@@ -130,18 +129,9 @@ final class Native_Article_Search {
 
 	private function lookup( string $query, int $limit, ?callable $grant = null ): ?array {
 		$response = npcink_cloud_addon_dispatch_site_knowledge_runtime(
-			array(
-				'ability_name'        => 'npcink-cloud/site-knowledge-search',
-				'contract_version'    => 'site_knowledge_search.v1',
-				'execution_pattern'   => 'inline',
-				'data_classification' => 'public_site_content',
-				'storage_mode'        => 'result_only',
-				'retention_ttl'       => 86400,
-				'timeout_seconds'     => self::TIMEOUT,
-				'retry_max'           => 0,
-				'policy'              => array( 'allow_fallback' => false ),
-				'input'               => array(
-					'contract_version'       => 'site_knowledge_search.v1',
+			\Npcink_Cloud_Site_Knowledge_Runtime_Bridge::read_payload(
+				'npcink-cloud/site-knowledge-search',
+				array(
 					'search_surface'         => self::SURFACE,
 					'query'                  => $query,
 					'intent'                 => 'site_search',
@@ -152,8 +142,6 @@ final class Native_Article_Search {
 						'source_types' => array( 'post' ),
 						'status'       => array( 'publish' ),
 					),
-					'write_posture'          => 'suggestion_only',
-					'direct_wordpress_write' => false,
 				),
 			)
 		);

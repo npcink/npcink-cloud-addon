@@ -13,7 +13,8 @@ $GLOBALS['maca_runtime_posts'] = array();
 
 if ( ! function_exists( 'get_posts' ) ) {
 	function get_posts( array $args = array() ): array {
-		return array_slice( array_keys( $GLOBALS['maca_runtime_posts'] ), 0, absint( $args['posts_per_page'] ?? 1001 ) );
+		$posts = array_filter( $GLOBALS['maca_runtime_posts'], static fn( $post ) => false !== ( $args['has_password'] ?? null ) || empty( $post->post_password ) );
+		return array_slice( array_keys( $posts ), 0, absint( $args['posts_per_page'] ?? 1001 ) );
 	}
 }
 
@@ -301,6 +302,23 @@ $quota_response = array(
 		)
 	),
 );
+$original_posts = $GLOBALS['maca_runtime_posts'];
+$GLOBALS['maca_runtime_posts'] = array_fill( 1, 1002, (object) array( 'post_type' => 'post', 'post_status' => 'publish' ) );
+$GLOBALS['maca_runtime_posts'][1] = (object) array( 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => 'protected' );
+$GLOBALS['maca_posts'] = $GLOBALS['maca_runtime_posts'];
+$selection = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::local_public_post_ids();
+maca_assert( range( 2, 1001 ) === $selection['post_ids'] && $selection['has_more'], 'Exclude passwords before the bounded status comparison.' );
+$GLOBALS['maca_runtime_posts'] = array();
+$GLOBALS['maca_posts'] = array();
+maca_assert( array( 'post_ids' => array(), 'has_more' => false ) === Npcink_Cloud_Site_Knowledge_Runtime_Bridge::local_public_post_ids(), 'A successful empty manifest is valid.' );
+$previous_db = $GLOBALS['wpdb'] ?? null;
+$GLOBALS['wpdb'] = (object) array( 'last_error' => 'query failed' );
+$before_failure = count( $GLOBALS['maca_http_requests'] );
+$failed = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
+maca_assert( 'unavailable' === $failed['state'] && $before_failure === count( $GLOBALS['maca_http_requests'] ), 'A failed manifest never reaches Cloud.' );
+$GLOBALS['wpdb'] = $previous_db;
+$GLOBALS['maca_runtime_posts'] = $original_posts;
+$GLOBALS['maca_posts'] = $original_posts;
 $GLOBALS['maca_http_response_queue'][] = $quota_response;
 $quota_summary = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::refresh_status_summary();
 $quota_request = $GLOBALS['maca_http_requests'][0] ?? array();
@@ -308,6 +326,10 @@ $quota_body = json_decode( (string) ( $quota_request['args']['body'] ?? '' ), tr
 $quota_body = is_array( $quota_body ) ? $quota_body : array();
 $request_count_before_cache_read = count( $GLOBALS['maca_http_requests'] );
 $cached_quota_summary = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::get_cached_status_summary();
+$GLOBALS['maca_runtime_posts'][101]->post_password = 'protected';
+$visible = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::article_index_statuses( $cached_quota_summary );
+maca_assert( array( 102 ) === array_column( $visible, 'post_id' ), 'Cached coverage hides newly protected posts.' );
+$GLOBALS['maca_runtime_posts'][101]->post_password = '';
 $article_statuses = Npcink_Cloud_Site_Knowledge_Runtime_Bridge::article_index_statuses( $cached_quota_summary );
 maca_assert(
 	! empty( $quota_summary['available'] )
