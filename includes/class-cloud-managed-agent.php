@@ -200,6 +200,7 @@ final class Npcink_Cloud_Managed_Agent {
 				}
 				$result = match ( $call['name'] ) {
 					'search_articles' => self::search( $call['input']['query'], $actor, $call['search_key'] ),
+					'list_taxonomy_terms' => self::directory( $call['input']['taxonomy'], $actor ),
 					'list_recent_posts' => self::recent_posts( $call['input']['limit'], $actor ),
 					'get_article' => array_key_exists( 'offset', $call['input'] )
 						? self::pages( $call['input'], $actor, $state )
@@ -209,7 +210,7 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( null === $result ) {
 					return new WP_Error( 'managed_agent_tool_unavailable' );
 				}
-				foreach ( $result['matches'] ?? $result['posts'] ?? $result['articles'] as $row ) {
+				foreach ( $result['matches'] ?? $result['posts'] ?? $result['articles'] ?? array() as $row ) {
 					$check[ $row['id'] ] = true;
 				}
 				$entry = array( 'id' => $call['id'] );
@@ -338,7 +339,16 @@ final class Npcink_Cloud_Managed_Agent {
 				return false;
 			}
 			$keys = array( 'call:' . hash( 'sha256', $id ) );
-			if ( 'search_articles' === ( $call['name'] ?? null ) ) {
+			if ( 'list_taxonomy_terms' === ( $call['name'] ?? null ) ) {
+				$taxonomy = $input['taxonomy'] ?? null;
+				if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+					|| 'development' !== wp_get_environment_type() || ! in_array( $taxonomy, array( 'category', 'post_tag' ), true )
+					|| ( $state['seen'] && empty( $state['directory'] ) ) ) { return false; }
+				$state['directory'] = true;
+				$keys[] = 'taxonomy:' . $taxonomy;
+			} elseif ( ! empty( $state['directory'] ) ) {
+				return false;
+			} elseif ( 'search_articles' === ( $call['name'] ?? null ) ) {
 				$query = $input['query'] ?? null;
 				if ( ! is_string( $query ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
 					return false;
@@ -398,6 +408,40 @@ final class Npcink_Cloud_Managed_Agent {
 			}
 		}
 		return true;
+	}
+
+	/** Only the projected directory fields, never term IDs, handles, descriptions or example posts. */
+	private static function directory( string $taxonomy, string $actor ): ?array {
+		$name = 'npcink-abilities-toolkit/list-taxonomy-terms';
+		$plugin = 'Npcink_Abilities_Toolkit\Plugin';
+		$projection = 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection';
+		if ( ! is_callable( array( $plugin, 'instance' ) ) || ! is_callable( array( $plugin::instance(), 'owns_read' ) )
+			|| ! is_callable( array( $projection, 'with_public_text' ) ) || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $name ) ) { return null; }
+		$list = wp_get_ability( $name );
+		$guard = static function () use ( $actor, $taxonomy ) {
+			$tax = get_taxonomy( $taxonomy );
+			return $tax && $tax->public && ! empty( $tax->cap->manage_terms ) && current_user_can( 'manage_categories' )
+				&& current_user_can( $tax->cap->manage_terms ) && self::actor() === $actor && 'development' === wp_get_environment_type();
+		};
+		$view = $projection::with_public_text( $guard );
+		$args = compact( 'taxonomy' );
+		$input = $view->prepare( $name, $args );
+		$allowed = static fn() => $list && $input && $list === wp_get_ability( $name ) && $plugin::instance()->owns_read( $name, $list )
+			&& true === $list->validate_input( $input ) && true === $list->check_permissions( $input ) && $guard();
+		if ( ! $allowed() ) { return null; }
+		$raw = $list->execute( $input );
+		if ( ! is_array( $raw ) || ( $raw['taxonomy'] ?? null ) !== $taxonomy || 1 !== ( $raw['page'] ?? null )
+			|| 10 !== ( $raw['per_page'] ?? null ) || ! $allowed() ) { return null; }
+		$page = $view->project( $name, $args, $raw );
+		if ( ! isset( $page['items'], $page['total'] ) || count( $page['items'] ) !== min( 10, $page['total'] )
+			|| count( $page['items'] ) !== count( $raw['items'] ) || ! $guard() ) { return null; }
+		$terms = array();
+		foreach ( $page['items'] as $row ) {
+			$label = trim( wp_strip_all_tags( $row['name'] ) );
+			if ( ! preg_match( '/^.{1,200}$/usD', $label ) || $row['count'] < 0 ) { return null; }
+			$terms[] = array( 'name' => $label, 'count' => $row['count'] );
+		}
+		return compact( 'taxonomy', 'terms' ) + array( 'total' => $page['total'] );
 	}
 
 	/** Discovery only. The list and batch recheck ownership and permissions at execution. */
