@@ -85,34 +85,62 @@ final class Native_Media_Search {
 			wp_send_json_error( null, 503 );
 		}
 		$raw = isset( $_POST['query'] ) && is_string( $_POST['query'] ) ? wp_unslash( $_POST['query'] ) : '';
+		$rows = $this->description_ids( $raw );
+		if ( $rows instanceof \WP_Error ) {
+			wp_send_json_error( null, $rows->get_error_data()['status'] );
+		}
+		wp_send_json_success( $rows );
+	}
+
+	/** Recheck after a consumer has loaded local metadata or existing visual evidence. */
+	public function can_return( array $ids ): bool {
+		if ( ! $this->allowed() ) {
+			return false;
+		}
+		foreach ( $ids as $id ) {
+			if ( ! is_int( $id ) || ! $this->visible( $id ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Only the description crosses the boundary. Consumers authorize their own entry separately. */
+	public function description_ids( string $raw ): array|\WP_Error {
+		$env = wp_get_environment_type();
+		if ( ( 'production' !== $env && ! ( in_array( $env, array( 'local', 'development' ), true )
+			&& defined( 'NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT' ) && true === NPCINK_TOOLBOX_NATIVE_MEDIA_PILOT ) ) || ! $this->allowed() ) {
+			return new \WP_Error( 'media_search_denied', '', array( 'status' => 403 ) );
+		}
 		if ( strlen( $raw ) > 800 || ! preg_match( '/^.{1,200}$/uD', $raw ) ) {
-			wp_send_json_error( null, 422 );
+			return new \WP_Error( 'invalid_description', '', array( 'status' => 422 ) );
 		}
 		$query = sanitize_text_field( $raw );
 		foreach ( array_unique( array( $raw, $query ) ) as $text ) {
 			if ( '' === $text || self::unsafe_query( $text ) ) {
-				wp_send_json_error( null, 422 );
+				return new \WP_Error( 'invalid_description', '', array( 'status' => 422 ) );
 			}
 		}
-		$this->send_results( Transport::search( $query ) );
+		return $this->validated_ids( Transport::search( $query ) );
 	}
 
-	private function send_results( mixed $ids ): void {
+	/** Check the response shape before filtering inaccessible attachments. */
+	private function validated_ids( mixed $ids ): array|\WP_Error {
 		if ( ! is_array( $ids ) || array_values( $ids ) !== $ids || count( $ids ) > self::LIMIT || ! $this->allowed() ) {
-			wp_send_json_error( null, 503 );
+			return new \WP_Error( 'media_search_unavailable', '', array( 'status' => 503 ) );
 		}
 		$rows = array();
 		$seen = array();
 		foreach ( $ids as $id ) {
 			if ( ! is_int( $id ) || $id < 1 || isset( $seen[ $id ] ) ) {
-				wp_send_json_error( null, 503 );
+				return new \WP_Error( 'media_search_unavailable', '', array( 'status' => 503 ) );
 			}
 			$seen[ $id ] = true;
 			if ( $this->visible( $id ) ) {
 				$rows[] = $id;
 			}
 		}
-		wp_send_json_success( $rows );
+		return $rows;
 	}
 
 	private function managed_search(): bool {

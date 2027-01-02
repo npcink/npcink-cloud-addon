@@ -63,3 +63,7 @@ Addon 现在持有两套列表钩子和 `Npcink_Cloud_Addon\Search\Native_Articl
 ## 编辑器复用原生检索（实施前决策）
 
 基线 Addon c5d901c / Toolbox 2adfb4f7。原生媒体库经 Native_Media_Search → Native_Media_Transport 检索并复核文件和可见性；编辑器另走通用 media_library_search，远程文本后端可能拒绝。提取同一只读 ID 查询，保留管理、上传、逐附件、连接与范围授权，生产 REST 不应依赖 admin 页面加载。试点仍按原开关，不复用 AJAX nonce 为其他入口授权。无新索引、重试、写入或计费。测敏感输入、权限变化、一次请求、空结果和异常；回退先停用编辑器调用，再还原本基线。仅有新的检索范围阻塞再拆分。
+
+### 本地候选（归档 a742689，尚未切换编辑器）
+
+原生 AJAX 和可直接调用的 description_ids 共用筛查、一次 Transport::search 及结果复核；can_return 供组装候选后复核访问权。只在原有环境和授权下运行。离线 AJAX 48 例、列表 12 例及读取、撤权、未配对零请求检查通过。未验证实站或真实计费。Toolbox 2adfb4f7 的 image-candidates 要求 edit_posts，角色测试含作者和编辑，原生读取另需 manage_options 和 upload_files。未获角色范围决定前不接管编辑器，不放开托管调用，也不更改原生列表授权。
