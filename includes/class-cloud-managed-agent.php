@@ -172,7 +172,7 @@ final class Npcink_Cloud_Managed_Agent {
 				}
 				$state = array( 'grant' => $grant, 'actor' => $actor, 'hits' => array(), 'seen' => array() );
 				$supports = array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'supports_article_markdown' );
-				if ( ( null !== self::$browser || ( null === $grant && 'cli' === PHP_SAPI && 'local' === wp_get_environment_type() ) )
+				if ( ( null !== self::$browser || self::offline_reader() )
 					&& is_callable( $supports ) && $supports() ) {
 					$state['reader'] = self::can_list_recent_posts() ? 'markdown.v2' : 'markdown.v1';
 				}
@@ -201,6 +201,7 @@ final class Npcink_Cloud_Managed_Agent {
 				$result = match ( $call['name'] ) {
 					'search_articles' => self::search( $call['input']['query'], $actor, $call['search_key'] ),
 					'list_taxonomy_terms' => self::directory( $call['input']['taxonomy'], $actor ),
+					'list_posts' => self::recent_posts( $call['input']['limit'], $actor, $call['input'] ),
 					'list_recent_posts' => self::recent_posts( $call['input']['limit'], $actor ),
 					'get_article' => array_key_exists( 'offset', $call['input'] )
 						? self::pages( $call['input'], $actor, $state )
@@ -210,7 +211,7 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( null === $result ) {
 					return new WP_Error( 'managed_agent_tool_unavailable' );
 				}
-				foreach ( $result['matches'] ?? $result['posts'] ?? $result['articles'] ?? array() as $row ) {
+				foreach ( $result['matches'] ?? $result['posts'] ?? $result['window'] ?? $result['articles'] ?? array() as $row ) {
 					$check[ $row['id'] ] = true;
 				}
 				$entry = array( 'id' => $call['id'] );
@@ -334,30 +335,41 @@ final class Npcink_Cloud_Managed_Agent {
 		foreach ( $calls as $call ) {
 			$id = $call['id'] ?? null;
 			$input = $call['input'] ?? null;
-			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || ( 'get_article' === ( $call['name'] ?? null ) && array_key_exists( 'offset', $input ) ? 2 : 1 ) !== count( $input )
+			if ( ! is_string( $id ) || '' === trim( $id ) || ! is_array( $input ) || ( 'list_posts' !== ( $call['name'] ?? null ) && ( 'get_article' === ( $call['name'] ?? null ) && array_key_exists( 'offset', $input ) ? 2 : 1 ) !== count( $input ) )
 				|| ( 'search_articles' === ( $call['name'] ?? null ) ? 4 : 3 ) !== count( $call ) ) {
 				return false;
 			}
 			$keys = array( 'call:' . hash( 'sha256', $id ) );
-			if ( 'list_taxonomy_terms' === ( $call['name'] ?? null ) ) {
-				$taxonomy = $input['taxonomy'] ?? null;
+			if ( in_array( $call['name'] ?? null, array( 'list_posts', 'list_taxonomy_terms' ), true ) ) {
 				if ( 'cli' !== PHP_SAPI || null !== self::$browser || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
-					|| 'development' !== wp_get_environment_type() || ! in_array( $taxonomy, array( 'category', 'post_tag' ), true )
-					|| ( $state['seen'] && empty( $state['directory'] ) ) ) { return false; }
-				$state['directory'] = true;
-				$keys[] = 'taxonomy:' . $taxonomy;
-			} elseif ( ! empty( $state['directory'] ) ) {
-				return false;
+					|| 'development' !== wp_get_environment_type() || isset( $state['seen']['recent'] ) ) { return false; }
+				if ( 'list_taxonomy_terms' === $call['name'] ) {
+					$taxonomy = $input['taxonomy'] ?? null;
+					if ( ! in_array( $taxonomy, array( 'category', 'post_tag' ), true ) ) { return false; }
+					$keys[] = 'taxonomy:' . $taxonomy;
+				} else {
+					$limit = $input['limit'] ?? null;
+					if ( ! is_int( $limit ) || $limit < 1 || $limit > 5 || ! is_bool( $input['membership'] ?? null )
+						|| ! in_array( $input['order'] ?? null, array( 'ASC', 'DESC' ), true )
+						|| array_diff( array_keys( $input ), array( 'limit', 'order', 'membership', 'date_after', 'date_before' ) )
+						|| ( $state['windows'] ?? 0 ) >= 2 ) { return false; }
+					ksort( $input );
+					$keys[] = 'window:' . hash( 'sha256', wp_json_encode( $input ) );
+					$state['windows'] = ( $state['windows'] ?? 0 ) + 1;
+				}
+				$state['catalog'] = true;
 			} elseif ( 'search_articles' === ( $call['name'] ?? null ) ) {
+				$keys[] = 'search';
 				$query = $input['query'] ?? null;
 				if ( ! is_string( $query ) || '' === trim( $query ) || strlen( $query ) > 800 ) {
 					return false;
 				}
-				if ( $state['seen'] || ! is_string( $call['search_key'] ?? null )
+				if ( ( $state['seen'] && empty( $state['catalog'] ) ) || ! is_string( $call['search_key'] ?? null )
 					|| ! preg_match( '/\Amanaged-search-[a-f0-9]{32}\z/', $call['search_key'] ) ) {
 					return false;
 				}
 			} elseif ( 'list_recent_posts' === ( $call['name'] ?? null ) ) {
+				$keys[] = 'recent';
 				$daily = null !== self::$browser && 'markdown.v2' === ( $state['reader'] ?? null );
 				$offline = 'cli' === PHP_SAPI && null === self::$browser && ! defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' );
 				$limit = $input['limit'] ?? null;
@@ -374,7 +386,7 @@ final class Npcink_Cloud_Managed_Agent {
 				if ( isset( $state['reader'] ) !== array_key_exists( 'offset', $input ) ) { return false; }
 				if ( array_key_exists( 'offset', $input ) ) {
 					$offset = $input['offset'];
-					if ( ( null === self::$browser && ( 'cli' !== PHP_SAPI || defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' ) || 'local' !== wp_get_environment_type() ) )
+					if ( ( null === self::$browser && ! self::offline_reader() )
 						|| ! is_int( $offset ) || $offset < 0 ) {
 						return false;
 					}
@@ -410,6 +422,16 @@ final class Npcink_Cloud_Managed_Agent {
 		return true;
 	}
 
+	private static function offline_reader(): bool {
+		return null === self::$browser && 'cli' === PHP_SAPI && ! defined( 'NPCINK_MANAGED_AGENT_HTTP_GRANT' )
+			&& in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
+	}
+
+	private static function term_access( string $taxonomy ): bool {
+		$tax = get_taxonomy( $taxonomy );
+		return $tax && $tax->public && ! empty( $tax->cap->manage_terms ) && current_user_can( 'manage_categories' ) && current_user_can( $tax->cap->manage_terms );
+	}
+
 	/** Only the projected directory fields, never term IDs, handles, descriptions or example posts. */
 	private static function directory( string $taxonomy, string $actor ): ?array {
 		$name = 'npcink-abilities-toolkit/list-taxonomy-terms';
@@ -418,11 +440,7 @@ final class Npcink_Cloud_Managed_Agent {
 		if ( ! is_callable( array( $plugin, 'instance' ) ) || ! is_callable( array( $plugin::instance(), 'owns_read' ) )
 			|| ! is_callable( array( $projection, 'with_public_text' ) ) || ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( $name ) ) { return null; }
 		$list = wp_get_ability( $name );
-		$guard = static function () use ( $actor, $taxonomy ) {
-			$tax = get_taxonomy( $taxonomy );
-			return $tax && $tax->public && ! empty( $tax->cap->manage_terms ) && current_user_can( 'manage_categories' )
-				&& current_user_can( $tax->cap->manage_terms ) && self::actor() === $actor && 'development' === wp_get_environment_type();
-		};
+		$guard = static fn() => self::term_access( $taxonomy ) && self::actor() === $actor && 'development' === wp_get_environment_type();
 		$view = $projection::with_public_text( $guard );
 		$args = compact( 'taxonomy' );
 		$input = $view->prepare( $name, $args );
@@ -461,7 +479,7 @@ final class Npcink_Cloud_Managed_Agent {
 			&& is_callable( array( 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection', 'project_batch' ) );
 	}
 
-	private static function recent_posts( int $limit, string $actor ): ?array {
+	private static function recent_posts( int $limit, string $actor, ?array $window = null ): ?array {
 		$projection = 'Npcink_Abilities_Toolkit\Packages\Read_Definitions\Smart_Ask_Projection';
 		$plugin = 'Npcink_Abilities_Toolkit\Plugin';
 		$name = 'npcink-abilities-toolkit/list-posts';
@@ -471,9 +489,16 @@ final class Npcink_Cloud_Managed_Agent {
 		}
 		$list = wp_get_ability( $name );
 		$check = wp_get_ability( $single );
-		$guard = static fn() => self::actor() === $actor && 'development' === wp_get_environment_type();
-		$view = $projection::with_public_text( $guard );
-		$args = array( 'post_type' => 'post', 'per_page' => $limit, 'orderby' => 'date', 'order' => 'DESC' );
+		$membership = $window['membership'] ?? false;
+		$guard = static fn() => self::actor() === $actor && 'development' === wp_get_environment_type()
+			&& ( ! $membership || ( self::term_access( 'category' ) && self::term_access( 'post_tag' ) ) );
+		if ( null !== $window && ! is_callable( array( $projection, 'for_workspace' ) ) ) { return null; }
+		$view = null === $window ? $projection::with_public_text( $guard ) : $projection::for_workspace( $membership );
+		$args = array( 'post_type' => 'post', 'per_page' => $limit, 'orderby' => 'date', 'order' => $window['order'] ?? 'DESC' );
+		if ( null !== $window ) {
+			$args += array_intersect_key( $window, array( 'date_after' => true, 'date_before' => true ) );
+			$args['fields'] = $membership ? 'title,published,categories,tags' : 'title,published';
+		}
 		$input = $view->prepare( $name, $args );
 		$allowed = static fn() => $list && $check && $input && $list === wp_get_ability( $name )
 			&& $plugin::instance()->owns_read( $name, $list ) && $list->validate_input( $input ) === true
@@ -484,7 +509,8 @@ final class Npcink_Cloud_Managed_Agent {
 		$page = $view->project( $name, $args, $raw );
 		$items = $page['items'] ?? null;
 		if ( ! is_array( $items ) || count( $items ) !== min( $limit, $page['total'] ) || count( $items ) !== count( $raw['items'] ) ) { return null; }
-		if ( ! $items ) { return array( 'posts' => array() ); }
+		if ( ! empty( $page['unavailable_fields'] ) || ! $guard() ) { return null; }
+		if ( ! $items ) { return null === $window ? array( 'posts' => array() ) : array( 'window' => array(), 'total' => 0 ); }
 		$refs = array( 'references' => implode( ',', array_column( $items, 'reference' ) ) );
 		$batch = $view->prepare_batch( $check, $refs );
 		if ( ! $batch || ! $guard() ) { return null; }
@@ -503,8 +529,16 @@ final class Npcink_Cloud_Managed_Agent {
 				'featured_media' => $row['featured_media']['assigned'] ?? 'unknown',
 				'categories' => $row['categories']['assigned'] ?? 'unknown',
 			);
+			if ( null !== $window ) {
+				$posts[ $i ]['published'] = $items[ $i ]['published'];
+				if ( $membership ) {
+					$posts[ $i ]['category_names'] = $items[ $i ]['categories'];
+					$posts[ $i ]['tags'] = $items[ $i ]['tags'];
+				}
+			}
 		}
-		return compact( 'posts' );
+		if ( ! $guard() ) { return null; }
+		return null === $window ? compact( 'posts' ) : array( 'window' => $posts, 'total' => $page['total'] );
 	}
 
 	private static function visible( int $id ): ?WP_Post {

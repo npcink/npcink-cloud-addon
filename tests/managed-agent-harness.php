@@ -254,7 +254,7 @@ namespace {
 		);
 		$posts = array_map( static fn( $article ) => new WP_Post( $article['title'] ), $articles );
 	}
-	if ( $shared && str_starts_with( $argv[4] ?? '', 'recent' ) ) { require __DIR__ . '/managed-recent-fixture.php'; }
+	if ( $shared && ( str_starts_with( $argv[4] ?? '', 'recent' ) || 'markdown-catalog' === ( $argv[4] ?? '' ) ) ) { require __DIR__ . '/managed-recent-fixture.php'; }
 	if ( $shared && str_starts_with( $argv[4] ?? '', 'markdown' ) ) { require __DIR__ . '/managed-markdown-fixture.php'; }
 	$stdio = $shared || '--stdio' === ( $argv[1] ?? '' );
 	$id = str_repeat( 'a', 32 );
